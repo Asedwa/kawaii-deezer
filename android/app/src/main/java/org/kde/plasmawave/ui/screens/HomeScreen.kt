@@ -255,7 +255,8 @@ fun HomeScreen(
                                 modifier = Modifier.size(36.dp),
                                 shape = RoundedCornerShape(6.dp),
                                 fallbackTitle = t.title,
-                                fallbackArtist = t.artist
+                                fallbackArtist = t.artist,
+                                sizeHint = 36.dp
                             )
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
@@ -466,6 +467,34 @@ fun HomeScreen(
         )
     }
 
+    val feedItem = remember(displayedLayout, isEditMode) {
+        if (isEditMode) null else displayedLayout.firstOrNull { it.kind == "block_feed" }
+    }
+    val memoizedFeedSections = remember(
+        feedItem,
+        colors.legacyUiMode,
+        homeFeedTypes,
+        deezerFavorites,
+        favorites,
+        recentTracks,
+        mostPlayedTracks,
+        likedPlaylist
+    ) {
+        feedItem?.let {
+            buildHomeFeedSections(
+                item = it,
+                isEditMode = false,
+                showSubtitleLegacyOnly = colors.legacyUiMode,
+                homeFeedTypes = homeFeedTypes,
+                deezerFavorites = deezerFavorites,
+                favorites = favorites,
+                recentTracks = recentTracks,
+                mostPlayedTracks = mostPlayedTracks,
+                likedPlaylist = likedPlaylist
+            )
+        }.orEmpty()
+    }
+
     Box(modifier = modifier.fillMaxSize().background(bgBrush)) {
         LazyColumn(
             state = listState,
@@ -551,20 +580,9 @@ fun HomeScreen(
                     if (!isVisibleOutsideEdit) return@forEachIndexed
 
                     if (layoutItem.kind == "block_feed") {
-                        val feedSections = buildHomeFeedSections(
-                            item = layoutItem,
-                            isEditMode = false,
-                            showSubtitleLegacyOnly = colors.legacyUiMode,
-                            homeFeedTypes = homeFeedTypes,
-                            deezerFavorites = deezerFavorites,
-                            favorites = favorites,
-                            recentTracks = recentTracks,
-                            mostPlayedTracks = mostPlayedTracks,
-                            likedPlaylist = likedPlaylist
-                        )
                         homeFeedLazyItems(
                             instanceId = layoutItem.instanceId,
-                            sections = feedSections,
+                            sections = memoizedFeedSections,
                             currentTrackId = currentTrackId,
                             primary = primary,
                             colors = colors,
@@ -1796,7 +1814,8 @@ private fun QuickCard(
                                 art,
                                 modifier = Modifier.fillMaxSize(),
                                 shape = composeShape,
-                                fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote
+                                fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote,
+                                sizeHint = size
                             )
                         }
                     }
@@ -1914,7 +1933,8 @@ private fun QuickCard(
                         art,
                         modifier = Modifier.fillMaxSize(),
                         shape = composeShape,
-                        fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote
+                        fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote,
+                        sizeHint = size
                     )
                     if (!isImageOnly) {
                         Box(Modifier.fillMaxWidth().height(52.dp).align(Alignment.BottomCenter).background(CardBottomScrim))
@@ -2503,7 +2523,7 @@ private fun QuickArtistWidgetCard(
     var artists by remember(artistLimit) {
         mutableStateOf(mapQuickArtistItems(viewModel.getCachedQuickArtists(artistLimit)))
     }
-    LaunchedEffect(allTracks, stats, artistLimit) {
+    LaunchedEffect(allTracks.size, stats.size, artistLimit) {
         val mapped = mapQuickArtistItems(
             viewModel.loadQuickArtists(limit = artistLimit, fallbackTracks = allTracks)
         )
@@ -2572,7 +2592,8 @@ private fun QuickArtistWidgetCard(
                                 .clip(CircleShape)
                                 .then(if (legacyUi) Modifier.border(1.5.dp, visuals.accentColor.copy(alpha = 0.6f), CircleShape) else Modifier),
                             fallback = Icons.Default.Person,
-                            shape = CircleShape
+                            shape = CircleShape,
+                            sizeHint = avatarSize
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -2828,7 +2849,8 @@ private fun LuckyPickWidgetCard(
                     fallback = Icons.Default.MusicNote,
                     shape = RoundedCornerShape(8.dp),
                     fallbackTitle = chosenTrack.title,
-                    fallbackArtist = chosenTrack.artist
+                    fallbackArtist = chosenTrack.artist,
+                    sizeHint = if (isCompact) 38.dp else 46.dp
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -3098,7 +3120,8 @@ private fun RecentTracksWidgetCard(
                             fallback = Icons.Default.MusicNote,
                             shape = RoundedCornerShape(10.dp),
                             fallbackTitle = track.title,
-                            fallbackArtist = track.artist
+                            fallbackArtist = track.artist,
+                            sizeHint = coverSize
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
