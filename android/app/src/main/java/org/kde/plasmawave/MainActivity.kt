@@ -244,6 +244,7 @@ class MainActivity : ComponentActivity() {
                                 style = ambientBackdropStyle,
                                 paused = fullPlayerController.isFullyExpanded,
                                 pauseDuringScroll = true,
+                                intensityMultiplier = 0.35f,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -258,8 +259,9 @@ class MainActivity : ComponentActivity() {
                                     NavigationRailItem(
                                         selected = currentScreen == screen && currentSubScreen == SubScreen.None,
                                         onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
+                                        alwaysShowLabel = true,
                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
-                                        label = { Text(screen.title, maxLines = 1) },
+                                        label = { Text(screen.title, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
                                         colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.primary,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,

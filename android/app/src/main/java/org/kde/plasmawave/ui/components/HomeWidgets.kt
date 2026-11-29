@@ -209,6 +209,17 @@ fun TrendingChartsWidgetCard(
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(6.dp)
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(visuals.accentColor.copy(alpha = 0.92f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = "Çal", tint = Color.White, modifier = Modifier.size(17.dp))
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -654,47 +665,100 @@ fun MoodMixWidgetCard(
 ) {
     val moods = remember {
         listOf(
-            Triple("energetic", "Enerjik", Icons.Default.Bolt to Color(0xFFF59E0B)),
-            Triple("night", "Gece", Icons.Default.NightsStay to Color(0xFF6366F1)),
-            Triple("focus", "Odak", Icons.Default.CenterFocusStrong to Color(0xFF10B981)),
-            Triple("chill", "Rahat", Icons.Default.Spa to Color(0xFF38BDF8))
+            Triple("energetic", "Enerjik Miks" to "Yüksek tempo", Icons.Default.Bolt to Color(0xFFF59E0B)),
+            Triple("night", "Gece Sürüşü" to "Karanlık & akıcı", Icons.Default.NightsStay to Color(0xFF6366F1)),
+            Triple("focus", "Odak Modu" to "Sakin & derin", Icons.Default.CenterFocusStrong to Color(0xFF10B981)),
+            Triple("chill", "Rahatlatıcı" to "Hafif tınılar", Icons.Default.Spa to Color(0xFF38BDF8))
         )
+    }
+
+    val cardWidth = when (widgetItem.size) {
+        FfiHomeWidgetSize.COMPACT -> 118.dp
+        FfiHomeWidgetSize.NORMAL -> 134.dp
+        FfiHomeWidgetSize.EXPANDED -> 150.dp
+    }
+    val cardHeight = when (widgetItem.size) {
+        FfiHomeWidgetSize.COMPACT -> 118.dp
+        FfiHomeWidgetSize.NORMAL -> 136.dp
+        FfiHomeWidgetSize.EXPANDED -> 152.dp
     }
 
     PlasmaWidgetSurface(
         widgetItem = widgetItem,
         icon = Icons.Default.AutoAwesome,
-        defaultTitle = "Ruh Hali Miksi",
+        defaultTitle = "Ruh Hali Miksleri",
+        subtitle = "Anında tek dokunuşla miks başlat",
         modifier = modifier
-    ) { _, isCompact ->
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            moods.forEach { (moodId, label, iconAndColor) ->
+    ) { _, _ ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(moods, key = { it.first }) { (moodId, labels, iconAndColor) ->
+                val (title, sub) = labels
                 val (icon, tint) = iconAndColor
-                Surface(
-                    onClick = {
-                        val mixed = viewModel.filterMoodMixTracks(tracks, moodId, 20)
-                        onStartMix(mixed)
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = tint.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, tint.copy(alpha = 0.28f)),
-                    modifier = Modifier.weight(1f)
+                Box(
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .height(cardHeight)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    tint.copy(alpha = 0.42f),
+                                    tint.copy(alpha = 0.14f),
+                                    MaterialTheme.colorScheme.surface
+                                )
+                            )
+                        )
+                        .border(1.dp, tint.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
+                        .clickable {
+                            val mixed = viewModel.filterMoodMixTracks(tracks, moodId, 20)
+                            onStartMix(mixed)
+                        }
+                        .padding(12.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = if (isCompact) 8.dp else 10.dp, horizontal = 4.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tint.copy(alpha = 0.24f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.height(4.dp))
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(end = 36.dp)
+                    ) {
                         Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = sub,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalPlasmaColors.current.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(tint),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Başlat",
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }

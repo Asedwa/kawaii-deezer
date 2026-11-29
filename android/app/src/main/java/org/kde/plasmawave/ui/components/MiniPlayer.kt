@@ -104,16 +104,17 @@ fun MiniPlayer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ArtworkImage(
                 url = entry.track.artworkUrl,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(52.dp),
+                shape = RoundedCornerShape(10.dp),
                 background = customColors.border,
                 fallbackTitle = entry.track.title,
                 fallbackArtist = entry.track.artist,
-                sizeHint = 44.dp
+                sizeHint = 52.dp
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -171,7 +172,7 @@ private fun MiniProgressBar(progressFlow: StateFlow<PlaybackProgress>, accentCol
         progress = { fraction },
         modifier = Modifier
             .fillMaxWidth()
-            .height(3.dp),
+            .height(4.dp),
         color = accentColor,
         trackColor = trackColor
     )

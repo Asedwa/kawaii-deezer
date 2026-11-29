@@ -68,9 +68,9 @@ pub const DEFAULT_THEME_ID: &str = "org.kde.breeze-dark";
 
 pub fn default_home_widgets() -> Vec<String> {
     vec![
+        "widget_trending_charts".into(),
         "widget_stats".into(),
         "widget_quick_artist".into(),
-        "widget_quick_theme".into(),
         "widget_lucky_pick".into(),
     ]
 }

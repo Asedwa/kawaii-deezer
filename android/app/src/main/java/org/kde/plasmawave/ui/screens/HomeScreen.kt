@@ -145,7 +145,7 @@ private const val CALM_TOP_GRADIENT_END_STOP = 0.35f
 private const val CALM_SPECIAL_TILE_ALPHA = 0.14f
 private const val CALM_RESUME_CARD_PRIMARY_MIX = 0.12f
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: MainViewModel,
@@ -364,12 +364,15 @@ fun HomeScreen(
         )
     }
 
-    val quick = remember(pins, likedPlaylist, downloadedPlaylist, downloadsQuickAccessPinned, deezerPlaylists, localPlaylists, flowQuickAccessPinned, isDeezerConnected) {
+    val hasFlowHero = remember(rustHomeLayout, isDeezerConnected) {
+        isDeezerConnected && rustHomeLayout.any { it.kind == "block_flow_hero" }
+    }
+    val quick = remember(pins, likedPlaylist, downloadedPlaylist, downloadsQuickAccessPinned, deezerPlaylists, localPlaylists, flowQuickAccessPinned, isDeezerConnected, hasFlowHero) {
         val currentPlaylists = (deezerPlaylists.map { it.playlist } + localPlaylists).associateBy { it.id }
         val refreshed = pins.map { pin ->
             if (pin is PinnedItem.Playlist) PinnedItem.Playlist(currentPlaylists[pin.playlist.id] ?: pin.playlist) else pin
         }
-        val flowItem = if (flowQuickAccessPinned && isDeezerConnected) listOf(PinnedItem.Flow) else emptyList()
+        val flowItem = if (flowQuickAccessPinned && isDeezerConnected && !hasFlowHero) listOf(PinnedItem.Flow) else emptyList()
         val downloadsItem = if (downloadsQuickAccessPinned) listOf(PinnedItem.Playlist(downloadedPlaylist)) else emptyList()
         val likedItem = listOfNotNull(likedPlaylist?.let { PinnedItem.Playlist(it) })
         (flowItem + downloadsItem + likedItem + refreshed).distinctBy { it.id }
@@ -504,11 +507,51 @@ fun HomeScreen(
         }.orEmpty()
     }
 
+    var showThemePickerSheet by remember { mutableStateOf(false) }
+
+    if (showThemePickerSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showThemePickerSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text("Tema Seç", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                QuickThemeWidgetCard(
+                    activeThemeId = activeTheme.id,
+                    customThemes = userCustomThemes,
+                    onSelectTheme = {
+                        viewModel.setTheme(it)
+                        showThemePickerSheet = false
+                    },
+                    widgetItem = FfiHomeWidgetItem(
+                        instanceId = "sheet_theme_picker",
+                        kind = "widget_quick_theme",
+                        enabled = true,
+                        order = 0u,
+                        size = FfiHomeWidgetSize.COMPACT,
+                        style = FfiHomeWidgetStyle.MINIMAL,
+                        maxItems = 1u,
+                        showSubtitle = false,
+                        customTitle = null,
+                        accentHex = null
+                    )
+                )
+            }
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize().background(bgBrush)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = 96.dp)
+            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = 168.dp)
         ) {
             // Item 0: Dedicated collapse range spacer so firstVisibleItemIndex stays 0 throughout 0..collapseRangeDp
             item(key = "header_collapse_spacer") {
@@ -709,6 +752,7 @@ fun HomeScreen(
                 customLogoImage = customLogoImage,
                 activeDownloads = activeDownloads,
                 onDownloadsClick = onDownloadsClick,
+                onPaletteClick = { showThemePickerSheet = true },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
@@ -1113,7 +1157,7 @@ private fun RenderHomeLayoutItem(
 ) {
     val colors = LocalPlasmaColors.current
     val primary = MaterialTheme.colorScheme.primary
-    val outerPad = if (isEditMode) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+    val outerPad = if (isEditMode) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
     when (item.kind) {
         "block_flow_hero" -> {
@@ -1450,6 +1494,7 @@ private fun CollapsingHomeHeader(
     customLogoImage: ImageBitmap?,
     activeDownloads: Int,
     onDownloadsClick: () -> Unit,
+    onPaletteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -1582,6 +1627,31 @@ private fun CollapsingHomeHeader(
                 label = "downloadIconShift"
             )
             val downloadExitShiftPx = with(density) { 40.dp.toPx() }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 12.dp)
+                    .graphicsLayer {
+                        val f = fraction()
+                        val s = f * f * (3f - 2f * f)
+                        val scale = 1f - 0.22f * s
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = (1f - s).coerceIn(0f, 1f)
+                        translationX = -s * downloadExitShiftPx
+                        translationY = lerpFloat(downloadTopExpandedPx, downloadTopCollapsedPx, s)
+                    }
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(enabled = fraction() < 0.85f, onClick = onPaletteClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = "Tema Seçici",
+                    tint = LocalContentColor.current
+                )
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
