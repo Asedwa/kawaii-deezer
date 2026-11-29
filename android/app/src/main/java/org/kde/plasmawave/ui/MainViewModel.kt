@@ -991,6 +991,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _mostPlayedTracks = MutableStateFlow<List<FfiTrack>>(emptyList())
     val mostPlayedTracks: StateFlow<List<FfiTrack>> = _mostPlayedTracks.asStateFlow()
 
+    private val _trendingChartTracks = MutableStateFlow<List<FfiTrack>>(emptyList())
+    val trendingChartTracks: StateFlow<List<FfiTrack>> = _trendingChartTracks.asStateFlow()
+
+    fun refreshTrendingCharts(forceRefresh: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { core.getTrendingChartTracks(forceRefresh) }
+                .onSuccess { if (it.isNotEmpty()) _trendingChartTracks.value = it }
+        }
+    }
+
+    fun filterMoodMixTracks(tracks: List<FfiTrack>, moodId: String, limit: Int): List<FfiTrack> =
+        runCatching { core.filterMoodMixTracks(tracks, moodId, limit.coerceAtLeast(1).toUInt()) }
+            .getOrElse { tracks.take(limit.coerceAtLeast(1)) }
+
+    fun pickLuckyTrack(tracks: List<FfiTrack>, seed: Long): FfiTrack? =
+        runCatching { core.pickLuckyTrack(tracks, seed.toULong()) }
+            .getOrNull() ?: tracks.firstOrNull()
+
     private val _trackListeningStats = MutableStateFlow<List<TrackListeningStat>>(emptyList())
     val trackListeningStats: StateFlow<List<TrackListeningStat>> = _trackListeningStats.asStateFlow()
 

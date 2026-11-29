@@ -1609,6 +1609,7 @@ fun CustomizationScreen(
                                 HomeWidgetType.MOOD_MIX -> Icons.Default.AutoAwesome
                                 HomeWidgetType.RECENT_TRACKS -> Icons.Default.History
                                 HomeWidgetType.LISTENING_SUMMARY -> Icons.Default.Speed
+                                HomeWidgetType.TRENDING_CHARTS -> Icons.Default.Whatshot
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

@@ -1048,6 +1048,12 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1141,6 +1147,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_lyrics(`ptr`: Pointer,`title`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,`album`: RustBuffer.ByValue,`durationMs`: Long,`forceRefresh`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_filter_mood_mix_tracks(`ptr`: Pointer,`tracks`: RustBuffer.ByValue,`moodId`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_format_duration_tr(`ptr`: Pointer,`ms`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_generate_mood_mix(`ptr`: Pointer,`mood`: RustBuffer.ByValue,`limit`: Int,`candidateTracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1231,6 +1239,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_track_download_capability(`ptr`: Pointer,`trackIdStr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_trending_chart_tracks(`ptr`: Pointer,`forceRefresh`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_uncached_playlist_ids(`ptr`: Pointer,`playlistIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_version(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1276,6 +1286,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_parse_lrc(`ptr`: Pointer,`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_pause_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_pick_lucky_track(`ptr`: Pointer,`tracks`: RustBuffer.ByValue,`seed`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_add(`ptr`: Pointer,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1595,6 +1607,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_filter_mood_mix_tracks(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_format_duration_tr(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_generate_mood_mix(
@@ -1685,6 +1699,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_track_download_capability(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_trending_chart_tracks(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_uncached_playlist_ids(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_version(
@@ -1730,6 +1746,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_parse_lrc(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_pause_download(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_pick_lucky_track(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_add(
     ): Short
@@ -1985,6 +2003,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics() != 5653.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_filter_mood_mix_tracks() != 22829.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_format_duration_tr() != 12859.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2120,6 +2141,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_track_download_capability() != 64468.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_trending_chart_tracks() != 52236.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_uncached_playlist_ids() != 41883.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2187,6 +2211,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_pause_download() != 23603.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_pick_lucky_track() != 2201.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_add() != 45045.toShort()) {
@@ -2908,6 +2935,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `fetchLyrics`(`title`: kotlin.String, `artist`: kotlin.String, `album`: kotlin.String?, `durationMs`: kotlin.ULong, `forceRefresh`: kotlin.Boolean): FfiLyricsResult
     
+    fun `filterMoodMixTracks`(`tracks`: List<FfiTrack>, `moodId`: kotlin.String, `limit`: kotlin.UInt): List<FfiTrack>
+    
     fun `formatDurationTr`(`ms`: kotlin.ULong): kotlin.String
     
     fun `generateMoodMix`(`mood`: kotlin.String, `limit`: kotlin.UInt, `candidateTracks`: List<FfiTrack>): List<FfiTrack>
@@ -2998,6 +3027,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `getTrackDownloadCapability`(`trackIdStr`: kotlin.String): FfiCapabilityStatus
     
+    fun `getTrendingChartTracks`(`forceRefresh`: kotlin.Boolean): List<FfiTrack>
+    
     fun `getUncachedPlaylistIds`(`playlistIds`: List<kotlin.String>): List<kotlin.String>
     
     fun `getVersion`(): kotlin.String
@@ -3043,6 +3074,8 @@ public interface PlasmaWaveCoreInterface {
     fun `parseLrc`(`raw`: kotlin.String): List<FfiLyricLine>
     
     fun `pauseDownload`(`id`: kotlin.Long): FfiDownloadTask
+    
+    fun `pickLuckyTrack`(`tracks`: List<FfiTrack>, `seed`: kotlin.ULong): FfiTrack?
     
     fun `queueAdd`(`tracks`: List<FfiTrack>): List<kotlin.ULong>
     
@@ -3674,6 +3707,18 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     
 
+    override fun `filterMoodMixTracks`(`tracks`: List<FfiTrack>, `moodId`: kotlin.String, `limit`: kotlin.UInt): List<FfiTrack> {
+            return FfiConverterSequenceTypeFfiTrack.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_filter_mood_mix_tracks(
+        it, FfiConverterSequenceTypeFfiTrack.lower(`tracks`),FfiConverterString.lower(`moodId`),FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `formatDurationTr`(`ms`: kotlin.ULong): kotlin.String {
             return FfiConverterString.lift(
     callWithPointer {
@@ -4248,6 +4293,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `getTrendingChartTracks`(`forceRefresh`: kotlin.Boolean): List<FfiTrack> {
+            return FfiConverterSequenceTypeFfiTrack.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_trending_chart_tracks(
+        it, FfiConverterBoolean.lower(`forceRefresh`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `getUncachedPlaylistIds`(`playlistIds`: List<kotlin.String>): List<kotlin.String> {
             return FfiConverterSequenceString.lift(
     callWithPointer {
@@ -4529,6 +4587,18 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_pause_download(
         it, FfiConverterLong.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `pickLuckyTrack`(`tracks`: List<FfiTrack>, `seed`: kotlin.ULong): FfiTrack? {
+            return FfiConverterOptionalTypeFfiTrack.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_pick_lucky_track(
+        it, FfiConverterSequenceTypeFfiTrack.lower(`tracks`),FfiConverterULong.lower(`seed`),_status)
 }
     }
     )

@@ -105,6 +105,7 @@ fun homeWidgetKindIcon(kind: String): ImageVector = when (kind) {
     "widget_mood_mix" -> Icons.Default.AutoAwesome
     "widget_recent_tracks" -> Icons.Default.History
     "widget_listening_summary" -> Icons.Default.Speed
+    "widget_trending_charts" -> Icons.Default.Whatshot
     else -> Icons.Default.Widgets
 }
 
@@ -121,6 +122,7 @@ fun defaultTitleForHomeKind(kind: String): String = when (kind) {
     "widget_mood_mix" -> "Ruh Hali Miksi"
     "widget_recent_tracks" -> "Son Dinlenenler"
     "widget_listening_summary" -> "Dinleme Özeti"
+    "widget_trending_charts" -> "Trend Şarkılar"
     else -> "Widget"
 }
 

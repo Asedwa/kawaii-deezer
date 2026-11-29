@@ -1569,6 +1569,114 @@ impl PlasmaWaveCore {
     }
 
     // ------------------------------------------------------------------------
+    // Home Widget Data Helpers (Trending Charts Cache, Mood Mix, Lucky Pick)
+    // ------------------------------------------------------------------------
+    pub fn get_trending_chart_tracks(&self, force_refresh: bool) -> FfiResult<Vec<FfiTrack>> {
+        #[derive(serde::Serialize, serde::Deserialize)]
+        struct CachedCharts {
+            updated_at_ms: u64,
+            tracks: Vec<StoredTrackRecord>,
+        }
+
+        const CACHE_KEY: &str = "cache:trending_charts_v1";
+        const TTL_MS: u64 = 30 * 60 * 1000;
+        let now = now_epoch_ms();
+
+        let cached_opt = self
+            .database
+            .get_kv(CACHE_KEY)
+            .ok()
+            .flatten()
+            .and_then(|raw| serde_json::from_str::<CachedCharts>(&raw).ok());
+
+        if !force_refresh {
+            if let Some(ref cached) = cached_opt {
+                if !cached.tracks.is_empty() && now.saturating_sub(cached.updated_at_ms) < TTL_MS {
+                    return Ok(cached.tracks.iter().cloned().map(FfiTrack::from).collect());
+                }
+            }
+        }
+
+        let fetched = self.tokio_runtime.block_on(async {
+            self.deezer_provider
+                .client()
+                .chart_tracks(PageRequest::first(20))
+                .await
+        });
+
+        match fetched {
+            Ok(page) if !page.items.is_empty() => {
+                let ffi_tracks: Vec<FfiTrack> = page.items.into_iter().map(FfiTrack::from).collect();
+                let stored: Vec<StoredTrackRecord> =
+                    ffi_tracks.iter().cloned().map(StoredTrackRecord::from).collect();
+                if let Ok(json) = serde_json::to_string(&CachedCharts {
+                    updated_at_ms: now,
+                    tracks: stored,
+                }) {
+                    let _ = self.database.set_kv(CACHE_KEY, &json);
+                }
+                Ok(ffi_tracks)
+            }
+            _ => {
+                if let Some(cached) = cached_opt {
+                    Ok(cached.tracks.into_iter().map(FfiTrack::from).collect())
+                } else {
+                    Ok(Vec::new())
+                }
+            }
+        }
+    }
+
+    pub fn filter_mood_mix_tracks(
+        &self,
+        tracks: Vec<FfiTrack>,
+        mood_id: String,
+        limit: u32,
+    ) -> Vec<FfiTrack> {
+        let cap = (limit as usize).clamp(1, 30);
+        if tracks.is_empty() {
+            return Vec::new();
+        }
+        let mut filtered: Vec<FfiTrack> = tracks
+            .iter()
+            .filter(|t| match mood_id.as_str() {
+                "energetic" => t.duration_ms > 0 && t.duration_ms <= 230_000,
+                "chill" => t.duration_ms >= 210_000,
+                "focus" => {
+                    let title = t.title.to_lowercase();
+                    t.duration_ms >= 180_000
+                        || title.contains("acoustic")
+                        || title.contains("instrumental")
+                        || title.contains("piano")
+                }
+                "night" => {
+                    let title = t.title.to_lowercase();
+                    t.duration_ms >= 200_000
+                        || title.contains("night")
+                        || title.contains("slow")
+                        || title.contains("dream")
+                }
+                _ => true,
+            })
+            .cloned()
+            .collect();
+
+        if filtered.is_empty() {
+            filtered = tracks;
+        }
+        filtered.truncate(cap);
+        filtered
+    }
+
+    pub fn pick_lucky_track(&self, tracks: Vec<FfiTrack>, seed: u64) -> Option<FfiTrack> {
+        if tracks.is_empty() {
+            return None;
+        }
+        let idx = (seed as usize) % tracks.len();
+        tracks.into_iter().nth(idx)
+    }
+
+    // ------------------------------------------------------------------------
     // Provider & Capabilities
     // ------------------------------------------------------------------------
     pub fn get_providers(&self) -> Vec<FfiProviderInfo> {
