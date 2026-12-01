@@ -41,13 +41,23 @@ import org.kde.plasmawave.ui.MainViewModel
 import org.kde.plasmawave.ui.components.HomeWidgetType
 import org.kde.plasmawave.ui.components.NavBarStyle
 import org.kde.plasmawave.ui.components.ScreenTransition
-import androidx.compose.material.icons.filled.Animation
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.ViewDay
 import org.kde.plasmawave.ui.components.ListeningStatsDialog
 import org.kde.plasmawave.update.UpdateState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 
 private enum class DataDeleteAction(
     val title: String,
@@ -88,11 +98,11 @@ private enum class SettingsCategory(
         icon = Icons.Default.Widgets,
         badgeColor = Color(0xFF8B5CF6)
     ),
-    CUSTOMIZATION_AND_THEMES(
-        title = "Özelleştirme ve Görünüm",
-        subtitle = "Uygulama ikonu, ana sayfa logosu, Custom Themes ve ekran",
-        icon = Icons.Default.Palette,
-        badgeColor = Color(0xFFEC4899)
+    DISPLAY_AND_NAVIGATION(
+        title = "Ekran ve gezinme",
+        subtitle = "Eski Mod, alt gezinme stili, geçiş animasyonu ve ekran",
+        icon = Icons.Default.ViewDay,
+        badgeColor = Color(0xFF14B8A6)
     ),
     AUDIO_AND_PLAYBACK(
         title = "Ses Kalitesi ve Oynatma",
@@ -180,11 +190,8 @@ fun SettingsScreen(
     var pendingDeleteAction by remember { mutableStateOf<DataDeleteAction?>(null) }
     var deleteConfirmStep by remember { mutableIntStateOf(1) }
     var pendingImportJson by remember { mutableStateOf<String?>(null) }
-    var showNavBarStylePicker by remember { mutableStateOf(false) }
-    var showScreenTransitionPicker by remember { mutableStateOf(false) }
     var arl by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
-    var searchVisible by remember { mutableStateOf(false) }
 
     val csvExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
@@ -224,29 +231,6 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-
-    if (showNavBarStylePicker) {
-        OptionPickerDialog(
-            title = "Alt gezinme stili",
-            options = NavBarStyle.entries,
-            selected = navBarStyle,
-            label = { it.title },
-            description = { it.subtitle },
-            onSelect = { viewModel.setNavBarStyle(it); showNavBarStylePicker = false },
-            onDismiss = { showNavBarStylePicker = false }
-        )
-    }
-    if (showScreenTransitionPicker) {
-        OptionPickerDialog(
-            title = "Geçiş animasyonu",
-            options = ScreenTransition.entries,
-            selected = screenTransition,
-            label = { it.title },
-            description = { it.subtitle },
-            onSelect = { viewModel.setScreenTransition(it); showScreenTransitionPicker = false },
-            onDismiss = { showScreenTransitionPicker = false }
-        )
     }
 
     pendingImportJson?.let { rawJson ->
@@ -398,45 +382,42 @@ fun SettingsScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 Spacer(Modifier.height(16.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Ayarlar",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    IconButton(
-                        onClick = {
-                            searchVisible = !searchVisible
-                            if (!searchVisible) query = ""
+                Text(
+                    "Ayarlar",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+
+                // Telefon ayarlarındaki gibi her zaman görünen arama kutusu
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Aramayı temizle")
+                            }
                         }
-                    ) {
-                        Icon(
-                            if (searchVisible) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription = "Ayarlarda ara"
-                        )
-                    }
-                }
-
-                if (searchVisible) {
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        placeholder = { Text("Ayar, widget, kalite veya gizlilik ara...") }
+                    },
+                    placeholder = { Text("Ayarlarda ara") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = colors.card,
+                        focusedContainerColor = colors.card,
+                        unfocusedBorderColor = Color.Transparent
                     )
-                }
+                )
 
-                Spacer(Modifier.height(14.dp))
+                val searching = query.isNotBlank()
 
                 // Deezer Hesap Kartı (Telefon Ayarları Üst Profil Kartı gibi)
+                if (!searching || "hesap deezer giriş çıkış arl senkronize profil".contains(query.trim(), ignoreCase = true)) {
+                PhoneSettingsGroupLabel("HESAP")
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colors.card),
                     shape = RoundedCornerShape(18.dp),
@@ -539,189 +520,140 @@ fun SettingsScreen(
                     }
                 }
 
-                fun matchesSearch(vararg keywords: String): Boolean {
-                    if (query.isBlank()) return true
-                    val q = query.trim()
-                    return keywords.any { it.contains(q, ignoreCase = true) }
                 }
 
-                // Kategori Grup 1: Görünüm ve Ana Sayfa
-                if (matchesSearch("eski mod", "klasik", "görünüm", "alt", "gezinme", "dock", "hap", "geçiş", "animasyon", "breeze", "widget", "ana sayfa", "kaldığın", "devam", "özelleştirme", "tema", "galeri", "ikon", "logo", "kimlik", "hızlı erişim", "oynatıcı", "efekt", "çerçeve", "ilerleme", "renk", "120", "ekran", "twilight", "pinkie")) {
-                    Spacer(Modifier.height(14.dp))
+                // Gruplu ayar girdileri: her satır ikon + başlık + kısa alt yazı + ok.
+                // Arama, başlık/alt yazı ve anahtar kelimeler üzerinden süzer.
+                val entries = listOf(
+                    SettingsEntry(
+                        group = "GÖRÜNÜM",
+                        icon = Icons.Default.Palette,
+                        badgeColor = Color(0xFFF59E0B),
+                        title = "Temalar",
+                        subtitle = "Etkin tema: ${theme.name}",
+                        keywords = "tema galeri renk twilight pinkie breeze özel",
+                        onClick = onNavigateThemes
+                    ),
+                    SettingsEntry(
+                        group = "GÖRÜNÜM",
+                        icon = Icons.Default.ViewDay,
+                        badgeColor = SettingsCategory.DISPLAY_AND_NAVIGATION.badgeColor,
+                        title = SettingsCategory.DISPLAY_AND_NAVIGATION.title,
+                        subtitle = "${navBarStyle.title} • ${screenTransition.title}" + if (legacyUiMode) " • Eski Mod" else "",
+                        keywords = "eski mod klasik alt gezinme dock hap çubuk menü sekme geçiş animasyon kayma büyüme uçuş dinamik renk 120 hz yenileme ekran",
+                        onClick = { activeCategoryName = SettingsCategory.DISPLAY_AND_NAVIGATION.name }
+                    ),
+                    SettingsEntry(
+                        group = "GÖRÜNÜM",
+                        icon = CustomizationCategory.IDENTITY.icon,
+                        badgeColor = Color(0xFF8B5CF6),
+                        title = "Uygulama ikonu ve logo",
+                        subtitle = CustomizationCategory.IDENTITY.subtitle,
+                        keywords = "kimlik logo ikon uygulama",
+                        onClick = { onNavigateCustomization(CustomizationCategory.IDENTITY) }
+                    ),
+                    SettingsEntry(
+                        group = "ANA SAYFA VE KİTAPLIK",
+                        icon = SettingsCategory.HOME_AND_WIDGETS.icon,
+                        badgeColor = SettingsCategory.HOME_AND_WIDGETS.badgeColor,
+                        title = "Widget'lar",
+                        subtitle = "${enabledWidgets.size} aktif widget • Kaldığın yerden devam et",
+                        keywords = "widget ana sayfa kaldığın devam istatistik sanatçı şanslı uyku miks basılı tut düzenleme flow",
+                        onClick = { activeCategoryName = SettingsCategory.HOME_AND_WIDGETS.name }
+                    ),
+                    SettingsEntry(
+                        group = "ANA SAYFA VE KİTAPLIK",
+                        icon = CustomizationCategory.HOME_AND_SHORTCUTS.icon,
+                        badgeColor = Color(0xFF0EA5E9),
+                        title = "Hızlı erişim ve kitaplık",
+                        subtitle = "Kart stilleri, tuş boyutları, öneriler, kitaplık görünümü",
+                        keywords = "ana sayfa hızlı erişim kart tuş boyut öneri kitaplık görünüm ızgara liste kompakt sabitle",
+                        onClick = { onNavigateCustomization(CustomizationCategory.HOME_AND_SHORTCUTS) }
+                    ),
+                    SettingsEntry(
+                        group = "OYNATMA VE SES",
+                        icon = CustomizationCategory.PLAYER_AND_VISUALS.icon,
+                        badgeColor = Color(0xFFEC4899),
+                        title = "Oynatıcı görünümü",
+                        subtitle = "Çubuk: ${seekbarStyle.title} • Kapak, renkler, cep tuşları",
+                        keywords = "oynatıcı görsel efekt dinamik renk kapak çerçeve ilerleme çubuk seekbar cep tuş arka plan",
+                        onClick = { onNavigateCustomization(CustomizationCategory.PLAYER_AND_VISUALS) }
+                    ),
+                    SettingsEntry(
+                        group = "OYNATMA VE SES",
+                        icon = SettingsCategory.AUDIO_AND_PLAYBACK.icon,
+                        badgeColor = SettingsCategory.AUDIO_AND_PLAYBACK.badgeColor,
+                        title = "Ses kalitesi",
+                        subtitle = "Wi-Fi: ${wifiQuality.label} • Sound Boost: " + if (soundBoostEnabled) "Açık" else "Kapalı",
+                        keywords = "ses kalite wifi mobil flac mp3 oynatma sound boost yükseltici",
+                        onClick = { activeCategoryName = SettingsCategory.AUDIO_AND_PLAYBACK.name }
+                    ),
+                    SettingsEntry(
+                        group = "OYNATMA VE SES",
+                        icon = SettingsCategory.DOWNLOADS_AND_STORAGE.icon,
+                        badgeColor = SettingsCategory.DOWNLOADS_AND_STORAGE.badgeColor,
+                        title = "İndirmeler ve depolama",
+                        subtitle = if (activeDownloadsCount > 0) {
+                            "$activeDownloadsCount aktif indirme • Kalite: ${downloadQuality.label}"
+                        } else {
+                            "Kalite: ${downloadQuality.label} • Çevrimdışı müzikler"
+                        },
+                        keywords = "indir çevrimdışı depolama sabitle dosya mobil veri kayıt konumu kısa ses",
+                        onClick = { activeCategoryName = SettingsCategory.DOWNLOADS_AND_STORAGE.name }
+                    ),
+                    SettingsEntry(
+                        group = "GİZLİLİK VE SİSTEM",
+                        icon = SettingsCategory.DATA_AND_PRIVACY.icon,
+                        badgeColor = SettingsCategory.DATA_AND_PRIVACY.badgeColor,
+                        title = "Gizlilik ve veriler",
+                        subtitle = "${viewModel.formatDurationTr(totalListeningMs)} dinleme • $totalPlays çalma • yedekleme",
+                        keywords = "veri gizlilik istatistik süre sayaç geçmiş json csv yedek sıfırla gizli oturum önbellek temizle",
+                        onClick = { activeCategoryName = SettingsCategory.DATA_AND_PRIVACY.name }
+                    ),
+                    SettingsEntry(
+                        group = "GİZLİLİK VE SİSTEM",
+                        icon = SettingsCategory.PLUGINS_AND_ABOUT.icon,
+                        badgeColor = SettingsCategory.PLUGINS_AND_ABOUT.badgeColor,
+                        title = "Eklentiler ve hakkında",
+                        subtitle = "Mod yöneticisi, güncellemeler • v${BuildConfig.VERSION_NAME}",
+                        keywords = "eklenti mod hakkında sürüm projekt geliştirici güncelleme",
+                        onClick = { activeCategoryName = SettingsCategory.PLUGINS_AND_ABOUT.name }
+                    )
+                )
+                val visibleEntries = if (searching) {
+                    val q = foldForSearch(query.trim())
+                    entries.filter {
+                        foldForSearch("${it.title} ${it.subtitle} ${it.keywords}").contains(q)
+                    }
+                } else {
+                    entries
+                }
+
+                visibleEntries.groupBy { it.group }.forEach { (group, rows) ->
+                    PhoneSettingsGroupLabel(group)
                     PhoneSettingsCard {
-                        SettingsToggle(
-                            icon = Icons.Default.Palette,
-                            title = "Eski Mod",
-                            subtitle = "Klasik renkli gradyanlar, kart kenarlıkları ve daire ikonlar",
-                            checked = legacyUiMode,
-                            onChange = viewModel::setLegacyUiMode
-                        )
-                    }
-                    PhoneSettingsGroupLabel("GÖRÜNÜM VE ANA SAYFA")
-                    val appearanceRows = buildList<@Composable () -> Unit> {
-                        if (matchesSearch("widget", "ana sayfa", "kaldığın", "devam", "istatistik", "sanatçı", "şanslı", "uyku", "miks")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = SettingsCategory.HOME_AND_WIDGETS.icon,
-                                    badgeColor = SettingsCategory.HOME_AND_WIDGETS.badgeColor,
-                                    title = "Ana Sayfa ve Widget'lar",
-                                    subtitle = "Widget ekle/düzenle (${enabledWidgets.size} aktif) • Kaldığın yerden devam et",
-                                    onClick = { activeCategoryName = SettingsCategory.HOME_AND_WIDGETS.name }
-                                )
-                            }
-                        }
-                        if (matchesSearch("kimlik", "logo", "ikon", "uygulama", "özelleştirme")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = CustomizationCategory.IDENTITY.icon,
-                                    badgeColor = Color(0xFF8B5CF6),
-                                    title = CustomizationCategory.IDENTITY.title,
-                                    subtitle = CustomizationCategory.IDENTITY.subtitle,
-                                    onClick = { onNavigateCustomization(CustomizationCategory.IDENTITY) }
-                                )
-                            }
-                        }
-                        if (matchesSearch("ana sayfa", "hızlı erişim", "kart", "tuş", "boyut", "öneri", "widget", "özelleştirme")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = CustomizationCategory.HOME_AND_SHORTCUTS.icon,
-                                    badgeColor = Color(0xFF0EA5E9),
-                                    title = CustomizationCategory.HOME_AND_SHORTCUTS.title,
-                                    subtitle = CustomizationCategory.HOME_AND_SHORTCUTS.subtitle,
-                                    onClick = { onNavigateCustomization(CustomizationCategory.HOME_AND_SHORTCUTS) }
-                                )
-                            }
-                        }
-                        if (matchesSearch("oynatıcı", "görsel", "efekt", "dinamik", "renk", "kapak", "çerçeve", "ilerleme", "çubuk", "özelleştirme")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = CustomizationCategory.PLAYER_AND_VISUALS.icon,
-                                    badgeColor = Color(0xFFEC4899),
-                                    title = CustomizationCategory.PLAYER_AND_VISUALS.title,
-                                    subtitle = CustomizationCategory.PLAYER_AND_VISUALS.subtitle,
-                                    onClick = { onNavigateCustomization(CustomizationCategory.PLAYER_AND_VISUALS) }
-                                )
-                            }
-                        }
-                        if (matchesSearch("alt", "gezinme", "çubuk", "menü", "sekme", "dock", "hap", "mini oynatıcı", "görünüm")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = Icons.Default.ViewDay,
-                                    badgeColor = Color(0xFF14B8A6),
-                                    title = "Alt Gezinme Stili",
-                                    subtitle = "Seçili: ${navBarStyle.title}",
-                                    onClick = { showNavBarStylePicker = true }
-                                )
-                            }
-                        }
-                        if (matchesSearch("geçiş", "animasyon", "kayma", "büyüme", "kapak", "uçuş", "görünüm")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = Icons.Default.Animation,
-                                    badgeColor = Color(0xFF6366F1),
-                                    title = "Geçiş Animasyonu",
-                                    subtitle = "Seçili: ${screenTransition.title}",
-                                    onClick = { showScreenTransitionPicker = true }
-                                )
-                            }
-                        }
-                        if (matchesSearch("tema", "galeri", "renk", "twilight", "pinkie", "breeze", "görünüm")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = Icons.Default.Palette,
-                                    badgeColor = Color(0xFFF59E0B),
-                                    title = "Tema Galerisi",
-                                    subtitle = "Etkin tema: ${theme.name}",
-                                    onClick = onNavigateThemes
-                                )
-                            }
-                        }
-                        if (matchesSearch("özelleştirme", "tema", "120", "ekran", "yenileme", "eski mod", "dinamik")) {
-                            add {
-                                PhoneCategoryRow(
-                                    icon = SettingsCategory.CUSTOMIZATION_AND_THEMES.icon,
-                                    badgeColor = SettingsCategory.CUSTOMIZATION_AND_THEMES.badgeColor,
-                                    title = "Özelleştirme ve Temalar",
-                                    subtitle = "120 Hz yenileme hızı ve hızlı görünüm ayarları",
-                                    onClick = { activeCategoryName = SettingsCategory.CUSTOMIZATION_AND_THEMES.name }
-                                )
-                            }
-                        }
-                    }
-                    if (appearanceRows.isNotEmpty()) {
-                        PhoneSettingsCard {
-                            appearanceRows.forEachIndexed { index, row ->
-                                if (index > 0) PhoneSettingsDivider()
-                                row()
-                            }
-                        }
-                    }
-                }
-
-                // Kategori Grup 2: Ses, Oynatma ve İndirmeler
-                if (matchesSearch("ses", "kalite", "wifi", "mobil", "flac", "mp3", "indir", "çevrimdışı", "depolama", "sabitle", "sound", "boost", "yükseltici")) {
-                    PhoneSettingsGroupLabel("SES VE İNDİRMELER")
-                    PhoneSettingsCard {
-                        if (matchesSearch("ses", "kalite", "wifi", "mobil", "flac", "mp3", "oynatma", "sound", "boost", "yükseltici")) {
+                        rows.forEachIndexed { index, entry ->
+                            if (index > 0) PhoneSettingsDivider()
                             PhoneCategoryRow(
-                                icon = SettingsCategory.AUDIO_AND_PLAYBACK.icon,
-                                badgeColor = SettingsCategory.AUDIO_AND_PLAYBACK.badgeColor,
-                                title = "Ses Kalitesi ve Oynatma",
-                                subtitle = "Wi-Fi: ${wifiQuality.label} • Sound Boost: " + if (soundBoostEnabled) "Açık" else "Kapalı",
-                                onClick = { activeCategoryName = SettingsCategory.AUDIO_AND_PLAYBACK.name }
-                            )
-                        }
-                        if (matchesSearch("ses", "kalite", "wifi", "mobil", "flac", "mp3") &&
-                            matchesSearch("indir", "çevrimdışı", "depolama", "sabitle")
-                        ) {
-                            PhoneSettingsDivider()
-                        }
-                        if (matchesSearch("indir", "çevrimdışı", "depolama", "sabitle", "dosya")) {
-                            PhoneCategoryRow(
-                                icon = SettingsCategory.DOWNLOADS_AND_STORAGE.icon,
-                                badgeColor = SettingsCategory.DOWNLOADS_AND_STORAGE.badgeColor,
-                                title = "İndirmeler ve Depolama",
-                                subtitle = if (activeDownloadsCount > 0) {
-                                    "$activeDownloadsCount aktif indirme • Kalite: ${downloadQuality.label}"
-                                } else {
-                                    "Kalite: ${downloadQuality.label} • Çevrimdışı müzikler ve sabitleme"
-                                },
-                                onClick = { activeCategoryName = SettingsCategory.DOWNLOADS_AND_STORAGE.name }
+                                icon = entry.icon,
+                                badgeColor = entry.badgeColor,
+                                title = entry.title,
+                                subtitle = entry.subtitle,
+                                onClick = entry.onClick
                             )
                         }
                     }
                 }
 
-                // Kategori Grup 3: Veri, Gizlilik ve Sistem
-                if (matchesSearch("veri", "gizlilik", "istatistik", "süre", "sayaç", "geçmiş", "eklenti", "mod", "hakkında", "sürüm", "projekt")) {
-                    PhoneSettingsGroupLabel("VERİ, GİZLİLİK VE SİSTEM")
-                    PhoneSettingsCard {
-                        if (matchesSearch("veri", "gizlilik", "istatistik", "süre", "sayaç", "geçmiş", "json", "sıfırla")) {
-                            PhoneCategoryRow(
-                                icon = SettingsCategory.DATA_AND_PRIVACY.icon,
-                                badgeColor = SettingsCategory.DATA_AND_PRIVACY.badgeColor,
-                                title = "Veri, İstatistikler ve Gizlilik",
-                                subtitle = "Süre: ${viewModel.formatDurationTr(totalListeningMs)} • $totalPlays dinlenme, veri indirme",
-                                onClick = { activeCategoryName = SettingsCategory.DATA_AND_PRIVACY.name }
-                            )
-                        }
-                        if (matchesSearch("veri", "gizlilik", "istatistik", "süre", "sayaç") &&
-                            matchesSearch("eklenti", "mod", "hakkında", "sürüm", "projekt")
-                        ) {
-                            PhoneSettingsDivider()
-                        }
-                        if (matchesSearch("eklenti", "mod", "hakkında", "sürüm", "projekt", "geliştirici")) {
-                            PhoneCategoryRow(
-                                icon = SettingsCategory.PLUGINS_AND_ABOUT.icon,
-                                badgeColor = SettingsCategory.PLUGINS_AND_ABOUT.badgeColor,
-                                title = "Eklentiler ve Hakkında",
-                                subtitle = "Mod yöneticisi ve sistem • projekt_b-d v${BuildConfig.VERSION_NAME}",
-                                onClick = { activeCategoryName = SettingsCategory.PLUGINS_AND_ABOUT.name }
-                            )
-                        }
-                    }
+                if (searching && visibleEntries.isEmpty()) {
+                    Spacer(Modifier.height(32.dp))
+                    Text(
+                        "\"${query.trim()}\" için ayar bulunamadı",
+                        color = colors.textSecondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                    )
                 }
-
                 Spacer(Modifier.height(96.dp))
             }
         } else {
@@ -916,8 +848,8 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsCategory.CUSTOMIZATION_AND_THEMES -> {
-                        PhoneSettingsGroupLabel("EKRAN VE OYNATICI GÖRÜNÜMÜ")
+                    SettingsCategory.DISPLAY_AND_NAVIGATION -> {
+                        PhoneSettingsGroupLabel("EKRAN")
                         PhoneSettingsCard {
                             SettingsToggle(
                                 icon = Icons.Default.Palette,
@@ -942,13 +874,32 @@ fun SettingsScreen(
                                 checked = highRefresh,
                                 onChange = viewModel::setHighRefreshRate
                             )
-                            PhoneSettingsDivider()
-                            SettingsLink(
-                                icon = Icons.Default.LinearScale,
-                                title = "Oynatıcı görünümü ve alt cep tuşları",
-                                subtitle = "Çubuk: ${seekbarStyle.title} • Açık: ${pinnedPlayerActions.joinToString(" + ") { it.shortLabel }}",
-                                onClick = { onNavigateCustomization(CustomizationCategory.PLAYER_AND_VISUALS) }
-                            )
+                        }
+
+                        PhoneSettingsGroupLabel("ALT GEZİNME STİLİ")
+                        PickerHint("Alt çubuğun ve mini oynatıcının görünümünü seçin:")
+                        Column(Modifier.selectableGroup()) {
+                            NavBarStyle.entries.forEach { style ->
+                                PreviewOptionCard(
+                                    title = style.title,
+                                    subtitle = style.subtitle,
+                                    selected = style == navBarStyle,
+                                    onClick = { viewModel.setNavBarStyle(style) }
+                                ) { accent -> NavBarStylePreview(style, accent) }
+                            }
+                        }
+
+                        PhoneSettingsGroupLabel("GEÇİŞ ANİMASYONU")
+                        PickerHint("Ekranlar arasında geçerken kullanılan animasyonu seçin:")
+                        Column(Modifier.selectableGroup()) {
+                            ScreenTransition.entries.forEach { transition ->
+                                PreviewOptionCard(
+                                    title = transition.title,
+                                    subtitle = transition.subtitle,
+                                    selected = transition == screenTransition,
+                                    onClick = { viewModel.setScreenTransition(transition) }
+                                ) { accent -> ScreenTransitionPreview(transition, accent) }
+                            }
                         }
                     }
 
@@ -1622,45 +1573,411 @@ private fun SettingRow(
     }
 }
 
-/** Single-choice settings dialog: one radio row per option, closes on pick. */
+/** Lowercases and strips Turkish diacritics so "gecis" also finds "Geçiş". */
+private fun foldForSearch(text: String): String =
+    text.lowercase(java.util.Locale("tr", "TR")).map {
+        when (it) {
+            'ç' -> 'c'
+            'ğ' -> 'g'
+            'ı' -> 'i'
+            'ö' -> 'o'
+            'ş' -> 's'
+            'ü' -> 'u'
+            else -> it
+        }
+    }.joinToString("")
+
+/** One row on the main settings list; grouped by [group] and filtered by the search box. */
+private data class SettingsEntry(
+    val group: String,
+    val icon: ImageVector,
+    val badgeColor: Color,
+    val title: String,
+    val subtitle: String,
+    val keywords: String,
+    val onClick: () -> Unit
+)
+
 @Composable
-private fun <T> OptionPickerDialog(
+private fun PickerHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalPlasmaColors.current.textSecondary,
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
+    )
+}
+
+/**
+ * Single-choice option card with a live preview, matching the seekbar style picker on the
+ * "Oynatıcı & Görsel Efektler" page: highlighted border, radio button and check badge.
+ */
+@Composable
+private fun PreviewOptionCard(
     title: String,
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    description: (T) -> String,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    preview: @Composable (accent: Color) -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(modifier = Modifier.selectableGroup()) {
-                options.forEach { option ->
-                    Row(
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) primary else colors.border,
+                shape = RoundedCornerShape(12.dp)
+            ),
+        colors = CardDefaults.cardColors(containerColor = colors.card)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                RadioButton(
+                    selected = selected,
+                    onClick = null,
+                    colors = RadioButtonDefaults.colors(selectedColor = primary)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) primary else MaterialTheme.colorScheme.onBackground
+                        )
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                    )
+                }
+                if (selected) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .selectable(selected = selected == option, role = Role.RadioButton, onClick = { onSelect(option) })
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(primary),
+                        contentAlignment = Alignment.Center
                     ) {
-                        RadioButton(selected = selected == option, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(label(option), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                description(option),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LocalPlasmaColors.current.textSecondary
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Seçili",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(84.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f))
+            ) {
+                preview(if (selected) primary else primary.copy(alpha = 0.75f))
+            }
+        }
+    }
+}
+
+private val previewTabIcons = listOf(
+    Icons.Default.Home,
+    Icons.Default.LibraryMusic,
+    Icons.Default.Search,
+    Icons.Default.Settings
+)
+
+@Composable
+private fun PreviewLine(width: Dp, alpha: Float = 0.45f) {
+    Box(
+        Modifier
+            .width(width)
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(LocalPlasmaColors.current.textSecondary.copy(alpha = alpha))
     )
+}
+
+@Composable
+private fun PreviewMiniPlayer(accent: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(16.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(accent.copy(alpha = 0.7f))
+        )
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            PreviewLine(56.dp, 0.7f)
+            PreviewLine(36.dp)
+        }
+        Icon(
+            Icons.Default.PlayArrow,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(14.dp)
+        )
+    }
+}
+
+@Composable
+private fun PreviewTabRow(accent: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.padding(vertical = 5.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        previewTabIcons.forEachIndexed { index, icon ->
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (index == 0) accent else LocalPlasmaColors.current.textSecondary,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+/** Miniature drawing of each bottom navigation style, built from the same parts. */
+@Composable
+private fun NavBarStylePreview(style: NavBarStyle, accent: Color) {
+    val bar = LocalPlasmaColors.current.card
+    val textSecondary = LocalPlasmaColors.current.textSecondary
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        when (style) {
+            NavBarStyle.CLASSIC -> Column(Modifier.fillMaxWidth()) {
+                PreviewMiniPlayer(accent, Modifier.fillMaxWidth().background(bar.copy(alpha = 0.7f)))
+                HorizontalDivider(color = LocalPlasmaColors.current.border.copy(alpha = 0.5f), thickness = 0.5.dp)
+                PreviewTabRow(accent, Modifier.fillMaxWidth().background(bar))
+            }
+            NavBarStyle.DOCK -> Column(
+                Modifier
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(bar)
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            ) {
+                PreviewMiniPlayer(accent, Modifier.fillMaxWidth())
+                PreviewTabRow(accent, Modifier.fillMaxWidth())
+            }
+            NavBarStyle.PILL -> Column(
+                Modifier.padding(bottom = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                PreviewMiniPlayer(
+                    accent,
+                    Modifier
+                        .width(170.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(bar)
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(bar)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.22f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Home, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Ana sayfa", color = accent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    previewTabIcons.drop(1).forEach { icon ->
+                        Icon(icon, contentDescription = null, tint = textSecondary, modifier = Modifier.size(13.dp))
+                    }
+                }
+            }
+            NavBarStyle.CENTER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(bar)
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    previewTabIcons.forEachIndexed { index, icon ->
+                        if (index == 2) Spacer(Modifier.width(30.dp))
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = if (index == 0) accent else textSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .padding(bottom = 10.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                        .border(2.dp, bar, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Looping miniature of a screen change: a list screen opens a detail screen using the given
+ * transition. Only runs while the card is on screen.
+ */
+@Composable
+private fun ScreenTransitionPreview(transition: ScreenTransition, accent: Color) {
+    val colors = LocalPlasmaColors.current
+    val loop = rememberInfiniteTransition(label = "transition_preview")
+    val raw by loop.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 2800
+                0f at 0
+                0f at 800 using FastOutSlowInEasing
+                1f at 1500
+                1f at 2800
+            }
+        ),
+        label = "transition_progress"
+    )
+    val p = if (transition == ScreenTransition.NONE) (if (raw >= 0.5f) 1f else 0f) else raw
+
+    val frameWidth = 150.dp
+    val frameHeight = 68.dp
+    val tileSize = 12.dp
+    val tileStart = 8.dp
+    val rowTops = listOf(6.dp, 27.dp, 48.dp)
+    val coverSize = 30.dp
+    val coverX = (frameWidth - coverSize) / 2
+    val coverY = 6.dp
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(frameWidth, frameHeight)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.card.copy(alpha = 0.6f))
+                .border(1.dp, colors.border.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+        ) {
+            // Liste ekranı (A)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (transition == ScreenTransition.SLIDE) translationX = -p * size.width * 0.3f
+                    }
+            ) {
+                rowTops.forEachIndexed { index, top ->
+                    val isSource = index == 1
+                    val hideForFlight = isSource && transition == ScreenTransition.SHARED && p > 0f
+                    Box(
+                        Modifier
+                            .offset(tileStart, top)
+                            .size(tileSize)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(
+                                when {
+                                    hideForFlight -> Color.Transparent
+                                    isSource -> accent
+                                    else -> colors.textSecondary.copy(alpha = 0.35f)
+                                }
+                            )
+                    )
+                    Column(
+                        Modifier.offset(tileStart + tileSize + 6.dp, top + 1.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        PreviewLine(70.dp, 0.6f)
+                        PreviewLine(44.dp)
+                    }
+                }
+            }
+
+            // Detay ekranı (B)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        when (transition) {
+                            ScreenTransition.SLIDE -> translationX = (1f - p) * size.width
+                            ScreenTransition.ZOOM -> {
+                                val scale = 0.15f + 0.85f * p
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = p
+                                transformOrigin = TransformOrigin(0.1f, 0.48f)
+                            }
+                            ScreenTransition.SHARED, ScreenTransition.NONE -> alpha = p
+                        }
+                    }
+                    .background(colors.card)
+            ) {
+                if (transition != ScreenTransition.SHARED) {
+                    Box(
+                        Modifier
+                            .offset(coverX, coverY)
+                            .size(coverSize)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(accent)
+                    )
+                }
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PreviewLine(80.dp, 0.7f)
+                    PreviewLine(52.dp)
+                }
+            }
+
+            // Kapak uçuşu: kapak listedeki yerinden başlığa uçar ve büyür
+            if (transition == ScreenTransition.SHARED && p > 0f) {
+                Box(
+                    Modifier
+                        .offset(lerp(tileStart, coverX, p), lerp(rowTops[1], coverY, p))
+                        .size(lerp(tileSize, coverSize, p))
+                        .clip(RoundedCornerShape(lerp(3.dp, 5.dp, p)))
+                        .background(accent)
+                )
+            }
+        }
+    }
 }
