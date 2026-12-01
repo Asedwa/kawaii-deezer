@@ -322,6 +322,7 @@ pub struct FfiSettings {
     pub swipe_to_skip: bool,
     pub seekbar_style: String,
     pub nav_bar_style: String,
+    pub screen_transition: String,
     pub album_frame: String,
     pub header_logo_style: String,
     pub home_feed_type: String,
@@ -356,6 +357,7 @@ impl From<Settings> for FfiSettings {
             swipe_to_skip: s.swipe_to_skip,
             seekbar_style: s.seekbar_style,
             nav_bar_style: s.nav_bar_style,
+            screen_transition: s.screen_transition,
             album_frame: s.album_frame,
             header_logo_style: s.header_logo_style,
             home_feed_type: s.home_feed_type,
@@ -2552,6 +2554,9 @@ impl PlasmaWaveCore {
             s.seekbar_style = settings.seekbar_style.clone();
             s.nav_bar_style =
                 core_settings::normalize_nav_bar_style(&settings.nav_bar_style).to_owned();
+            s.screen_transition =
+                core_settings::normalize_screen_transition(Some(&settings.screen_transition))
+                    .to_owned();
             s.album_frame = settings.album_frame.clone();
             s.header_logo_style = settings.header_logo_style.clone();
             s.home_feed_type = settings.home_feed_type.clone();

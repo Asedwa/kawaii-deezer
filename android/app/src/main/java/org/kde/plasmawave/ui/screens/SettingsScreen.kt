@@ -40,6 +40,8 @@ import org.kde.plasmawave.theme.LocalPlasmaColors
 import org.kde.plasmawave.ui.MainViewModel
 import org.kde.plasmawave.ui.components.HomeWidgetType
 import org.kde.plasmawave.ui.components.NavBarStyle
+import org.kde.plasmawave.ui.components.ScreenTransition
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
@@ -157,6 +159,7 @@ fun SettingsScreen(
     val legacyUiMode by viewModel.legacyUiMode.collectAsState()
     val seekbarStyle by viewModel.seekbarStyle.collectAsState()
     val navBarStyle by viewModel.navBarStyle.collectAsState()
+    val screenTransition by viewModel.screenTransition.collectAsState()
     val pinnedPlayerActions by viewModel.pinnedPlayerActions.collectAsState()
     val downloads by viewModel.fullDownloads.collectAsState()
     val theme by viewModel.activeTheme.collectAsState()
@@ -178,6 +181,7 @@ fun SettingsScreen(
     var deleteConfirmStep by remember { mutableIntStateOf(1) }
     var pendingImportJson by remember { mutableStateOf<String?>(null) }
     var showNavBarStylePicker by remember { mutableStateOf(false) }
+    var showScreenTransitionPicker by remember { mutableStateOf(false) }
     var arl by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var searchVisible by remember { mutableStateOf(false) }
@@ -223,42 +227,25 @@ fun SettingsScreen(
     }
 
     if (showNavBarStylePicker) {
-        AlertDialog(
-            onDismissRequest = { showNavBarStylePicker = false },
-            title = { Text("Alt gezinme stili") },
-            text = {
-                Column(modifier = Modifier.selectableGroup()) {
-                    NavBarStyle.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .selectable(
-                                    selected = navBarStyle == option,
-                                    role = Role.RadioButton,
-                                    onClick = {
-                                        viewModel.setNavBarStyle(option)
-                                        showNavBarStylePicker = false
-                                    }
-                                )
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = navBarStyle == option, onClick = null)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(option.title, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    option.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = LocalPlasmaColors.current.textSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showNavBarStylePicker = false }) { Text("Kapat") } }
+        OptionPickerDialog(
+            title = "Alt gezinme stili",
+            options = NavBarStyle.entries,
+            selected = navBarStyle,
+            label = { it.title },
+            description = { it.subtitle },
+            onSelect = { viewModel.setNavBarStyle(it); showNavBarStylePicker = false },
+            onDismiss = { showNavBarStylePicker = false }
+        )
+    }
+    if (showScreenTransitionPicker) {
+        OptionPickerDialog(
+            title = "Geçiş animasyonu",
+            options = ScreenTransition.entries,
+            selected = screenTransition,
+            label = { it.title },
+            description = { it.subtitle },
+            onSelect = { viewModel.setScreenTransition(it); showScreenTransitionPicker = false },
+            onDismiss = { showScreenTransitionPicker = false }
         )
     }
 
@@ -559,7 +546,7 @@ fun SettingsScreen(
                 }
 
                 // Kategori Grup 1: Görünüm ve Ana Sayfa
-                if (matchesSearch("eski mod", "klasik", "görünüm", "alt", "gezinme", "dock", "hap", "breeze", "widget", "ana sayfa", "kaldığın", "devam", "özelleştirme", "tema", "galeri", "ikon", "logo", "kimlik", "hızlı erişim", "oynatıcı", "efekt", "çerçeve", "ilerleme", "renk", "120", "ekran", "twilight", "pinkie")) {
+                if (matchesSearch("eski mod", "klasik", "görünüm", "alt", "gezinme", "dock", "hap", "geçiş", "animasyon", "breeze", "widget", "ana sayfa", "kaldığın", "devam", "özelleştirme", "tema", "galeri", "ikon", "logo", "kimlik", "hızlı erişim", "oynatıcı", "efekt", "çerçeve", "ilerleme", "renk", "120", "ekran", "twilight", "pinkie")) {
                     Spacer(Modifier.height(14.dp))
                     PhoneSettingsCard {
                         SettingsToggle(
@@ -624,6 +611,17 @@ fun SettingsScreen(
                                     title = "Alt Gezinme Stili",
                                     subtitle = "Seçili: ${navBarStyle.title}",
                                     onClick = { showNavBarStylePicker = true }
+                                )
+                            }
+                        }
+                        if (matchesSearch("geçiş", "animasyon", "kayma", "büyüme", "kapak", "uçuş", "görünüm")) {
+                            add {
+                                PhoneCategoryRow(
+                                    icon = Icons.Default.Animation,
+                                    badgeColor = Color(0xFF6366F1),
+                                    title = "Geçiş Animasyonu",
+                                    subtitle = "Seçili: ${screenTransition.title}",
+                                    onClick = { showScreenTransitionPicker = true }
                                 )
                             }
                         }
@@ -1622,4 +1620,47 @@ private fun SettingRow(
         Spacer(Modifier.width(8.dp))
         trailing()
     }
+}
+
+/** Single-choice settings dialog: one radio row per option, closes on pick. */
+@Composable
+private fun <T> OptionPickerDialog(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    description: (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(modifier = Modifier.selectableGroup()) {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .selectable(selected = selected == option, role = Role.RadioButton, onClick = { onSelect(option) })
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected == option, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(label(option), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                description(option),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LocalPlasmaColors.current.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
+    )
 }

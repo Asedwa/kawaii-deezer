@@ -1,5 +1,6 @@
 package org.kde.plasmawave.ui.screens
 
+import org.kde.plasmawave.ui.components.playlistCoverSharedElement
 import android.Manifest
 import android.content.Context
 import android.os.Build
@@ -631,9 +632,9 @@ private fun PlaylistCell(
                 cardStyle = cardStyle,
                 cardShape = cardShape,
                 iconScale = iconScale,
-                modifier = modifier
+                modifier = Modifier.playlistCoverSharedElement(playlist.id).then(modifier)
             )
-        } else ArtworkImage(url = artwork, modifier = modifier, fallback = Icons.AutoMirrored.Filled.PlaylistPlay, shape = shape)
+        } else ArtworkImage(url = artwork, modifier = Modifier.playlistCoverSharedElement(playlist.id).then(modifier), fallback = Icons.AutoMirrored.Filled.PlaylistPlay, shape = shape)
     }
     @Composable fun Menu() {
         Box {

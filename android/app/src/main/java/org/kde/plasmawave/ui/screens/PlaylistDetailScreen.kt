@@ -1,5 +1,6 @@
 package org.kde.plasmawave.ui.screens
 
+import org.kde.plasmawave.ui.components.playlistCoverSharedElement
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
@@ -385,7 +386,7 @@ fun PlaylistDetailScreen(
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         ArtworkImage(
                             url = playlist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl,
-                            modifier = Modifier.size(if (isLandscape) 104.dp else 136.dp),
+                            modifier = Modifier.playlistCoverSharedElement(playlist.id).size(if (isLandscape) 104.dp else 136.dp),
                             fallback = fallbackIcon,
                             shape = RoundedCornerShape(14.dp),
                             background = colors.card

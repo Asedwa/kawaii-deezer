@@ -1,5 +1,6 @@
 package org.kde.plasmawave
 
+import org.kde.plasmawave.ui.components.ScreenTransitionHost
 import org.kde.plasmawave.ui.components.NavBarStyle
 import org.kde.plasmawave.ui.components.NavBarDestination
 import org.kde.plasmawave.ui.components.NavBarNowPlaying
@@ -130,6 +131,7 @@ class MainActivity : ComponentActivity() {
             val ambientBackgroundEnabled by viewModel.ambientBackgroundEnabled.collectAsState()
             val ambientBackdropStyle by viewModel.ambientBackdropStyle.collectAsState()
             val navBarStyle by viewModel.navBarStyle.collectAsState()
+            val screenTransition by viewModel.screenTransition.collectAsState()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
             val hasCurrentEntry by remember {
                 viewModel.playbackManager.overview
@@ -208,43 +210,56 @@ class MainActivity : ComponentActivity() {
                     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
                     val contentArea: @Composable () -> Unit = {
-                        when (val sub = currentSubScreen) {
-                            is SubScreen.PlaylistDetail -> PlaylistDetailScreen(
-                                sub.playlist, viewModel,
-                                onBack = { currentSubScreen = SubScreen.None },
-                                onDownloadPlaylist = requestDownload,
-                                dynamicColorEnabled = dynamicColorEnabled,
-                                ambientBackgroundEnabled = ambientBackgroundEnabled,
-                                ambientBackdropStyle = ambientBackdropStyle,
-                                backdropPaused = fullPlayerController.isFullyExpanded
-                            )
-                            SubScreen.Themes -> ThemesScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                            is SubScreen.Customization -> CustomizationScreen(
-                                viewModel,
-                                onBack = { currentSubScreen = SubScreen.None },
-                                initialCategory = sub.initialCategory
-                            )
-                            SubScreen.ModManager -> ModManagerScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                            SubScreen.Downloads -> DownloadsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                            SubScreen.Stats -> StatsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                            SubScreen.None -> tabStateHolder.SaveableStateProvider(currentScreen.title) {
-                                when (currentScreen) {
-                                    Screen.Home -> HomeScreen(
-                                        viewModel,
-                                        onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
-                                        onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
-                                    )
-                                    Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
-                                    Screen.Search -> SearchScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
-                                    Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
-                                    Screen.Settings -> SettingsScreen(
-                                        viewModel,
-                                        onNavigateThemes = { currentSubScreen = SubScreen.Themes },
-                                        onNavigateMods = { currentSubScreen = SubScreen.ModManager },
-                                        onNavigateDownloads = { currentSubScreen = SubScreen.Downloads },
-                                        onNavigateCustomization = { category -> currentSubScreen = SubScreen.Customization(category) },
-                                        onNavigateStats = { currentSubScreen = SubScreen.Stats }
-                                    )
+                        ScreenTransitionHost(
+                            target = currentSubScreen,
+                            transition = screenTransition,
+                            contentKey = { sub ->
+                                when (sub) {
+                                    is SubScreen.PlaylistDetail -> "playlist:${sub.playlist.id}"
+                                    else -> sub::class
+                                }
+                            },
+                            // Leaving a sub-screen for the tabs is "back"; anything else opens a screen.
+                            isForward = { _, to -> to != SubScreen.None }
+                        ) { sub ->
+                            when (sub) {
+                                is SubScreen.PlaylistDetail -> PlaylistDetailScreen(
+                                    sub.playlist, viewModel,
+                                    onBack = { currentSubScreen = SubScreen.None },
+                                    onDownloadPlaylist = requestDownload,
+                                    dynamicColorEnabled = dynamicColorEnabled,
+                                    ambientBackgroundEnabled = ambientBackgroundEnabled,
+                                    ambientBackdropStyle = ambientBackdropStyle,
+                                    backdropPaused = fullPlayerController.isFullyExpanded
+                                )
+                                SubScreen.Themes -> ThemesScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                is SubScreen.Customization -> CustomizationScreen(
+                                    viewModel,
+                                    onBack = { currentSubScreen = SubScreen.None },
+                                    initialCategory = sub.initialCategory
+                                )
+                                SubScreen.ModManager -> ModManagerScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                SubScreen.Downloads -> DownloadsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                SubScreen.Stats -> StatsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                SubScreen.None -> tabStateHolder.SaveableStateProvider(currentScreen.title) {
+                                    when (currentScreen) {
+                                        Screen.Home -> HomeScreen(
+                                            viewModel,
+                                            onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
+                                            onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
+                                        )
+                                        Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                        Screen.Search -> SearchScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                        Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
+                                        Screen.Settings -> SettingsScreen(
+                                            viewModel,
+                                            onNavigateThemes = { currentSubScreen = SubScreen.Themes },
+                                            onNavigateMods = { currentSubScreen = SubScreen.ModManager },
+                                            onNavigateDownloads = { currentSubScreen = SubScreen.Downloads },
+                                            onNavigateCustomization = { category -> currentSubScreen = SubScreen.Customization(category) },
+                                            onNavigateStats = { currentSubScreen = SubScreen.Stats }
+                                        )
+                                    }
                                 }
                             }
                         }

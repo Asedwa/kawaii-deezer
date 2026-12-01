@@ -1,5 +1,6 @@
 package org.kde.plasmawave.ui
 
+import org.kde.plasmawave.ui.components.ScreenTransition
 import org.kde.plasmawave.ui.components.NavBarStyle
 import android.app.Application
 import android.content.ContentUris
@@ -258,6 +259,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             swipeToSkip = true,
             seekbarStyle = "CLASSIC",
             navBarStyle = "CLASSIC",
+            screenTransition = "SLIDE",
             albumFrame = "MODERN_ROUNDED",
             headerLogoStyle = "ORIGINAL",
             homeFeedType = "FOR_YOU",
@@ -504,6 +506,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setNavBarStyle(style: NavBarStyle) {
         _navBarStyle.value = style
         updateCoreSettings { it.copy(navBarStyle = style.id) }
+    }
+
+    private val _screenTransition = MutableStateFlow(ScreenTransition.fromId(initialCoreSettings.screenTransition))
+    val screenTransition = _screenTransition.asStateFlow()
+    fun setScreenTransition(transition: ScreenTransition) {
+        _screenTransition.value = transition
+        updateCoreSettings { it.copy(screenTransition = transition.id) }
     }
 
     private val _albumFrame = MutableStateFlow(
