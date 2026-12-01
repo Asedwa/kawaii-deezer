@@ -24,6 +24,10 @@
   </p>
 </div>
 
+## Preview
+
+https://github.com/user-attachments/assets/0e7050b3-c3e0-490d-b5cc-8272c1c09e37
+
 Hey everyone! For a while I've been working on an open-source Android music player project out of personal need and curiosity, and now that it's ready to share, I wanted to post it here. It's called **projekt better deezer** (`projekt_b-d`).
 
 In short, I wanted to bring local audio files on your phone and your Deezer library together in a single, clean, eye-friendly app that you can customize however you like. The UI is built with Kotlin and Jetpack Compose, while the core backend logic is written in Rust for high performance.
