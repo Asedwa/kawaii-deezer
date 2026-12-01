@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.FilledIconButton
@@ -154,6 +155,22 @@ fun PlaylistDetailScreen(
         }
     }
     val tracks = remember(filteredEntries) { filteredEntries.map { it.track } }
+    val playerState by viewModel.playbackManager.overview.collectAsState()
+    // The queue snapshot already lives on this side, so compare it here instead of sending the
+    // whole id list across FFI on every queue change. True when the active queue was started from
+    // this playlist (in list order or shuffled, full list or the current search result), so the
+    // big button pauses/resumes instead of restarting the list.
+    val queueIsThisPlaylist = remember(playerState.queueSnapshot, entries, tracks) {
+        val queued = playerState.queueSnapshot?.entries.orEmpty()
+        if (queued.isEmpty()) {
+            false
+        } else {
+            val queuedIds = queued.mapTo(HashSet(queued.size)) { it.track.id }
+            (entries.size == queued.size && entries.all { it.track.id in queuedIds }) ||
+                (tracks.size == queued.size && tracks.all { it.id in queuedIds })
+        }
+    }
+    val playlistIsPlaying = queueIsThisPlaylist && playerState.isPlaying
     val hasAddedDates = remember(entries) { entries.any { it.addedAt != null } }
     val downloadStatus = LocalDownloadStatus.current
     val totalCount = entries.size
@@ -473,7 +490,10 @@ fun PlaylistDetailScreen(
                             Spacer(Modifier.weight(1f))
                             if (tracks.isNotEmpty()) {
                                 FilledIconButton(
-                                    onClick = { viewModel.playbackManager.playTrackList(tracks) },
+                                    onClick = {
+                                        if (queueIsThisPlaylist) viewModel.playbackManager.togglePlayPause()
+                                        else viewModel.playbackManager.playTrackList(tracks)
+                                    },
                                     modifier = Modifier.size(60.dp),
                                     shape = CircleShape,
                                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -481,7 +501,15 @@ fun PlaylistDetailScreen(
                                         contentColor = playButtonColors.contentColor
                                     )
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = "Tümünü çal", modifier = Modifier.size(32.dp))
+                                    Icon(
+                                        if (playlistIsPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        contentDescription = when {
+                                            playlistIsPlaying -> "Duraklat"
+                                            queueIsThisPlaylist -> "Devam et"
+                                            else -> "Tümünü çal"
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    )
                                 }
                             }
                         }
