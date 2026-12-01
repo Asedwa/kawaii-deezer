@@ -241,10 +241,13 @@ pub struct FfiTheme {
     pub small_radius: u32,
     pub medium_radius: u32,
     pub large_radius: u32,
+    /// Render with the stored colors, skipping calm UI surface normalization.
+    pub exact_colors: bool,
 }
 
 impl From<ThemeManifest> for FfiTheme {
     fn from(m: ThemeManifest) -> Self {
+        let exact_colors = m.uses_exact_colors();
         Self {
             id: m.id,
             name: m.name,
@@ -260,6 +263,7 @@ impl From<ThemeManifest> for FfiTheme {
             small_radius: m.shapes.small_radius,
             medium_radius: m.shapes.medium_radius,
             large_radius: m.shapes.large_radius,
+            exact_colors,
         }
     }
 }
@@ -4408,7 +4412,7 @@ pub fn custom_theme_from_artwork(
     let (text, _, _) = pick_foreground_pair(background, accent);
     let trimmed = name.trim();
     FfiCustomThemeSpec {
-        id: format!("custom.album.{:x}", now_epoch_ms()),
+        id: format!("{}{:x}", core_themes::ALBUM_THEME_ID_PREFIX, now_epoch_ms()),
         name: if trimmed.is_empty() {
             "Albüm Teması".to_string()
         } else {
@@ -4465,7 +4469,7 @@ mod tests {
             false,
         );
         assert_eq!(spec.name, "Veridis Quo");
-        assert!(spec.id.starts_with("custom.album."));
+        assert!(spec.id.starts_with(core_themes::ALBUM_THEME_ID_PREFIX));
         let parse = |hex: &str| 0xFF00_0000 | u32::from_str_radix(&hex[1..], 16).unwrap();
         let bg = parse(&spec.background_hex);
         let card = parse(&spec.card_hex);

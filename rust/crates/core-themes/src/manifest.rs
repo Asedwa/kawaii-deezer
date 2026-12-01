@@ -3,6 +3,11 @@ use serde::{Deserialize, Serialize};
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 
+/// Id prefix of custom themes copied from an album's Now Playing palette.
+/// These themes are rendered with their exact colors instead of being
+/// normalized by the calm UI mode.
+pub const ALBUM_THEME_ID_PREFIX: &str = "custom.album.";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomThemeSpec {
@@ -396,6 +401,11 @@ pub fn validate_hex_color(name: &str, val: &str) -> DomainResult<()> {
 }
 
 impl ThemeManifest {
+    /// True when the theme must keep its stored colors in every UI mode.
+    pub fn uses_exact_colors(&self) -> bool {
+        self.id.starts_with(ALBUM_THEME_ID_PREFIX)
+    }
+
     pub fn parse_and_validate(json_str: &str) -> DomainResult<Self> {
         let manifest: Self = serde_json::from_str(json_str)
             .map_err(|e| DomainError::InvalidInput(format!("theme JSON parse error: {e}")))?;

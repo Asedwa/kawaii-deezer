@@ -6831,7 +6831,11 @@ data class FfiTheme (
     var `borderColor`: kotlin.String, 
     var `smallRadius`: kotlin.UInt, 
     var `mediumRadius`: kotlin.UInt, 
-    var `largeRadius`: kotlin.UInt
+    var `largeRadius`: kotlin.UInt, 
+    /**
+     * Render with the stored colors, skipping calm UI surface normalization.
+     */
+    var `exactColors`: kotlin.Boolean
 ) {
     
     companion object
@@ -6857,6 +6861,7 @@ public object FfiConverterTypeFfiTheme: FfiConverterRustBuffer<FfiTheme> {
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -6874,7 +6879,8 @@ public object FfiConverterTypeFfiTheme: FfiConverterRustBuffer<FfiTheme> {
             FfiConverterString.allocationSize(value.`borderColor`) +
             FfiConverterUInt.allocationSize(value.`smallRadius`) +
             FfiConverterUInt.allocationSize(value.`mediumRadius`) +
-            FfiConverterUInt.allocationSize(value.`largeRadius`)
+            FfiConverterUInt.allocationSize(value.`largeRadius`) +
+            FfiConverterBoolean.allocationSize(value.`exactColors`)
     )
 
     override fun write(value: FfiTheme, buf: ByteBuffer) {
@@ -6892,6 +6898,7 @@ public object FfiConverterTypeFfiTheme: FfiConverterRustBuffer<FfiTheme> {
             FfiConverterUInt.write(value.`smallRadius`, buf)
             FfiConverterUInt.write(value.`mediumRadius`, buf)
             FfiConverterUInt.write(value.`largeRadius`, buf)
+            FfiConverterBoolean.write(value.`exactColors`, buf)
     }
 }
 

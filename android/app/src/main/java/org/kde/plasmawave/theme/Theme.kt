@@ -104,30 +104,32 @@ fun PlasmaTheme(
     val rawBorder = activeTheme?.borderColor?.let { parseHexColor(it, BreezeBorder) } ?: BreezeBorder
     val rawTextSecondary = activeTheme?.textSecondaryColor?.let { parseHexColor(it, BreezeTextSecondary) } ?: BreezeTextSecondary
 
-    val accent = if (!legacyUiMode) desaturateForCalmUi(rawAccent) else rawAccent
+    // Album themes keep their stored colors; calm normalization would wash them out.
+    val calmColors = !legacyUiMode && activeTheme?.exactColors != true
+    val accent = if (calmColors) desaturateForCalmUi(rawAccent) else rawAccent
     val (calmSurfaceHue, hasSurfaceChroma) = pickSurfaceHueAndChroma(rawCard, rawSurface, rawBg, accent)
 
     // In calm (new default) dark mode: preserve legacy theme's surface hue (e.g. Twilight indigo/purple)
-    val bg = if (!legacyUiMode && isDark) {
+    val bg = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_BG_SAT, CALM_BG_LIGHTNESS, isAmoledNothing)
     } else rawBg
 
-    val surface = if (!legacyUiMode && isDark) {
+    val surface = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_SURFACE_SAT, CALM_SURFACE_LIGHTNESS, isAmoledNothing)
     } else rawSurface
 
-    val card = if (!legacyUiMode && isDark) {
+    val card = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_CARD_SAT, CALM_CARD_LIGHTNESS, isAmoledNothing)
     } else rawCard
 
-    val cardPressed = if (!legacyUiMode && isDark) {
+    val cardPressed = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_CARD_PRESSED_SAT, CALM_CARD_PRESSED_LIGHTNESS, isAmoledNothing)
     } else if (isDark) BreezeCardPressed else Color(0xFFDDE1E4)
 
-    val border = if (!legacyUiMode && isDark) {
+    val border = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_BORDER_SAT, CALM_BORDER_LIGHTNESS, isAmoledNothing)
     } else rawBorder
-    val divider = if (!legacyUiMode && isDark) {
+    val divider = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_BORDER_SAT, CALM_DIVIDER_LIGHTNESS, isAmoledNothing)
     } else BreezeDivider
 
