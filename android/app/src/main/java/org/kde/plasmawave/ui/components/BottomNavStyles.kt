@@ -217,7 +217,7 @@ fun CenterBottomBar(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Box(
                             modifier = Modifier
-                                .offset(y = (-14).dp)
+                                .offset(y = (-6).dp)
                                 .size(64.dp)
                                 .shadow(12.dp, CircleShape)
                                 .clip(CircleShape)
