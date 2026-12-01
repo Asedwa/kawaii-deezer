@@ -25,7 +25,10 @@ use core_storage::{
     StoredPinnedItem, StoredPlaylistRecord, StoredPlaylistTrackEntry, StoredResumePlaybackState,
     StoredTrackListeningStat, StoredTrackRecord,
 };
-use core_themes::{CustomThemeSpec, ThemeManifest, ThemeRegistry};
+use core_themes::{
+    argb_to_hsl, blend_argb, hsl_to_argb, hue_distance, lerp_clamped, CustomThemeSpec,
+    ThemeManifest, ThemeRegistry,
+};
 use provider_deezer::{DeezerAppConfig, DeezerProvider};
 use provider_dev::DevProvider;
 use provider_local::{LocalProvider, LocalSortOrder, LocalSyncStats, LocalTrackInput};
@@ -3548,21 +3551,6 @@ pub struct FfiAmbientBackdropFrame {
     pub rings: Vec<FfiAmbientRing>,
 }
 
-fn blend_argb(a: u32, b: u32, t: f32) -> u32 {
-    let t = t.clamp(0.0, 1.0);
-    let inv = 1.0 - t;
-    let ar = ((a >> 16) & 0xFF) as f32;
-    let ag = ((a >> 8) & 0xFF) as f32;
-    let ab = (a & 0xFF) as f32;
-    let br = ((b >> 16) & 0xFF) as f32;
-    let bg = ((b >> 8) & 0xFF) as f32;
-    let bb = (b & 0xFF) as f32;
-    let r = (ar * inv + br * t).round().clamp(0.0, 255.0) as u32;
-    let g = (ag * inv + bg * t).round().clamp(0.0, 255.0) as u32;
-    let bl = (ab * inv + bb * t).round().clamp(0.0, 255.0) as u32;
-    0xFF00_0000 | (r << 16) | (g << 8) | bl
-}
-
 /// Pure-Rust, zero-texture ambient aurora & silk-ribbon motion engine.
 #[uniffi::export]
 pub fn compute_ambient_backdrop_frame(
@@ -4051,6 +4039,34 @@ pub fn compute_adaptive_text_palette(
     }
 }
 
+/// Colors extracted from an artwork bitmap (opaque ARGB).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiExtractedArtworkColors {
+    pub dominant_argb: u32,
+    pub accent_argb: u32,
+    pub background_top_argb: u32,
+    pub background_bottom_argb: u32,
+}
+
+/// Pure-Rust artwork color extraction (quantization + soft palette mapping).
+/// `pixels` is a row-major ARGB bitmap of `width * height`; invalid input
+/// yields a neutral fallback instead of an error. Called once per artwork.
+#[uniffi::export]
+pub fn extract_artwork_colors(
+    pixels: Vec<u32>,
+    width: u32,
+    height: u32,
+    calm_mode: bool,
+) -> FfiExtractedArtworkColors {
+    let colors = core_themes::extract_artwork_colors(&pixels, width, height, calm_mode);
+    FfiExtractedArtworkColors {
+        dominant_argb: colors.dominant_argb,
+        accent_argb: colors.accent_argb,
+        background_top_argb: colors.background_top_argb,
+        background_bottom_argb: colors.background_bottom_argb,
+    }
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiNowPlayingGlassPalette {
     pub base_backdrop_argb: u32,
@@ -4067,85 +4083,9 @@ pub struct FfiNowPlayingGlassPalette {
     pub text_secondary_argb: u32,
 }
 
-fn argb_to_hsl(argb: u32) -> (f32, f32, f32) {
-    let r = ((argb >> 16) & 0xFF) as f32 / 255.0;
-    let g = ((argb >> 8) & 0xFF) as f32 / 255.0;
-    let b = (argb & 0xFF) as f32 / 255.0;
-
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let l = (max + min) * 0.5;
-    let d = max - min;
-
-    if d <= 1e-5 {
-        return (0.0, 0.0, l);
-    }
-
-    let s = if l > 0.5 {
-        d / (2.0 - max - min)
-    } else {
-        d / (max + min)
-    };
-
-    let mut h = if (max - r).abs() <= 1e-5 {
-        (g - b) / d + if g < b { 6.0 } else { 0.0 }
-    } else if (max - g).abs() <= 1e-5 {
-        (b - r) / d + 2.0
-    } else {
-        (r - g) / d + 4.0
-    };
-    h *= 60.0;
-    (h.rem_euclid(360.0), s.clamp(0.0, 1.0), l.clamp(0.0, 1.0))
-}
-
-fn hue_to_rgb(p: f32, q: f32, mut t: f32) -> f32 {
-    t = t.rem_euclid(1.0);
-    if t < 1.0 / 6.0 {
-        p + (q - p) * 6.0 * t
-    } else if t < 0.5 {
-        q
-    } else if t < 2.0 / 3.0 {
-        p + (q - p) * (2.0 / 3.0 - t) * 6.0
-    } else {
-        p
-    }
-}
-
-fn hsl_to_argb(h: f32, s: f32, l: f32) -> u32 {
-    let h_norm = h.rem_euclid(360.0) / 360.0;
-    let s = s.clamp(0.0, 1.0);
-    let l = l.clamp(0.0, 1.0);
-
-    let (r, g, b) = if s <= 1e-5 {
-        (l, l, l)
-    } else {
-        let q = if l < 0.5 {
-            l * (1.0 + s)
-        } else {
-            l + s - l * s
-        };
-        let p = 2.0 * l - q;
-        (
-            hue_to_rgb(p, q, h_norm + 1.0 / 3.0),
-            hue_to_rgb(p, q, h_norm),
-            hue_to_rgb(p, q, h_norm - 1.0 / 3.0),
-        )
-    };
-
-    let ru = (r * 255.0).round().clamp(0.0, 255.0) as u32;
-    let gu = (g * 255.0).round().clamp(0.0, 255.0) as u32;
-    let bu = (b * 255.0).round().clamp(0.0, 255.0) as u32;
-    0xFF00_0000 | (ru << 16) | (gu << 8) | bu
-}
-
 fn with_alpha(rgb: u32, alpha: f32) -> u32 {
     let a = (alpha.clamp(0.0, 1.0) * 255.0).round().clamp(0.0, 255.0) as u32;
     (a << 24) | (rgb & 0x00FF_FFFF)
-}
-
-fn hue_distance(h1: f32, h2: f32) -> f32 {
-    let diff = (h1 - h2).abs().rem_euclid(360.0);
-    diff.min(360.0 - diff)
 }
 
 /// Pure-Rust translucent Now Playing glass & ambient light-beam palette engine.
@@ -4164,15 +4104,18 @@ pub fn compute_now_playing_glass_palette(
     let (sec_h, sec_s, sec_l) = argb_to_hsl(secondary_argb);
 
     let base_hue = if top_s >= 0.08 { top_h } else { acc_h };
+    // Soft remaps (not hard clamps) so different artworks keep distinct
+    // saturation/lightness instead of collapsing onto the range limits.
     let base_sat = if top_s >= 0.08 || acc_s >= 0.08 {
-        (top_s.max(acc_s * 0.65)).clamp(0.22, 0.46)
+        lerp_clamped(0.14, 0.52, top_s.max(acc_s * 0.65))
     } else {
-        0.04
+        top_s.min(0.04)
     };
+    let top_light_t = ((top_l - 0.06) / 0.18).clamp(0.0, 1.0);
     let base_light = if ambient_enabled {
-        top_l.clamp(0.055, 0.09)
+        lerp_clamped(0.05, 0.11, top_light_t)
     } else {
-        top_l.clamp(0.08, 0.14)
+        lerp_clamped(0.07, 0.16, top_light_t)
     };
     let tuned_base = hsl_to_argb(base_hue, base_sat, base_light);
     let base_backdrop_argb = blend_argb(tuned_base, theme_bg_argb, 0.22);
@@ -4182,12 +4125,16 @@ pub fn compute_now_playing_glass_palette(
         (0xFFD8_E4F0, 0xFF8E_A4BE)
     } else {
         let p_hue = if acc_s >= 0.09 { acc_h } else { top_h };
-        let p_sat = acc_s.max(top_s).clamp(0.64, 0.88);
-        let p_light = acc_l.clamp(0.56, 0.68);
+        let p_sat = lerp_clamped(0.50, 0.90, acc_s.max(top_s));
+        let p_light = lerp_clamped(0.52, 0.70, (acc_l - 0.45) / 0.35);
         let primary_beam = hsl_to_argb(p_hue, p_sat, p_light);
 
         let (s_hue, s_sat, s_light) = if sec_s >= 0.14 && hue_distance(p_hue, sec_h) >= 20.0 {
-            (sec_h, sec_s.clamp(0.58, 0.84), sec_l.clamp(0.52, 0.66))
+            (
+                sec_h,
+                lerp_clamped(0.48, 0.86, sec_s),
+                lerp_clamped(0.50, 0.66, sec_l),
+            )
         } else if top_s >= 0.14 && hue_distance(p_hue, top_h) >= 18.0 {
             (top_h, top_s.clamp(0.58, 0.84), 0.58)
         } else {

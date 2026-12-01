@@ -996,6 +996,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1299,6 +1301,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_now_playing_glass_palette(`topArgb`: Int,`bottomArgb`: Int,`accentArgb`: Int,`secondaryArgb`: Int,`themeBgArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_extract_artwork_colors(`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`calmMode`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_generate_random_custom_theme(`preferDark`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_plasmawave_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1420,6 +1424,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_func_compute_ambient_backdrop_styled(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_extract_artwork_colors(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_generate_random_custom_theme(
     ): Short
@@ -1722,6 +1728,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette() != 20312.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_extract_artwork_colors() != 44261.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_generate_random_custom_theme() != 50979.toShort()) {
@@ -5371,6 +5380,49 @@ public object FfiConverterTypeFfiDownloadTask: FfiConverterRustBuffer<FfiDownloa
 
 
 
+/**
+ * Colors extracted from an artwork bitmap (opaque ARGB).
+ */
+data class FfiExtractedArtworkColors (
+    var `dominantArgb`: kotlin.UInt, 
+    var `accentArgb`: kotlin.UInt, 
+    var `backgroundTopArgb`: kotlin.UInt, 
+    var `backgroundBottomArgb`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiExtractedArtworkColors: FfiConverterRustBuffer<FfiExtractedArtworkColors> {
+    override fun read(buf: ByteBuffer): FfiExtractedArtworkColors {
+        return FfiExtractedArtworkColors(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiExtractedArtworkColors) = (
+            FfiConverterUInt.allocationSize(value.`dominantArgb`) +
+            FfiConverterUInt.allocationSize(value.`accentArgb`) +
+            FfiConverterUInt.allocationSize(value.`backgroundTopArgb`) +
+            FfiConverterUInt.allocationSize(value.`backgroundBottomArgb`)
+    )
+
+    override fun write(value: FfiExtractedArtworkColors, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`dominantArgb`, buf)
+            FfiConverterUInt.write(value.`accentArgb`, buf)
+            FfiConverterUInt.write(value.`backgroundTopArgb`, buf)
+            FfiConverterUInt.write(value.`backgroundBottomArgb`, buf)
+    }
+}
+
+
+
 data class FfiHomeWidgetCatalogEntry (
     var `kind`: kotlin.String, 
     var `category`: kotlin.String, 
@@ -7681,6 +7733,34 @@ public object FfiConverterOptionalSequenceTypeFfiPlaylistTrackEntry: FfiConverte
 /**
  * @suppress
  */
+public object FfiConverterSequenceUInt: FfiConverterRustBuffer<List<kotlin.UInt>> {
+    override fun read(buf: ByteBuffer): List<kotlin.UInt> {
+        val len = buf.getInt()
+        return List<kotlin.UInt>(len) {
+            FfiConverterUInt.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.UInt>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterUInt.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.UInt>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterUInt.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceULong: FfiConverterRustBuffer<List<kotlin.ULong>> {
     override fun read(buf: ByteBuffer): List<kotlin.ULong> {
         val len = buf.getInt()
@@ -8616,6 +8696,20 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_compute_now_playing_glass_palette(
         FfiConverterUInt.lower(`topArgb`),FfiConverterUInt.lower(`bottomArgb`),FfiConverterUInt.lower(`accentArgb`),FfiConverterUInt.lower(`secondaryArgb`),FfiConverterUInt.lower(`themeBgArgb`),FfiConverterBoolean.lower(`ambientEnabled`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Pure-Rust artwork color extraction (quantization + soft palette mapping).
+         * `pixels` is a row-major ARGB bitmap of `width * height`; invalid input
+         * yields a neutral fallback instead of an error. Called once per artwork.
+         */ fun `extractArtworkColors`(`pixels`: List<kotlin.UInt>, `width`: kotlin.UInt, `height`: kotlin.UInt, `calmMode`: kotlin.Boolean): FfiExtractedArtworkColors {
+            return FfiConverterTypeFfiExtractedArtworkColors.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_extract_artwork_colors(
+        FfiConverterSequenceUInt.lower(`pixels`),FfiConverterUInt.lower(`width`),FfiConverterUInt.lower(`height`),FfiConverterBoolean.lower(`calmMode`),_status)
 }
     )
     }

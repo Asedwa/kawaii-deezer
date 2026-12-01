@@ -4,10 +4,15 @@
 //! and never execute arbitrary code. Themes are validated against a schema
 //! version and fallback cleanly to Breeze Dark if invalid.
 
+mod artwork_color;
 mod generator;
 mod manifest;
 mod registry;
 
+pub use artwork_color::{
+    argb_to_hsl, blend_argb, extract_artwork_colors, hsl_to_argb, hue_distance, lerp_clamped,
+    ArtworkColors, FALLBACK_ARTWORK_COLORS,
+};
 pub use generator::generate_random_custom_theme;
 
 pub use manifest::{
