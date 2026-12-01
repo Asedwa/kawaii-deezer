@@ -4000,10 +4000,112 @@ fn pick_foreground_pair(surface_argb: u32, primary_argb: u32) -> (u32, u32, bool
     }
 }
 
-/// Generates a harmonious, contrast-aware random custom theme in Rust.
+/// Appearance mode of a custom theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiThemeAppearance {
+    Dark,
+    Amoled,
+    Light,
+}
+
+impl From<FfiThemeAppearance> for core_themes::ThemeAppearance {
+    fn from(a: FfiThemeAppearance) -> Self {
+        match a {
+            FfiThemeAppearance::Dark => Self::Dark,
+            FfiThemeAppearance::Amoled => Self::Amoled,
+            FfiThemeAppearance::Light => Self::Light,
+        }
+    }
+}
+
+/// Accent/background color harmony scheme of a custom theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiThemeHarmony {
+    Monochrome,
+    Analogous,
+    Complementary,
+    Split,
+    Neutral,
+}
+
+impl From<FfiThemeHarmony> for core_themes::ThemeHarmony {
+    fn from(h: FfiThemeHarmony) -> Self {
+        match h {
+            FfiThemeHarmony::Monochrome => Self::Monochrome,
+            FfiThemeHarmony::Analogous => Self::Analogous,
+            FfiThemeHarmony::Complementary => Self::Complementary,
+            FfiThemeHarmony::Split => Self::Split,
+            FfiThemeHarmony::Neutral => Self::Neutral,
+        }
+    }
+}
+
+impl From<core_themes::ThemeHarmony> for FfiThemeHarmony {
+    fn from(h: core_themes::ThemeHarmony) -> Self {
+        match h {
+            core_themes::ThemeHarmony::Monochrome => Self::Monochrome,
+            core_themes::ThemeHarmony::Analogous => Self::Analogous,
+            core_themes::ThemeHarmony::Complementary => Self::Complementary,
+            core_themes::ThemeHarmony::Split => Self::Split,
+            core_themes::ThemeHarmony::Neutral => Self::Neutral,
+        }
+    }
+}
+
+/// A random custom theme plus the harmony scheme it was built with.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiRandomCustomTheme {
+    pub spec: FfiCustomThemeSpec,
+    pub harmony: FfiThemeHarmony,
+}
+
+/// Generates a varied, contrast-aware random custom theme in Rust for the
+/// given appearance. `harmony: None` lets Rust pick a scheme (returned).
 #[uniffi::export]
-pub fn generate_random_custom_theme(prefer_dark: Option<bool>) -> FfiCustomThemeSpec {
-    core_themes::generate_random_custom_theme(prefer_dark).into()
+pub fn generate_random_custom_theme(
+    appearance: FfiThemeAppearance,
+    harmony: Option<FfiThemeHarmony>,
+) -> FfiRandomCustomTheme {
+    let (spec, used) =
+        core_themes::generate_random_custom_theme_for(appearance.into(), harmony.map(Into::into));
+    FfiRandomCustomTheme {
+        spec: spec.into(),
+        harmony: used.into(),
+    }
+}
+
+/// Derived background/card/text colors for the custom theme editor.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiThemeSurfaces {
+    pub background_hex: String,
+    pub card_hex: String,
+    pub text_hex: String,
+}
+
+/// Derives editor surfaces from an accent color, appearance, harmony scheme
+/// and the editor's intensity/depth/contrast sliders (`0.0..=1.0`).
+#[uniffi::export]
+pub fn derive_custom_theme_surfaces(
+    accent_argb: u32,
+    appearance: FfiThemeAppearance,
+    harmony: FfiThemeHarmony,
+    intensity: f32,
+    depth: f32,
+    contrast: f32,
+) -> FfiThemeSurfaces {
+    let s = core_themes::derive_theme_surfaces(
+        accent_argb,
+        appearance.into(),
+        harmony.into(),
+        intensity,
+        depth,
+        contrast,
+    );
+    FfiThemeSurfaces {
+        background_hex: s.background_hex,
+        card_hex: s.card_hex,
+        text_hex: s.text_hex,
+    }
 }
 
 /// Pure-Rust WCAG 2.1 contrast-aware foreground text palette engine.

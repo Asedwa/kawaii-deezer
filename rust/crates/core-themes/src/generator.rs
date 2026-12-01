@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::artwork_color::{argb_to_hsl, hue_distance, oklch_to_argb, Oklch};
+use crate::harmony::{argb_to_hex, ThemeAppearance, ThemeHarmony};
 use crate::CustomThemeSpec;
 
 static ENTROPY_COUNTER: AtomicU64 = AtomicU64::new(0x9E37_79B9_7F4A_7C15);
@@ -41,10 +42,6 @@ impl Rng {
     fn index(&mut self, len: usize) -> usize {
         (self.next_u64() as usize) % len
     }
-}
-
-fn argb_to_hex(argb: u32) -> String {
-    format!("#{:06X}", argb & 0x00FF_FFFF)
 }
 
 /// WCAG relative luminance of an opaque ARGB color.
@@ -235,41 +232,105 @@ fn pick_theme_name(rng: &mut Rng, accent_hue: f32, is_dark: bool) -> String {
 /// differ in depth, tint and accent intensity rather than only in hue.
 /// Consecutive calls avoid repeating the same archetype or a similar hue.
 pub fn generate_random_custom_theme(prefer_dark: Option<bool>) -> CustomThemeSpec {
-    let mut rng = Rng::from_entropy();
-    let is_dark = prefer_dark.unwrap_or_else(|| rng.next_f32() < 0.7);
+    let dark = prefer_dark.unwrap_or_else(|| Rng::from_entropy().next_f32() < 0.7);
+    let appearance = if dark {
+        ThemeAppearance::Dark
+    } else {
+        ThemeAppearance::Light
+    };
+    generate_random_custom_theme_for(appearance, None).0
+}
 
-    let (style_idx, style) = if is_dark {
+/// Like [`generate_random_custom_theme`], for an explicit appearance mode and
+/// an optional harmony scheme. With `harmony: None` a scheme is chosen
+/// randomly. Returns the theme together with the scheme actually used, so the
+/// editor can show it.
+pub fn generate_random_custom_theme_for(
+    appearance: ThemeAppearance,
+    harmony: Option<ThemeHarmony>,
+) -> (CustomThemeSpec, ThemeHarmony) {
+    let mut rng = Rng::from_entropy();
+    let is_dark = appearance != ThemeAppearance::Light;
+    let is_amoled = appearance == ThemeAppearance::Amoled;
+
+    let (mut style_idx, mut style) = if is_dark {
         let i = pick_style(&mut rng, DARK_STYLES.len(), 0);
         (i, DARK_STYLES[i % DARK_STYLES.len()])
     } else {
         let i = pick_style(&mut rng, LIGHT_STYLES.len(), 100);
         (i + 100, LIGHT_STYLES[i % LIGHT_STYLES.len()])
     };
+    // The monochrome archetype only fits the monochrome scheme.
+    if style_idx == MONO_STYLE && harmony.is_some_and(|h| h != ThemeHarmony::Monochrome) {
+        style_idx = 0;
+        style = DARK_STYLES[0];
+    }
+    let harmony = match harmony {
+        Some(h) => h,
+        None if style_idx == MONO_STYLE => ThemeHarmony::Monochrome,
+        // Weighted: contrasting schemes are more common than mono/neutral,
+        // since the monochrome archetype already yields mono themes.
+        None => [
+            ThemeHarmony::Monochrome,
+            ThemeHarmony::Analogous,
+            ThemeHarmony::Analogous,
+            ThemeHarmony::Complementary,
+            ThemeHarmony::Complementary,
+            ThemeHarmony::Split,
+            ThemeHarmony::Split,
+            ThemeHarmony::Neutral,
+        ][rng.index(8)],
+    };
 
     let accent_hue = pick_accent_hue(&mut rng);
-    let bg_hue = if style_idx == MONO_STYLE {
-        accent_hue
-    } else {
-        // Harmony: monochrome, analogous, complementary, split-complementary, triadic.
-        let offset = match rng.index(5) {
-            0 => 0.0,
-            1 => rng.range_f32(25.0, 50.0) * if rng.next_f32() < 0.5 { 1.0 } else { -1.0 },
-            2 => rng.range_f32(160.0, 200.0),
-            3 => rng.range_f32(140.0, 160.0) * if rng.next_f32() < 0.5 { 1.0 } else { -1.0 },
-            _ => 120.0 * if rng.next_f32() < 0.5 { 1.0 } else { -1.0 },
-        };
-        (accent_hue + offset).rem_euclid(360.0)
+    let sign = |rng: &mut Rng| if rng.next_f32() < 0.5 { 1.0 } else { -1.0 };
+    let offset = match harmony {
+        ThemeHarmony::Monochrome | ThemeHarmony::Neutral => 0.0,
+        ThemeHarmony::Analogous => rng.range_f32(25.0, 50.0) * sign(&mut rng),
+        ThemeHarmony::Complementary => rng.range_f32(160.0, 200.0),
+        ThemeHarmony::Split => rng.range_f32(140.0, 160.0) * sign(&mut rng),
     };
+    let bg_hue = (accent_hue + offset).rem_euclid(360.0);
+    match harmony {
+        ThemeHarmony::Neutral => style.bg_c = (0.0, 0.006),
+        // Hue relationships need a visibly tinted background to be noticed.
+        ThemeHarmony::Analogous | ThemeHarmony::Complementary | ThemeHarmony::Split => {
+            style.bg_c = (style.bg_c.0.max(0.03), style.bg_c.1.max(0.05));
+        }
+        ThemeHarmony::Monochrome => {}
+    }
 
     let bg = Oklch {
         l: range(&mut rng, style.bg_l),
         c: range(&mut rng, style.bg_c),
         h: bg_hue,
     };
-    let card = Oklch {
-        l: (bg.l + range(&mut rng, style.card_dl)).clamp(0.05, 0.99),
-        c: bg.c * rng.range_f32(1.0, 1.25),
-        h: bg_hue,
+    let bg = if is_amoled {
+        Oklch {
+            l: 0.0,
+            c: 0.0,
+            h: bg_hue,
+        }
+    } else {
+        bg
+    };
+    let card = if is_amoled {
+        // OLED: pure black base, cards carry the (subtle) tint.
+        Oklch {
+            l: rng.range_f32(0.15, 0.21),
+            c: if harmony == ThemeHarmony::Neutral {
+                0.004
+            } else {
+                rng.range_f32(0.015, 0.05)
+            },
+            h: bg_hue,
+        }
+    } else {
+        Oklch {
+            l: (bg.l + range(&mut rng, style.card_dl)).clamp(0.05, 0.99),
+            c: bg.c * rng.range_f32(1.0, 1.25),
+            h: bg_hue,
+        }
     };
     let mut accent = Oklch {
         l: range(&mut rng, style.accent_l),
@@ -308,14 +369,15 @@ pub fn generate_random_custom_theme(prefer_dark: Option<bool>) -> CustomThemeSpe
     }
 
     let id_suffix = format!("{:08x}", (rng.next_u64() & 0xFFFF_FFFF) as u32);
-    CustomThemeSpec {
+    let spec = CustomThemeSpec {
         id: format!("custom.{id_suffix}"),
         name: pick_theme_name(&mut rng, argb_to_hsl(accent_argb).0, is_dark),
         background_hex: argb_to_hex(bg_argb),
         card_hex: argb_to_hex(card_argb),
         accent_hex: argb_to_hex(accent_argb),
         text_hex: argb_to_hex(text_argb),
-    }
+    };
+    (spec, harmony)
 }
 
 #[cfg(test)]
@@ -377,6 +439,45 @@ mod tests {
                 assert!(contrast(parse(&t.text_hex), bg) >= 7.0, "{t:?}");
                 assert!(contrast(parse(&t.accent_hex), bg) >= 3.0, "{t:?}");
             }
+        }
+    }
+
+    #[test]
+    fn requested_harmony_is_respected() {
+        use crate::artwork_color::argb_to_oklch;
+        let parse =
+            |hex: &str| 0xFF00_0000 | u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap();
+        for _ in 0..30 {
+            let (t, h) = generate_random_custom_theme_for(
+                ThemeAppearance::Dark,
+                Some(ThemeHarmony::Complementary),
+            );
+            assert_eq!(h, ThemeHarmony::Complementary);
+            let bg = argb_to_oklch(parse(&t.background_hex));
+            let accent = argb_to_oklch(parse(&t.accent_hex));
+            if bg.c > 0.02 {
+                assert!(hue_distance(bg.h, accent.h) > 120.0, "{t:?}");
+            }
+            let (n, _) = generate_random_custom_theme_for(
+                ThemeAppearance::Light,
+                Some(ThemeHarmony::Neutral),
+            );
+            assert!(argb_to_oklch(parse(&n.background_hex)).c < 0.012, "{n:?}");
+        }
+    }
+
+    #[test]
+    fn amoled_theme_has_black_background_and_readable_colors() {
+        let parse =
+            |hex: &str| 0xFF00_0000 | u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap();
+        for _ in 0..30 {
+            let (t, _) = generate_random_custom_theme_for(ThemeAppearance::Amoled, None);
+            assert_eq!(t.background_hex, "#000000");
+            assert!(
+                contrast(parse(&t.text_hex), parse(&t.card_hex)) >= 4.5,
+                "{t:?}"
+            );
+            assert!(contrast(parse(&t.accent_hex), 0xFF00_0000) >= 3.0, "{t:?}");
         }
     }
 

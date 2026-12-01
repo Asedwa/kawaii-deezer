@@ -998,6 +998,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1301,9 +1303,11 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_now_playing_glass_palette(`topArgb`: Int,`bottomArgb`: Int,`accentArgb`: Int,`secondaryArgb`: Int,`themeBgArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_derive_custom_theme_surfaces(`accentArgb`: Int,`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,`intensity`: Float,`depth`: Float,`contrast`: Float,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_extract_artwork_colors(`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`calmMode`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_plasmawave_core_fn_func_generate_random_custom_theme(`preferDark`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_plasmawave_core_fn_func_generate_random_custom_theme(`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_plasmawave_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1424,6 +1428,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_func_compute_ambient_backdrop_styled(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_derive_custom_theme_surfaces(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_extract_artwork_colors(
     ): Short
@@ -1730,10 +1736,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette() != 20312.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_func_derive_custom_theme_surfaces() != 15943.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_func_extract_artwork_colors() != 44261.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_plasmawave_core_checksum_func_generate_random_custom_theme() != 50979.toShort()) {
+    if (lib.uniffi_plasmawave_core_checksum_func_generate_random_custom_theme() != 8633.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_home_widget() != 2433.toShort()) {
@@ -6563,6 +6572,41 @@ public object FfiConverterTypeFfiQuickArtistItem: FfiConverterRustBuffer<FfiQuic
 
 
 
+/**
+ * A random custom theme plus the harmony scheme it was built with.
+ */
+data class FfiRandomCustomTheme (
+    var `spec`: FfiCustomThemeSpec, 
+    var `harmony`: FfiThemeHarmony
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRandomCustomTheme: FfiConverterRustBuffer<FfiRandomCustomTheme> {
+    override fun read(buf: ByteBuffer): FfiRandomCustomTheme {
+        return FfiRandomCustomTheme(
+            FfiConverterTypeFfiCustomThemeSpec.read(buf),
+            FfiConverterTypeFfiThemeHarmony.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiRandomCustomTheme) = (
+            FfiConverterTypeFfiCustomThemeSpec.allocationSize(value.`spec`) +
+            FfiConverterTypeFfiThemeHarmony.allocationSize(value.`harmony`)
+    )
+
+    override fun write(value: FfiRandomCustomTheme, buf: ByteBuffer) {
+            FfiConverterTypeFfiCustomThemeSpec.write(value.`spec`, buf)
+            FfiConverterTypeFfiThemeHarmony.write(value.`harmony`, buf)
+    }
+}
+
+
+
 data class FfiResumePlaybackState (
     var `track`: FfiTrack, 
     var `positionMs`: kotlin.ULong, 
@@ -6830,6 +6874,45 @@ public object FfiConverterTypeFfiTheme: FfiConverterRustBuffer<FfiTheme> {
             FfiConverterUInt.write(value.`smallRadius`, buf)
             FfiConverterUInt.write(value.`mediumRadius`, buf)
             FfiConverterUInt.write(value.`largeRadius`, buf)
+    }
+}
+
+
+
+/**
+ * Derived background/card/text colors for the custom theme editor.
+ */
+data class FfiThemeSurfaces (
+    var `backgroundHex`: kotlin.String, 
+    var `cardHex`: kotlin.String, 
+    var `textHex`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiThemeSurfaces: FfiConverterRustBuffer<FfiThemeSurfaces> {
+    override fun read(buf: ByteBuffer): FfiThemeSurfaces {
+        return FfiThemeSurfaces(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiThemeSurfaces) = (
+            FfiConverterString.allocationSize(value.`backgroundHex`) +
+            FfiConverterString.allocationSize(value.`cardHex`) +
+            FfiConverterString.allocationSize(value.`textHex`)
+    )
+
+    override fun write(value: FfiThemeSurfaces, buf: ByteBuffer) {
+            FfiConverterString.write(value.`backgroundHex`, buf)
+            FfiConverterString.write(value.`cardHex`, buf)
+            FfiConverterString.write(value.`textHex`, buf)
     }
 }
 
@@ -7245,6 +7328,76 @@ public object FfiConverterTypeFfiRepeatMode: FfiConverterRustBuffer<FfiRepeatMod
     override fun allocationSize(value: FfiRepeatMode) = 4UL
 
     override fun write(value: FfiRepeatMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Appearance mode of a custom theme.
+ */
+
+enum class FfiThemeAppearance {
+    
+    DARK,
+    AMOLED,
+    LIGHT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiThemeAppearance: FfiConverterRustBuffer<FfiThemeAppearance> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiThemeAppearance.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiThemeAppearance) = 4UL
+
+    override fun write(value: FfiThemeAppearance, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Accent/background color harmony scheme of a custom theme.
+ */
+
+enum class FfiThemeHarmony {
+    
+    MONOCHROME,
+    ANALOGOUS,
+    COMPLEMENTARY,
+    SPLIT,
+    NEUTRAL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiThemeHarmony: FfiConverterRustBuffer<FfiThemeHarmony> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiThemeHarmony.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiThemeHarmony) = 4UL
+
+    override fun write(value: FfiThemeHarmony, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -7695,6 +7848,38 @@ public object FfiConverterOptionalTypeFfiHomeWidgetStyle: FfiConverterRustBuffer
         } else {
             buf.put(1)
             FfiConverterTypeFfiHomeWidgetStyle.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiThemeHarmony: FfiConverterRustBuffer<FfiThemeHarmony?> {
+    override fun read(buf: ByteBuffer): FfiThemeHarmony? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiThemeHarmony.read(buf)
+    }
+
+    override fun allocationSize(value: FfiThemeHarmony?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiThemeHarmony.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiThemeHarmony?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiThemeHarmony.write(value, buf)
         }
     }
 }
@@ -8706,6 +8891,19 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     
 
         /**
+         * Derives editor surfaces from an accent color, appearance, harmony scheme
+         * and the editor's intensity/depth/contrast sliders (`0.0..=1.0`).
+         */ fun `deriveCustomThemeSurfaces`(`accentArgb`: kotlin.UInt, `appearance`: FfiThemeAppearance, `harmony`: FfiThemeHarmony, `intensity`: kotlin.Float, `depth`: kotlin.Float, `contrast`: kotlin.Float): FfiThemeSurfaces {
+            return FfiConverterTypeFfiThemeSurfaces.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_derive_custom_theme_surfaces(
+        FfiConverterUInt.lower(`accentArgb`),FfiConverterTypeFfiThemeAppearance.lower(`appearance`),FfiConverterTypeFfiThemeHarmony.lower(`harmony`),FfiConverterFloat.lower(`intensity`),FfiConverterFloat.lower(`depth`),FfiConverterFloat.lower(`contrast`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Pure-Rust artwork color extraction (quantization + soft palette mapping).
          * `pixels` is a row-major ARGB bitmap of `width * height`; invalid input
          * yields a neutral fallback instead of an error. Called once per artwork.
@@ -8720,12 +8918,13 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     
 
         /**
-         * Generates a harmonious, contrast-aware random custom theme in Rust.
-         */ fun `generateRandomCustomTheme`(`preferDark`: kotlin.Boolean?): FfiCustomThemeSpec {
-            return FfiConverterTypeFfiCustomThemeSpec.lift(
+         * Generates a varied, contrast-aware random custom theme in Rust for the
+         * given appearance. `harmony: None` lets Rust pick a scheme (returned).
+         */ fun `generateRandomCustomTheme`(`appearance`: FfiThemeAppearance, `harmony`: FfiThemeHarmony?): FfiRandomCustomTheme {
+            return FfiConverterTypeFfiRandomCustomTheme.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_generate_random_custom_theme(
-        FfiConverterOptionalBoolean.lower(`preferDark`),_status)
+        FfiConverterTypeFfiThemeAppearance.lower(`appearance`),FfiConverterOptionalTypeFfiThemeHarmony.lower(`harmony`),_status)
 }
     )
     }

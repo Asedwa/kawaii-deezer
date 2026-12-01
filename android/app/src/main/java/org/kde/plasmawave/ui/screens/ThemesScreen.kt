@@ -96,6 +96,10 @@ import org.kde.plasmawave.theme.parseHexColor
 import org.kde.plasmawave.ui.CustomThemeSpec
 import org.kde.plasmawave.ui.MainViewModel
 import uniffi.plasmawave_core.FfiTheme
+import uniffi.plasmawave_core.FfiThemeAppearance
+import uniffi.plasmawave_core.FfiThemeHarmony
+import uniffi.plasmawave_core.deriveCustomThemeSurfaces
+import uniffi.plasmawave_core.generateRandomCustomTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -681,18 +685,23 @@ private enum class ThemeColorRole(val label: String) {
     TEXT("Yazı")
 }
 
-private enum class ThemeAppearanceMode(val label: String) {
-    DARK("Koyu"),
-    AMOLED("AMOLED"),
-    LIGHT("Açık")
+private enum class ThemeAppearanceMode(val label: String, val ffi: FfiThemeAppearance) {
+    DARK("Koyu", FfiThemeAppearance.DARK),
+    AMOLED("AMOLED", FfiThemeAppearance.AMOLED),
+    LIGHT("Açık", FfiThemeAppearance.LIGHT)
 }
 
-private enum class ThemeHarmonyMode(val label: String, val hueOffset: Float, val neutralBg: Boolean = false) {
-    MONOCHROME("Monokrom", 0f),
-    ANALOGOUS("Analog", 35f),
-    COMPLEMENTARY("Kontrast", 180f),
-    SPLIT("Bölünmüş", 150f),
-    NEUTRAL("Nötr", 0f, neutralBg = true)
+/** UI labels for the Rust harmony schemes (logic lives in core-themes). */
+private enum class ThemeHarmonyMode(val label: String, val ffi: FfiThemeHarmony) {
+    MONOCHROME("Monokrom", FfiThemeHarmony.MONOCHROME),
+    ANALOGOUS("Analog", FfiThemeHarmony.ANALOGOUS),
+    COMPLEMENTARY("Kontrast", FfiThemeHarmony.COMPLEMENTARY),
+    SPLIT("Bölünmüş", FfiThemeHarmony.SPLIT),
+    NEUTRAL("Nötr", FfiThemeHarmony.NEUTRAL);
+
+    companion object {
+        fun fromFfi(ffi: FfiThemeHarmony): ThemeHarmonyMode = entries.first { it.ffi == ffi }
+    }
 }
 
 private data class CustomThemePreset(
@@ -765,12 +774,13 @@ private fun CustomThemeEditorDialog(
         )
     }
     var harmonyMode by remember { mutableStateOf(ThemeHarmonyMode.MONOCHROME) }
+    // True once the user picks a scheme; until then "Rastgele" varies it too.
+    var harmonyLocked by remember { mutableStateOf(false) }
     var activeRole by remember { mutableStateOf(ThemeColorRole.ACCENT) }
     var colorIntensity by remember { mutableFloatStateOf(0.8f) }
     var bgDepth by remember { mutableFloatStateOf(if (appearanceMode == ThemeAppearanceMode.AMOLED) 0f else 0.55f) }
     var cardContrast by remember { mutableFloatStateOf(0.55f) }
 
-    val isDarkMode = appearanceMode != ThemeAppearanceMode.LIGHT
     val previewBg = parseHexColor(bgHex, Color(0xFF141022))
     val previewCard = parseHexColor(cardHex, Color(0xFF241D3D))
     val previewAccent = parseHexColor(accentHex, Color(0xFFA855F7))
@@ -830,37 +840,17 @@ private fun CustomThemeEditorDialog(
         depth: Float = bgDepth,
         contrast: Float = cardContrast
     ) {
-        val accentHsv = colorToHsv(parseHexColor(accentHex, previewAccent))
-        val targetHue = (accentHsv[0] + harmony.hueOffset) % 360f
-        val satScale = if (harmony.neutralBg) 0.04f else intensity
-
-        when (mode) {
-            ThemeAppearanceMode.AMOLED -> {
-                bgHex = "#000000"
-                val cVal = (0.06f + 0.14f * contrast).coerceIn(0.05f, 0.24f)
-                val cSat = if (harmony.neutralBg) 0.03f else (0.28f * satScale).coerceIn(0f, 0.45f)
-                cardHex = colorToHexString(hsvToComposeColor(targetHue, cSat, cVal))
-                textHex = "#FFFFFF"
-            }
-            ThemeAppearanceMode.DARK -> {
-                val bVal = (0.05f + 0.11f * depth).coerceIn(0.04f, 0.18f)
-                val bSat = if (harmony.neutralBg) 0.04f else (0.38f * satScale).coerceIn(0f, 0.55f)
-                val cVal = (bVal + 0.04f + 0.12f * contrast).coerceIn(0.10f, 0.30f)
-                val cSat = if (harmony.neutralBg) 0.05f else (0.32f * satScale).coerceIn(0f, 0.50f)
-                bgHex = colorToHexString(hsvToComposeColor(targetHue, bSat, bVal))
-                cardHex = colorToHexString(hsvToComposeColor(targetHue, cSat, cVal))
-                textHex = "#F8FAFC"
-            }
-            ThemeAppearanceMode.LIGHT -> {
-                val bVal = (0.99f - 0.06f * depth).coerceIn(0.91f, 0.99f)
-                val bSat = if (harmony.neutralBg) 0.02f else (0.12f * satScale).coerceIn(0f, 0.22f)
-                val cVal = (bVal - 0.03f - 0.08f * contrast).coerceIn(0.82f, 0.95f)
-                val cSat = if (harmony.neutralBg) 0.03f else (0.16f * satScale).coerceIn(0f, 0.28f)
-                bgHex = colorToHexString(hsvToComposeColor(targetHue, bSat, bVal))
-                cardHex = colorToHexString(hsvToComposeColor(targetHue, cSat, cVal))
-                textHex = "#18181B"
-            }
-        }
+        val surfaces = deriveCustomThemeSurfaces(
+            accentArgb = parseHexColor(accentHex, previewAccent).toArgb().toUInt(),
+            appearance = mode.ffi,
+            harmony = harmony.ffi,
+            intensity = intensity,
+            depth = depth,
+            contrast = contrast
+        )
+        bgHex = surfaces.backgroundHex
+        cardHex = surfaces.cardHex
+        textHex = surfaces.textHex
         syncSlidersToActiveRole()
     }
 
@@ -880,18 +870,16 @@ private fun CustomThemeEditorDialog(
     }
 
     fun applyRandomTheme() {
-        val generated = uniffi.plasmawave_core.generateRandomCustomTheme(isDarkMode)
-        bgHex = if (appearanceMode == ThemeAppearanceMode.AMOLED) "#000000" else generated.backgroundHex
+        val result = generateRandomCustomTheme(
+            appearance = appearanceMode.ffi,
+            harmony = if (harmonyLocked) harmonyMode.ffi else null
+        )
+        val generated = result.spec
+        bgHex = generated.backgroundHex
         cardHex = generated.cardHex
         accentHex = generated.accentHex
         textHex = generated.textHex
-        if (appearanceMode != ThemeAppearanceMode.AMOLED) {
-            appearanceMode = if (parseHexColor(bgHex, previewBg).luminance() < 0.5f) {
-                ThemeAppearanceMode.DARK
-            } else {
-                ThemeAppearanceMode.LIGHT
-            }
-        }
+        harmonyMode = ThemeHarmonyMode.fromFfi(result.harmony)
         syncSlidersToActiveRole()
     }
 
@@ -1233,6 +1221,7 @@ private fun CustomThemeEditorDialog(
                             Surface(
                                 onClick = {
                                     harmonyMode = mode
+                                    harmonyLocked = true
                                     deriveSurfacesFromAccent(harmony = mode)
                                 },
                                 shape = RoundedCornerShape(10.dp),
@@ -1550,6 +1539,7 @@ private fun CustomThemeEditorDialog(
                                     else -> ThemeAppearanceMode.DARK
                                 }
                                 harmonyMode = ThemeHarmonyMode.MONOCHROME
+                                harmonyLocked = false
                                 colorIntensity = 0.8f
                                 bgDepth = if (appearanceMode == ThemeAppearanceMode.AMOLED) 0f else 0.55f
                                 cardContrast = 0.55f
