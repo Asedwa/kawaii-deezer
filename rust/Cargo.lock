@@ -27,6 +27,7 @@ dependencies = [
 name = "android-ffi"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "core-domain",
  "core-downloads",
  "core-library",
@@ -38,9 +39,11 @@ dependencies = [
  "core-storage",
  "core-themes",
  "core-updater",
+ "hex",
  "provider-deezer",
  "provider-dev",
  "provider-local",
+ "ring",
  "serde",
  "serde_json",
  "tempfile",

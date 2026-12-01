@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,6 +29,8 @@ import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
+import uniffi.plasmawave_core.JamRelayCipher
+import uniffi.plasmawave_core.JamRelayChannel
 import java.net.Socket
 import java.net.URL
 import java.net.URLEncoder
@@ -186,6 +189,11 @@ class JamManager(
         private const val MAX_PARTICIPANTS = 64
         private const val MAX_REMOTE_QUEUE_SIZE = 200
         private const val MAX_HTTP_BODY_BYTES = 256 * 1024
+        // Relay commands older than this (or replayed) are dropped; tolerates modest clock skew.
+        private const val RELAY_CMD_MAX_AGE_MS = 5 * 60_000L
+        private const val MAX_LAN_CONNECTIONS = 16
+        // Wrong-code attempts allowed per LAN address before it is locked out for the session.
+        private const val MAX_LAN_CODE_FAILURES = 10
     }
 
     private val secureRandom = SecureRandom()
@@ -208,6 +216,8 @@ class JamManager(
     private var discoveryListener: NsdManager.DiscoveryListener? = null
 
     private val guestLastSeen = ConcurrentHashMap<String, Long>()
+    private val lanClientSlots = Semaphore(MAX_LAN_CONNECTIONS)
+    private val lanFailedCodeAttempts = ConcurrentHashMap<String, Int>()
     @Volatile private var pendingLoadTrackKey: String? = null
     @Volatile private var pendingLoadStartMs: Long = 0L
     @Volatile private var lastSeekApplyMs: Long = 0L
@@ -217,8 +227,42 @@ class JamManager(
     @Volatile private var lastSentGuestCmdId: String = ""
     @Volatile private var pendingGuestActionUntilMs: Long = 0L
 
-    private fun stateTopic(code: String) = "plasmawave/jam/v1/${code.uppercase()}/state"
-    private fun cmdTopic(code: String) = "plasmawave/jam/v1/${code.uppercase()}/cmd"
+    // Relay brokers are public: topics and payloads are derived from / sealed with the Jam code
+    // in Rust (JamRelayCipher), so other broker users can neither discover nor control a Jam.
+    @Volatile private var relayCipher: JamRelayCipher? = null
+    @Volatile private var relaySession: Long = 0L
+
+    private fun randomRelayClientId(): String {
+        val bytes = ByteArray(9).also { secureRandom.nextBytes(it) }
+        return "pw-" + bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun openRelay(cipher: JamRelayCipher, channel: JamRelayChannel, payload: String): String? {
+        val maxAge = if (channel == JamRelayChannel.COMMAND) RELAY_CMD_MAX_AGE_MS.toULong() else null
+        return runCatching {
+            cipher.open(channel, payload, System.currentTimeMillis().toULong(), maxAge)
+        }.getOrNull()
+    }
+
+    private fun publishRelay(channel: JamRelayChannel, json: String, retain: Boolean) {
+        val cipher = relayCipher ?: return
+        val client = mqttClient ?: return
+        val sealed = runCatching {
+            cipher.seal(channel, json, System.currentTimeMillis().toULong())
+        }.getOrElse {
+            Log.w(TAG, "Relay message could not be sealed", it)
+            return
+        }
+        client.publish(cipher.topic(channel), sealed, retain)
+    }
+
+    private fun publishHostState() {
+        publishRelay(JamRelayChannel.STATE, buildHostStateJson().toString(), retain = true)
+    }
+
+    private fun publishGuestCommand(json: String) {
+        publishRelay(JamRelayChannel.COMMAND, json, retain = false)
+    }
 
     fun clearMessages() {
         _state.value = _state.value.copy(statusMessage = null, errorMessage = null)
@@ -265,7 +309,18 @@ class JamManager(
                     } catch (_: Exception) {
                         break
                     }
-                    launch { handleClient(client) }
+                    if (!lanClientSlots.tryAcquire()) {
+                        // Bound concurrent LAN connections so a flood cannot exhaust threads/memory.
+                        runCatching { client.close() }
+                        continue
+                    }
+                    launch {
+                        try {
+                            handleClient(client)
+                        } finally {
+                            lanClientSlots.release()
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Host server error", e)
@@ -281,21 +336,38 @@ class JamManager(
     }
 
     private fun startHostRelay(code: String) {
+        val session = relaySession
+        scope.launch {
+            // PBKDF2 derivation is intentionally slow; keep it on this IO coroutine.
+            val cipher = runCatching { JamRelayCipher(code) }.getOrElse {
+                Log.w(TAG, "Relay cipher unavailable (LAN still active)", it)
+                return@launch
+            }
+            if (session != relaySession) return@launch
+            relayCipher = cipher
+            connectHostRelay(cipher)
+        }
+    }
+
+    private fun connectHostRelay(cipher: JamRelayCipher) {
+        val cmdTopic = cipher.topic(JamRelayChannel.COMMAND)
         val client = MqttRelayClient(
             onMessage = { topic, payload ->
-                if (topic == cmdTopic(code)) {
-                    scope.launch { handleRelayCommand(payload) }
+                if (topic == cmdTopic) {
+                    val plain = openRelay(cipher, JamRelayChannel.COMMAND, payload)
+                    if (plain != null) {
+                        scope.launch { handleRelayCommand(plain) }
+                    }
                 }
             }
         )
         mqttClient = client
-        val clientId = "pw-host-$code-${1000 + secureRandom.nextInt(9000)}"
         client.connect(
-            clientId = clientId,
+            clientId = randomRelayClientId(),
             onConnected = {
                 _state.value = _state.value.copy(isRelayConnected = true)
-                client.subscribe(cmdTopic(code))
-                client.publish(stateTopic(code), buildHostStateJson().toString(), retain = true)
+                client.subscribe(cmdTopic)
+                publishHostState()
 
                 relayPublishJob?.cancel()
                 relayPublishJob = scope.launch {
@@ -323,7 +395,7 @@ class JamManager(
                             lastPublishMs = now
                             lastPublishedPosMs = currentPos
                             lastPublishedPlaying = playing
-                            client.publish(stateTopic(code), buildHostStateJson().toString(), retain = true)
+                            publishHostState()
                         }
                         delay(400L)
                     }
@@ -381,7 +453,7 @@ class JamManager(
         recordGuestActivity(req.optString("guestName", ""))
         when (req.optString("type", "")) {
             "join" -> {
-                mqttClient?.publish(stateTopic(_state.value.jamCode), buildHostStateJson().toString(), retain = true)
+                publishHostState()
             }
             "add_track" -> {
                 val trackObj = req.optJSONObject("track") ?: return
@@ -390,7 +462,7 @@ class JamManager(
                     playbackManager.addToQueue(listOf(track))
                 }
                 delay(80L)
-                mqttClient?.publish(stateTopic(_state.value.jamCode), buildHostStateJson().toString(), retain = true)
+                publishHostState()
             }
             "control" -> {
                 if (!_state.value.allowGuestControls) return
@@ -398,7 +470,7 @@ class JamManager(
                 val pos = req.optLong("positionMs", 0L).coerceAtLeast(0L)
                 val cmdId = req.optString("cmdId", "")
                 executeHostControlCommand(action, pos, cmdId)
-                mqttClient?.publish(stateTopic(_state.value.jamCode), buildHostStateJson().toString(), retain = true)
+                publishHostState()
             }
         }
     }
@@ -423,11 +495,28 @@ class JamManager(
             errorMessage = null
         )
 
+        val session = relaySession
+        scope.launch {
+            // PBKDF2 derivation is intentionally slow; keep it on this IO coroutine.
+            val cipher = runCatching { JamRelayCipher(cleanCode) }.getOrElse {
+                _state.value = _state.value.copy(errorMessage = "Jam bağlantısı hazırlanamadı")
+                stopJam()
+                return@launch
+            }
+            if (session != relaySession || _state.value.mode != JamMode.GUEST || !isRelayGuest) return@launch
+            relayCipher = cipher
+            connectGuestRelay(cipher, cleanCode, cleanGuest)
+        }
+    }
+
+    private fun connectGuestRelay(cipher: JamRelayCipher, cleanCode: String, cleanGuest: String) {
+        val stateTopic = cipher.topic(JamRelayChannel.STATE)
         var receivedFirstState = false
         val client = MqttRelayClient(
             onMessage = { topic, payload ->
-                if (topic == stateTopic(cleanCode)) {
-                    val json = runCatching { JSONObject(payload) }.getOrNull() ?: return@MqttRelayClient
+                if (topic == stateTopic) {
+                    val plain = openRelay(cipher, JamRelayChannel.STATE, payload) ?: return@MqttRelayClient
+                    val json = runCatching { JSONObject(plain) }.getOrNull() ?: return@MqttRelayClient
                     if (json.optBoolean("ended", false)) {
                         scope.launch {
                             _state.value = _state.value.copy(errorMessage = "Jam oturumu ev sahibi tarafından sonlandırıldı.")
@@ -449,17 +538,16 @@ class JamManager(
             }
         )
         mqttClient = client
-        val clientId = "pw-guest-$cleanCode-${1000 + secureRandom.nextInt(9000)}"
         client.connect(
-            clientId = clientId,
+            clientId = randomRelayClientId(),
             onConnected = {
                 _state.value = _state.value.copy(isRelayConnected = true)
-                client.subscribe(stateTopic(cleanCode))
+                client.subscribe(stateTopic)
                 val joinMsg = JSONObject()
                     .put("type", "join")
                     .put("guestName", cleanGuest)
                     .toString()
-                client.publish(cmdTopic(cleanCode), joinMsg)
+                publishGuestCommand(joinMsg)
 
                 guestHeartbeatJob?.cancel()
                 guestHeartbeatJob = scope.launch {
@@ -473,8 +561,7 @@ class JamManager(
                     }
                     while (isActive && _state.value.mode == JamMode.GUEST && isRelayGuest) {
                         delay(8000L)
-                        client.publish(
-                            cmdTopic(cleanCode),
+                        publishGuestCommand(
                             JSONObject().put("type", "ping").put("guestName", cleanGuest).toString()
                         )
                     }
@@ -545,9 +632,11 @@ class JamManager(
     fun stopJam() {
         val wasHost = _state.value.mode == JamMode.HOST
         val oldCode = _state.value.jamCode
+        relaySession++
         if (wasHost && oldCode.isNotBlank()) {
-            mqttClient?.publish(stateTopic(oldCode), JSONObject().put("ended", true).toString(), retain = true)
+            publishRelay(JamRelayChannel.STATE, JSONObject().put("ended", true).toString(), retain = true)
         }
+        relayCipher = null
         relayPublishJob?.cancel()
         relayPublishJob = null
         guestHeartbeatJob?.cancel()
@@ -564,6 +653,7 @@ class JamManager(
         serverSocket = null
         unregisterNsdService()
         guestLastSeen.clear()
+        lanFailedCodeAttempts.clear()
         pendingLoadTrackKey = null
         pendingLoadStartMs = 0L
         lastSeekApplyMs = 0L
@@ -598,7 +688,7 @@ class JamManager(
                         .put("guestName", current.guestName)
                         .put("track", trackJson(normalized))
                         .toString()
-                    mqttClient?.publish(cmdTopic(current.jamCode), body)
+                    publishGuestCommand(body)
                     _state.value = _state.value.copy(statusMessage = "'${track.title}' Jam sırasına eklendi")
                 } else {
                     scope.launch {
@@ -648,7 +738,7 @@ class JamManager(
                 .put("positionMs", safePos)
                 .put("cmdId", cmdId)
                 .toString()
-            mqttClient?.publish(cmdTopic(current.jamCode), body)
+            publishGuestCommand(body)
         } else {
             scope.launch {
                 try {
@@ -835,8 +925,21 @@ class JamManager(
         }
     }
 
+    /** Checks a LAN-supplied Jam code, locking out addresses that keep guessing. */
+    private fun checkLanJamCode(remote: String, code: String): Boolean {
+        if ((lanFailedCodeAttempts[remote] ?: 0) >= MAX_LAN_CODE_FAILURES) return false
+        if (verifyJamCodeConstantTime(_state.value.jamCode, code)) return true
+        if (code.isNotEmpty() && lanFailedCodeAttempts.size < MAX_PARTICIPANTS * 4) {
+            lanFailedCodeAttempts.merge(remote, 1, Int::plus)
+        } else if (code.isNotEmpty()) {
+            lanFailedCodeAttempts.computeIfPresent(remote) { _, n -> n + 1 }
+        }
+        return false
+    }
+
     private suspend fun handleClient(client: Socket) {
         client.use { socket ->
+            val remote = socket.inetAddress?.hostAddress.orEmpty()
             socket.soTimeout = 5000
             val input = BufferedInputStream(socket.getInputStream())
             val output = BufferedOutputStream(socket.getOutputStream())
@@ -883,7 +986,7 @@ class JamManager(
                 method == "GET" && path == "/" -> {
                     val params = parseQueryParams(query)
                     val code = params["code"]?.trim()?.uppercase().orEmpty()
-                    if (verifyJamCodeConstantTime(_state.value.jamCode, code)) {
+                    if (checkLanJamCode(remote, code)) {
                         Triple(200, "text/html; charset=utf-8", buildWebJamHtml(code))
                     } else {
                         Triple(403, "text/html; charset=utf-8", buildLockedWebJamHtml(hasAttempt = code.isNotEmpty()))
@@ -894,7 +997,7 @@ class JamManager(
                     val code = params["code"]?.trim()?.uppercase().orEmpty()
                     val guest = params["name"].orEmpty()
                     val current = _state.value
-                    if (!verifyJamCodeConstantTime(current.jamCode, code)) {
+                    if (!checkLanJamCode(remote, code)) {
                         Triple(403, "application/json", JSONObject().put("error", "Jam kodu hatalı").toString())
                     } else {
                         recordGuestActivity(guest)
@@ -905,7 +1008,7 @@ class JamManager(
                     val req = runCatching { JSONObject(body) }.getOrNull()
                     val code = req?.optString("code", "")?.trim()?.uppercase().orEmpty()
                     val trackObj = req?.optJSONObject("track")
-                    if (!verifyJamCodeConstantTime(_state.value.jamCode, code)) {
+                    if (!checkLanJamCode(remote, code)) {
                         Triple(403, "application/json", JSONObject().put("error", "Jam kodu hatalı").toString())
                     } else if (trackObj == null) {
                         Triple(400, "application/json", JSONObject().put("error", "Geçersiz şarkı").toString())
@@ -927,14 +1030,14 @@ class JamManager(
                     val action = req?.optString("action", "").orEmpty()
                     val pos = (req?.optLong("positionMs", 0L) ?: 0L).coerceAtLeast(0L)
                     val cmdId = req?.optString("cmdId", "").orEmpty()
-                    if (!verifyJamCodeConstantTime(_state.value.jamCode, code)) {
+                    if (!checkLanJamCode(remote, code)) {
                         Triple(403, "application/json", JSONObject().put("error", "Jam kodu hatalı").toString())
                     } else if (!_state.value.allowGuestControls) {
                         Triple(403, "application/json", JSONObject().put("error", "Ev sahibi misafir kontrolünü kapattı").toString())
                     } else {
                         executeHostControlCommand(action, pos, cmdId)
                         val hostState = buildHostStateJson()
-                        mqttClient?.publish(stateTopic(_state.value.jamCode), hostState.toString(), retain = true)
+                        publishRelay(JamRelayChannel.STATE, hostState.toString(), retain = true)
                         Triple(200, "application/json", JSONObject().put("ok", true).put("state", hostState).toString())
                     }
                 }

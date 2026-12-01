@@ -36,6 +36,9 @@ use provider_local::{LocalProvider, LocalSortOrder, LocalSyncStats, LocalTrackIn
 
 uniffi::setup_scaffolding!();
 
+mod jam_relay;
+pub use jam_relay::{JamRelayChannel, JamRelayCipher};
+
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum FfiError {
     #[error("{reason}")]
