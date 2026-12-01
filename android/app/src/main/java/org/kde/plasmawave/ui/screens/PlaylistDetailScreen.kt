@@ -36,7 +36,19 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -49,7 +61,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -124,7 +135,10 @@ fun PlaylistDetailScreen(
     }
     var showSort by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
+    var showOverflow by remember { mutableStateOf(false) }
     var query by rememberSaveable(playlist.id) { mutableStateOf("") }
+    var searchOpen by rememberSaveable(playlist.id) { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
     val currentTrackId by viewModel.playbackManager.currentTrackId.collectAsState()
     val playlistRevisions by viewModel.playlistRevisions.collectAsState()
     val playlistRevision = playlistRevisions[playlist.id] ?: 0L
@@ -253,6 +267,7 @@ fun PlaylistDetailScreen(
 
     // Freeze the beams while the track list scrolls, as on the home screen.
     val listState = rememberLazyListState()
+    val headerScrolledAway by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val ambientScrollPause = LocalAmbientScrollPause.current
     if (ambientScrollPause != null && ambientBackgroundEnabled) {
         LaunchedEffect(listState, ambientScrollPause) {
@@ -284,7 +299,8 @@ fun PlaylistDetailScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(playlist.name, maxLines = 1) },
+                // The header already shows the name; only repeat it once the header scrolls away.
+                title = { if (headerScrolledAway) Text(playlist.name, maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") } },
                 actions = {
                     if (playlist.id == LOCAL_DEVICE_MUSIC_ID) {
@@ -301,8 +317,17 @@ fun PlaylistDetailScreen(
                         }
                     }
                     if (playlist.id != LOCAL_FAVORITES_ID && playlist.id != DEEZER_FAVORITES_ID && playlist.id != LOCAL_DOWNLOADS_ID && playlist.id != LOCAL_DEVICE_MUSIC_ID) {
-                        IconButton(onClick = { showDelete = true }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Listeyi sil", tint = colors.negative)
+                        Box {
+                            IconButton(onClick = { showOverflow = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Diğer seçenekler")
+                            }
+                            DropdownMenu(expanded = showOverflow, onDismissRequest = { showOverflow = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Listeyi sil", color = colors.negative) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = colors.negative) },
+                                    onClick = { showOverflow = false; showDelete = true }
+                                )
+                            }
                         }
                     }
                 },
@@ -326,122 +351,38 @@ fun PlaylistDetailScreen(
                     LOCAL_DEVICE_MUSIC_ID -> Icons.Default.LibraryMusic
                     else -> Icons.AutoMirrored.Filled.PlaylistPlay
                 }
-                if (isLandscape) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            ArtworkImage(
-                                url = playlist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl,
-                                modifier = Modifier.size(96.dp),
-                                fallback = fallbackIcon,
-                                shape = RoundedCornerShape(10.dp),
-                                background = colors.card
-                            )
-                            Spacer(Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(playlist.name, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                                Text(
-                                    "Çalma listesi • $count şarkı" + if (playlist.isLocal) " • Bu cihaz" else " • Deezer",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
-                                )
-                                if (totalCount > 0 && (downloadedCount > 0 || activeDownloadCount > 0 || failedDownloadCount > 0 || unavailableCount > 0)) {
-                                    Spacer(Modifier.height(6.dp))
-                                    PlaylistDownloadStatusPill(
-                                        downloadedCount = downloadedCount,
-                                        availableCount = availableCount,
-                                        activeCount = activeDownloadCount,
-                                        failedCount = failedDownloadCount,
-                                        unavailableCount = unavailableCount,
-                                        isFullyDownloaded = isFullyDownloaded
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (tracks.isNotEmpty()) {
-                                        Button(onClick = { viewModel.playbackManager.playTrackList(tracks) }, colors = playButtonColors, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Çal")
-                                        }
-                                        OutlinedButton(onClick = { viewModel.playbackManager.playTrackList(tracks.shuffled()) }, colors = glassOutlinedColors, border = glassOutlinedBorder, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                                            Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Karıştır")
-                                        }
-                                    }
-                                    if (entries.any { it.track.provider == "deezer" }) {
-                                        if (isFullyDownloaded) {
-                                            FilledTonalButton(
-                                                onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
-                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                                colors = ButtonDefaults.filledTonalButtonColors(
-                                                    containerColor = Color(0xFF10B981).copy(alpha = 0.16f),
-                                                    contentColor = Color(0xFF10B981)
-                                                )
-                                            ) {
-                                                Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("İndirildi")
-                                            }
-                                        } else if (activeDownloadCount > 0) {
-                                            OutlinedButton(
-                                                onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
-                                                colors = glassOutlinedColors,
-                                                border = glassOutlinedBorder,
-                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                                            ) {
-                                                CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
-                                                Spacer(Modifier.width(6.dp))
-                                                Text("İndiriliyor ($downloadedCount/$totalCount)")
-                                            }
-                                        } else {
-                                            OutlinedButton(
-                                                onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
-                                                colors = glassOutlinedColors,
-                                                border = glassOutlinedBorder,
-                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                                            ) {
-                                                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(if (downloadedCount > 0 && remainingDeezerCount > 0) "Eksikleri indir ($remainingDeezerCount)" else "İndir")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (entries.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                placeholder = { Text("Listede şarkı veya sanatçı ara") }, singleLine = true,
-                                colors = glassFieldColors
-                            )
-                        }
-                    }
-                } else {
-                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(modifier = Modifier.height(12.dp))
+                val hasDeezerTracks = entries.any { it.track.provider == "deezer" }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    // Cover on the left, identity and download progress on the right.
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         ArtworkImage(
                             url = playlist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl,
-                            modifier = Modifier.size(200.dp),
+                            modifier = Modifier.size(if (isLandscape) 104.dp else 136.dp),
                             fallback = fallbackIcon,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(14.dp),
                             background = colors.card
                         )
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Text(playlist.name, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            "Çalma listesi • $count şarkı" + if (playlist.isLocal) " • Bu cihaz" else " • Deezer",
-                            modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary)
-                        )
-                        if (totalCount > 0 && (downloadedCount > 0 || activeDownloadCount > 0 || failedDownloadCount > 0 || unavailableCount > 0)) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                PlaylistDownloadStatusPill(
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "ÇALMA LİSTESİ",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 1.2.sp),
+                                color = colors.textSecondary
+                            )
+                            Text(
+                                playlist.name,
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                "$count şarkı" + if (playlist.isLocal) " • Bu cihaz" else " • Deezer",
+                                style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                            )
+                            if (totalCount > 0 && (downloadedCount > 0 || activeDownloadCount > 0 || failedDownloadCount > 0 || unavailableCount > 0)) {
+                                Spacer(Modifier.height(2.dp))
+                                PlaylistDownloadProgress(
                                     downloadedCount = downloadedCount,
                                     availableCount = availableCount,
                                     activeCount = activeDownloadCount,
@@ -451,81 +392,121 @@ fun PlaylistDetailScreen(
                                 )
                             }
                         }
-                        if (entries.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
-                                value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                placeholder = { Text("Listede şarkı veya sanatçı ara") }, singleLine = true,
-                                colors = glassFieldColors
-                            )
-                        }
-                        if (tracks.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Button(onClick = { viewModel.playbackManager.playTrackList(tracks) }, colors = playButtonColors, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                                    Text("Tümünü çal")
+                    }
+
+                    // Secondary actions as compact controls on the left, the primary play action on the right.
+                    if (tracks.isNotEmpty() || hasDeezerTracks || entries.isNotEmpty()) {
+                        Spacer(Modifier.height(14.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            if (hasDeezerTracks) {
+                                val onDownload = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) }
+                                when {
+                                    isFullyDownloaded -> FilledTonalButton(
+                                        onClick = onDownload,
+                                        contentPadding = PaddingValues(horizontal = 14.dp),
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = Color(0xFF10B981).copy(alpha = 0.16f),
+                                            contentColor = Color(0xFF10B981)
+                                        )
+                                    ) {
+                                        Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("İndirildi")
+                                    }
+                                    activeDownloadCount > 0 -> OutlinedButton(
+                                        onClick = onDownload,
+                                        colors = glassOutlinedColors,
+                                        border = glassOutlinedBorder,
+                                        contentPadding = PaddingValues(horizontal = 14.dp)
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("İndiriliyor")
+                                    }
+                                    else -> OutlinedButton(
+                                        onClick = onDownload,
+                                        colors = glassOutlinedColors,
+                                        border = glassOutlinedBorder,
+                                        contentPadding = PaddingValues(horizontal = 14.dp)
+                                    ) {
+                                        Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            when {
+                                                failedDownloadCount > 0 && failedDownloadCount == remainingDeezerCount -> "Tekrar dene"
+                                                downloadedCount > 0 && remainingDeezerCount > 0 -> "Eksikleri indir"
+                                                else -> "İndir"
+                                            },
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
-                                OutlinedButton(onClick = { viewModel.playbackManager.playTrackList(tracks.shuffled()) }, colors = glassOutlinedColors, border = glassOutlinedBorder, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Shuffle, contentDescription = null)
-                                    Text("Karıştır")
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            if (tracks.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.playbackManager.playTrackList(tracks.shuffled()) }) {
+                                    Icon(Icons.Default.Shuffle, contentDescription = "Karıştır")
                                 }
                             }
-                        }
-                        if (entries.any { it.track.provider == "deezer" }) {
-                            if (isFullyDownloaded) {
-                                FilledTonalButton(
-                                    onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color(0xFF10B981).copy(alpha = 0.16f),
-                                        contentColor = Color(0xFF10B981)
+                            if (entries.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    if (searchOpen) query = ""
+                                    searchOpen = !searchOpen
+                                }) {
+                                    Icon(
+                                        if (searchOpen) Icons.Default.SearchOff else Icons.Default.Search,
+                                        contentDescription = if (searchOpen) "Aramayı kapat" else "Listede ara",
+                                        tint = if (searchOpen) glassAccent else LocalContentColor.current
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (tracks.isNotEmpty()) {
+                                FilledIconButton(
+                                    onClick = { viewModel.playbackManager.playTrackList(tracks) },
+                                    modifier = Modifier.size(60.dp),
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = playButtonColors.containerColor,
+                                        contentColor = playButtonColors.contentColor
                                     )
                                 ) {
-                                    Icon(Icons.Default.DownloadDone, contentDescription = null)
-                                    Text("  Liste indirildi • Çevrimdışı hazır")
-                                }
-                            } else if (activeDownloadCount > 0) {
-                                OutlinedButton(
-                                    onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
-                                    colors = glassOutlinedColors,
-                                    border = glassOutlinedBorder,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                ) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Text("  İndiriliyor ($downloadedCount / $totalCount)")
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
-                                    colors = glassOutlinedColors,
-                                    border = glassOutlinedBorder,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                ) {
-                                    Icon(Icons.Default.CloudDownload, contentDescription = null)
-                                    Text(
-                                        when {
-                                            failedDownloadCount > 0 && failedDownloadCount == remainingDeezerCount ->
-                                                "  Başarısızları tekrar dene ($failedDownloadCount şarkı)"
-                                            downloadedCount > 0 && remainingDeezerCount > 0 ->
-                                                "  Eksikleri indir ($remainingDeezerCount şarkı)"
-                                            else ->
-                                                "  Listeyi indir"
-                                        }
-                                    )
+                                    Icon(Icons.Default.PlayArrow, contentDescription = "Tümünü çal", modifier = Modifier.size(32.dp))
                                 }
                             }
                         }
                     }
+
+                    if (entries.isNotEmpty() && searchOpen) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = query, onValueChange = { query = it },
+                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Aramayı temizle")
+                                }
+                            },
+                            placeholder = { Text("Listede şarkı veya sanatçı ara") }, singleLine = true,
+                            shape = RoundedCornerShape(24.dp),
+                            colors = glassFieldColors
+                        )
+                        LaunchedEffect(Unit) { searchFocus.requestFocus() }
+                    }
                 }
                     if (entries.isNotEmpty()) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Şarkılar", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (query.isBlank()) "${entries.size} şarkı" else "${filteredEntries.size} / ${entries.size} şarkı",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                            )
                             Box {
                                 TextButton(onClick = { showSort = true }) {
                                     Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Text(" Sırala")
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(sort.label, maxLines = 1)
                                 }
                                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
                                     PlaylistTrackSort.entries.forEach { option ->
@@ -541,7 +522,7 @@ fun PlaylistDetailScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
             when (state) {
                 PlaylistLoadState.Loading -> item {
@@ -591,7 +572,7 @@ fun PlaylistDetailScreen(
 }
 
 @Composable
-private fun PlaylistDownloadStatusPill(
+private fun PlaylistDownloadProgress(
     downloadedCount: Int,
     availableCount: Int,
     activeCount: Int,
@@ -600,55 +581,42 @@ private fun PlaylistDownloadStatusPill(
     isFullyDownloaded: Boolean
 ) {
     val green = Color(0xFF10B981)
-    val containerColor = when {
-        isFullyDownloaded -> green.copy(alpha = 0.14f)
-        activeCount > 0 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-        failedCount > 0 -> LocalPlasmaColors.current.negative.copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-    }
     val contentColor = when {
         isFullyDownloaded -> green
         activeCount > 0 -> MaterialTheme.colorScheme.primary
         failedCount > 0 -> LocalPlasmaColors.current.negative
         else -> LocalPlasmaColors.current.textSecondary
     }
-    val unavailableSuffix = if (unavailableCount > 0) " ($unavailableCount kullanılamıyor)" else ""
+    val barColor = when {
+        isFullyDownloaded -> green
+        failedCount > 0 && activeCount == 0 -> LocalPlasmaColors.current.negative
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val unavailableSuffix = if (unavailableCount > 0) " • $unavailableCount kullanılamıyor" else ""
     val label = when {
         isFullyDownloaded -> "Çevrimdışı hazır • $downloadedCount/$availableCount$unavailableSuffix"
         activeCount > 0 -> "İndiriliyor • $downloadedCount/$availableCount"
         failedCount > 0 -> "$downloadedCount/$availableCount indirildi • $failedCount indirilemedi"
-        downloadedCount > 0 -> "$downloadedCount/$availableCount şarkı indirildi$unavailableSuffix"
+        downloadedCount > 0 -> "$downloadedCount/$availableCount indirildi$unavailableSuffix"
         else -> "$unavailableCount şarkı Deezer'da kullanılamıyor"
     }
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (activeCount > 0) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(12.dp),
-                    strokeWidth = 1.8.dp,
-                    color = contentColor
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.DownloadDone,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = contentColor
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = contentColor
+    val fraction = if (availableCount > 0) (downloadedCount.toFloat() / availableCount).coerceIn(0f, 1f) else 0f
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (availableCount > 0) {
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
+                color = barColor,
+                trackColor = Color.White.copy(alpha = 0.14f),
+                drawStopIndicator = {}
             )
         }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+            color = contentColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
