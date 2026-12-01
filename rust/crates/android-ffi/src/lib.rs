@@ -4171,6 +4171,13 @@ pub fn extract_artwork_colors(
     }
 }
 
+/// Returns a `size`x`size` rendition of a Deezer CDN artwork URL for large
+/// surfaces such as the system media controls. Non-Deezer URLs pass through.
+#[uniffi::export]
+pub fn upscale_artwork_url(url: String, size: u32) -> String {
+    provider_deezer::artwork::upscale_artwork_url(&url, size)
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiNowPlayingGlassPalette {
     pub base_backdrop_argb: u32,

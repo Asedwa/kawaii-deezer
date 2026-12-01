@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -1731,6 +1732,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshPrivateSessionStatus()
         }
         registerNetworkRecoveryCallback()
+        playbackManager.bindFavoriteHandler { track -> toggleFavorite(track) }
+        viewModelScope.launch {
+            combine(playbackManager.currentTrackId, _favorites, _deezerFavorites) { _, _, _ ->
+                playbackManager.uiState.value.currentEntry?.track?.let(::isTrackFavorite)
+            }.distinctUntilChanged().collect(playbackManager::publishCurrentTrackFavorite)
+        }
         var trackRecordJob: Job? = null
         viewModelScope.launch {
             playbackManager.currentTrackId.collect { id ->
@@ -3268,6 +3275,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         networkCallback = null
+        playbackManager.bindFavoriteHandler(null)
         jamManager.release()
         super.onCleared()
     }

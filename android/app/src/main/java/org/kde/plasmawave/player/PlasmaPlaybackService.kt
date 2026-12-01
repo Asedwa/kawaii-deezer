@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -20,9 +21,24 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.kde.plasmawave.MainActivity
+import org.kde.plasmawave.R
 import org.kde.plasmawave.deezer.DeezerDataSource
 import org.kde.plasmawave.deezer.DeezerSession
 import java.io.File
@@ -83,9 +99,15 @@ class PlasmaPlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var playbackManager: PlaybackManager? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply {
+                setSmallIcon(R.drawable.ic_stat_plasmawave)
+            }
+        )
 
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -126,8 +148,73 @@ class PlasmaPlaybackService : MediaSessionService() {
         )
         mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(sessionActivity)
+            .setCallback(SessionCallback(manager))
             .build()
         manager.attachPlayer(player!!, sessionPlayer::updateQueue)
+        observeCustomLayout(manager)
+    }
+
+    /** Keeps the Like / Shuffle buttons of the system media controls in sync with app state. */
+    private fun observeCustomLayout(manager: PlaybackManager) {
+        val shuffleFlow = manager.uiState.map { it.isShuffle }.distinctUntilChanged()
+        serviceScope.launch {
+            combine(shuffleFlow, manager.currentTrackFavorite) { shuffle, favorite ->
+                buildCustomLayout(shuffle, favorite)
+            }.collect { layout -> mediaSession?.setCustomLayout(layout) }
+        }
+    }
+
+    private fun buildCustomLayout(isShuffle: Boolean, isFavorite: Boolean?): List<CommandButton> {
+        val buttons = ArrayList<CommandButton>(2)
+        if (isFavorite != null) {
+            buttons += CommandButton.Builder()
+                .setDisplayName(if (isFavorite) "Beğenilerden çıkar" else "Beğen")
+                .setIconResId(if (isFavorite) R.drawable.ic_media_favorite else R.drawable.ic_media_favorite_border)
+                .setSessionCommand(COMMAND_TOGGLE_FAVORITE)
+                .build()
+        }
+        buttons += CommandButton.Builder()
+            .setDisplayName(if (isShuffle) "Karıştırmayı kapat" else "Karıştır")
+            .setIconResId(if (isShuffle) R.drawable.ic_media_shuffle_on else R.drawable.ic_media_shuffle)
+            .setSessionCommand(COMMAND_TOGGLE_SHUFFLE)
+            .build()
+        return buttons
+    }
+
+    private class SessionCallback(private val manager: PlaybackManager) : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult {
+            val base = super.onConnect(session, controller)
+            if (!base.isAccepted) return base
+            val sessionCommands = base.availableSessionCommands.buildUpon()
+                .add(COMMAND_TOGGLE_FAVORITE)
+                .add(COMMAND_TOGGLE_SHUFFLE)
+                .build()
+            return MediaSession.ConnectionResult.accept(sessionCommands, base.availablePlayerCommands)
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                ACTION_TOGGLE_FAVORITE -> manager.toggleCurrentTrackFavorite()
+                ACTION_TOGGLE_SHUFFLE -> manager.toggleShuffle()
+                else -> return super.onCustomCommand(session, controller, customCommand, args)
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+    }
+
+    private companion object {
+        const val ACTION_TOGGLE_FAVORITE = "org.kde.plasmawave.TOGGLE_FAVORITE"
+        const val ACTION_TOGGLE_SHUFFLE = "org.kde.plasmawave.TOGGLE_SHUFFLE"
+        val COMMAND_TOGGLE_FAVORITE = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
+        val COMMAND_TOGGLE_SHUFFLE = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -147,6 +234,7 @@ class PlasmaPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
         player?.let { playbackManager?.detachPlayer(it) }
         playbackManager = null
         mediaSession?.run {

@@ -16,6 +16,54 @@ pub fn is_placeholder_or_blank(url: Option<&str>) -> bool {
     lower.contains(DEEZER_EMPTY_HASH) || lower.contains(ZERO_HASH)
 }
 
+/// Rewrites a Deezer CDN image URL (`.../images/<kind>/<hash>/<W>x<H>[-...].jpg`)
+/// to request a `size`x`size` rendition. Other URLs are returned unchanged.
+pub fn upscale_artwork_url(url: &str, size: u32) -> String {
+    let Ok(mut parsed) = Url::parse(url.trim()) else {
+        return url.to_owned();
+    };
+    let is_deezer_cdn = parsed
+        .host_str()
+        .is_some_and(|host| host == "dzcdn.net" || host.ends_with(".dzcdn.net"));
+    if !is_deezer_cdn || size == 0 {
+        return url.to_owned();
+    }
+    let segments: Vec<&str> = match parsed.path_segments() {
+        Some(segments) => segments.collect(),
+        None => return url.to_owned(),
+    };
+    if segments.len() < 4 || segments.first() != Some(&"images") {
+        return url.to_owned();
+    }
+    let Some(file_name) = segments.last() else {
+        return url.to_owned();
+    };
+    let Some((dimensions, rest)) = split_dimensions(file_name) else {
+        return url.to_owned();
+    };
+    if dimensions >= size {
+        return url.to_owned();
+    }
+    let new_file = format!("{size}x{size}{rest}");
+    let mut new_path = segments[..segments.len() - 1].join("/");
+    new_path.insert(0, '/');
+    new_path.push('/');
+    new_path.push_str(&new_file);
+    parsed.set_path(&new_path);
+    parsed.into()
+}
+
+/// Parses a leading `<W>x<H>` from `file_name`, returning the smaller side and the remainder.
+fn split_dimensions(file_name: &str) -> Option<(u32, &str)> {
+    let (width, after_x) = file_name.split_once('x')?;
+    let height_len = after_x
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(after_x.len());
+    let width: u32 = width.parse().ok()?;
+    let height: u32 = after_x[..height_len].parse().ok()?;
+    Some((width.min(height), &after_x[height_len..]))
+}
+
 pub fn cache_key(title: &str, artist: Option<&str>) -> Option<String> {
     let t = title.trim().to_lowercase();
     if t.is_empty() {
@@ -289,6 +337,32 @@ mod tests {
             "make believe"
         );
         assert!(artist_tokens_match("mother mother", "mother mother band"));
+    }
+
+    #[test]
+    fn upscales_deezer_cdn_artwork_only() {
+        assert_eq!(
+            upscale_artwork_url(
+                "https://e-cdns-images.dzcdn.net/images/cover/abc123/250x250-000000-80-0-0.jpg",
+                1000
+            ),
+            "https://e-cdns-images.dzcdn.net/images/cover/abc123/1000x1000-000000-80-0-0.jpg"
+        );
+        assert_eq!(
+            upscale_artwork_url(
+                "https://cdn-images.dzcdn.net/images/cover/abc/56x56.jpg",
+                1000
+            ),
+            "https://cdn-images.dzcdn.net/images/cover/abc/1000x1000.jpg"
+        );
+        let big = "https://cdn-images.dzcdn.net/images/cover/abc/1200x1200.jpg";
+        assert_eq!(upscale_artwork_url(big, 1000), big);
+        let other = "https://is1-ssl.mzstatic.com/image/thumb/a/100x100bb.jpg";
+        assert_eq!(upscale_artwork_url(other, 1000), other);
+        assert_eq!(
+            upscale_artwork_url("file:///x/cover.jpg", 1000),
+            "file:///x/cover.jpg"
+        );
     }
 
     #[test]

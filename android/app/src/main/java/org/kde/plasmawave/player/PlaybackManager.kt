@@ -57,6 +57,7 @@ import uniffi.plasmawave_core.FfiQueueEntry
 import uniffi.plasmawave_core.FfiQueueSnapshot
 import uniffi.plasmawave_core.FfiRepeatMode
 import uniffi.plasmawave_core.FfiTrack
+import uniffi.plasmawave_core.upscaleArtworkUrl
 
 data class PlaybackProgress(
     val positionMs: Long = 0L,
@@ -79,6 +80,8 @@ class PlaybackManager private constructor(private val context: Context) {
 
     companion object {
         private const val TAG = "PlaybackManager"
+        /** Artwork size requested for the system media controls, which draw it full-bleed. */
+        private const val MEDIA_ARTWORK_SIZE_PX = 1000u
 
         @Volatile
         private var instance: PlaybackManager? = null
@@ -204,6 +207,27 @@ class PlaybackManager private constructor(private val context: Context) {
     val currentTrackId = uiState.map { it.currentEntry?.track?.id }.distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, null)
     val overview: StateFlow<PlayerUiState> = uiState
+
+    // Favorites stay owned by MainViewModel; the media session only mirrors the current
+    // track's like state so the system controls can show and forward a Like button.
+    private val _currentTrackFavorite = MutableStateFlow<Boolean?>(null)
+    /** Like state of the current track, or null when no favorites owner is attached. */
+    val currentTrackFavorite: StateFlow<Boolean?> = _currentTrackFavorite.asStateFlow()
+    @Volatile private var favoriteToggleHandler: ((FfiTrack) -> Unit)? = null
+
+    fun bindFavoriteHandler(handler: ((FfiTrack) -> Unit)?) {
+        favoriteToggleHandler = handler
+        if (handler == null) _currentTrackFavorite.value = null
+    }
+
+    fun publishCurrentTrackFavorite(isFavorite: Boolean?) {
+        _currentTrackFavorite.value = if (favoriteToggleHandler == null) null else isFavorite
+    }
+
+    fun toggleCurrentTrackFavorite() {
+        val track = _uiState.value.currentEntry?.track ?: return
+        favoriteToggleHandler?.invoke(track)
+    }
 
     private var progressJob: Job? = null
     private var sleepTimerJob: Job? = null
@@ -1057,7 +1081,9 @@ class PlaybackManager private constructor(private val context: Context) {
             .setArtist(track.artist)
             .setAlbumTitle(track.album)
             .apply {
-                track.artworkUrl?.let { setArtworkUri(Uri.parse(it)) }
+                track.artworkUrl?.let {
+                    setArtworkUri(Uri.parse(upscaleArtworkUrl(it, MEDIA_ARTWORK_SIZE_PX)))
+                }
             }
             .build()
 
