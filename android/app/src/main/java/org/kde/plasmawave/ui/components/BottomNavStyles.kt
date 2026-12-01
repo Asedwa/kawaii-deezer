@@ -33,7 +33,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -191,10 +193,17 @@ fun CenterBottomBar(
     modifier: Modifier = Modifier
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = floatingBarColor(),
-        border = floatingBarBorder()
+    val barColor = floatingBarColor()
+    val edgeColor = floatingBarBorder().brush
+    // A plain Box rather than a Surface: Surface clips its content, which cut off the top of the
+    // raised artwork. Only a top hairline is drawn, matching the floating styles' border.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(barColor)
+            .drawBehind {
+                drawLine(edgeColor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+            }
     ) {
         Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
             Row(
