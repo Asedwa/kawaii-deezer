@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -105,6 +105,15 @@ fun homeWidgetKindIcon(kind: String): ImageVector = when (kind) {
     "widget_mood_mix" -> Icons.Default.AutoAwesome
     "widget_recent_tracks" -> Icons.Default.History
     "widget_listening_summary" -> Icons.Default.Speed
+    "lib_flow" -> Icons.Default.AllInclusive
+    "lib_downloads" -> Icons.Default.DownloadDone
+    "lib_device_music" -> Icons.Default.PhoneAndroid
+    "lib_playlists" -> Icons.AutoMirrored.Filled.QueueMusic
+    "lib_summary" -> Icons.Default.Insights
+    "lib_favorites_shuffle" -> Icons.Default.Shuffle
+    "lib_lucky_playlist" -> Icons.Default.Casino
+    "lib_most_played" -> Icons.AutoMirrored.Filled.TrendingUp
+    "lib_recent_playlists" -> Icons.Default.History
     else -> Icons.Default.Widgets
 }
 
@@ -121,6 +130,15 @@ fun defaultTitleForHomeKind(kind: String): String = when (kind) {
     "widget_mood_mix" -> "Ruh Hali Miksi"
     "widget_recent_tracks" -> "Son Dinlenenler"
     "widget_listening_summary" -> "Dinleme Özeti"
+    "lib_flow" -> "Deezer Flow"
+    "lib_downloads" -> "İndirilenler"
+    "lib_device_music" -> "Cihaz Müziği"
+    "lib_playlists" -> "Çalma Listeleri"
+    "lib_summary" -> "Kitaplık Özeti"
+    "lib_favorites_shuffle" -> "Favorilerden Karışık"
+    "lib_lucky_playlist" -> "Şanslı Liste"
+    "lib_most_played" -> "En Çok Dinlenenler"
+    "lib_recent_playlists" -> "Son Açılan Listeler"
     else -> "Widget"
 }
 
@@ -267,7 +285,7 @@ fun HomeEditableItemShell(
     isEditMode: Boolean,
     holdDurationMs: Long,
     allowHoldOnShell: Boolean,
-    listState: LazyListState,
+    dragKey: Any?,
     isDraggingThis: Boolean,
     dragOffsetY: Float,
     onHoldProgress: (Float?) -> Unit,
@@ -351,7 +369,7 @@ fun HomeEditableItemShell(
                         .size(32.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(colors.cardPressed.copy(alpha = 0.7f))
-                        .pointerInput(item.instanceId, listState) {
+                        .pointerInput(item.instanceId, dragKey) {
                             detectVerticalDragGestures(
                                 onDragStart = { currentOnDragStart() },
                                 onVerticalDrag = { change, dragAmount ->
@@ -520,7 +538,9 @@ fun AddHomeWidgetBottomSheet(
     catalog: List<FfiHomeWidgetCatalogEntry>,
     activeLayout: List<FfiHomeWidgetItem>,
     onAddKind: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    sheetTitle: String = "Ana Sayfaya Öğe Ekle",
+    sheetSubtitle: String = "Rust widget kataloğundan yeni kartlar veya ana bölümler ekleyin."
 ) {
     val colors = LocalPlasmaColors.current
     val primary = MaterialTheme.colorScheme.primary
@@ -548,11 +568,11 @@ fun AddHomeWidgetBottomSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                "Ana Sayfaya Öğe Ekle",
+                sheetTitle,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
             Text(
-                "Rust widget kataloğundan yeni kartlar veya ana bölümler ekleyin.",
+                sheetSubtitle,
                 style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
             )
 

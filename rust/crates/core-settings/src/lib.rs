@@ -11,9 +11,19 @@ use core_domain::{DomainError, DomainResult};
 use serde::{Deserialize, Serialize};
 
 pub mod home_layout;
+pub mod library_layout;
+pub mod library_playlist_appearance;
 pub use home_layout::{
     canonical_home_widget_kind, default_home_layout_from_settings, home_widget_catalog,
     HomeWidgetCatalogEntry, HomeWidgetItem, HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle,
+};
+pub use library_layout::{
+    canonical_library_widget_kind, default_library_layout, library_widget_catalog,
+    LibraryWidgetCatalogEntry, LibraryWidgetItem, LibraryWidgetPatch, LIBRARY_LAYOUT_KEY,
+};
+pub use library_playlist_appearance::{
+    PlaylistAppearance, PlaylistCardSpan, LIBRARY_PLAYLIST_APPEARANCE_KEY, PLAYLIST_CARD_SHAPES,
+    PLAYLIST_CARD_STYLES,
 };
 
 pub trait KeyValueStore: Send + Sync {

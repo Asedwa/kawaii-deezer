@@ -1004,6 +1004,40 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1031,6 +1065,8 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_home_widget(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`insertAt`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_library_widget(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`insertAt`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_tracks_to_playlist(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_build_listening_stats_csv(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1051,6 +1087,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_listening_stats_only(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_playlist_appearance(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_playlist_membership_cache(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_resume_playback_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1058,6 +1096,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_create_playlist(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_customize_home_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,`patch`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_customize_library_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,`patch`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_delete_cached_playlist_entries(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1075,6 +1115,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_lyrics(`ptr`: Pointer,`title`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,`album`: RustBuffer.ByValue,`durationMs`: Long,`forceRefresh`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_forget_playlist_open(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_format_duration_tr(`ptr`: Pointer,`ms`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_generate_mood_mix(`ptr`: Pointer,`mood`: RustBuffer.ByValue,`limit`: Int,`candidateTracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1119,6 +1161,10 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_widget_catalog(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_layout(`ptr`: Pointer,`flowPinned`: Byte,`downloadsPinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_widget_catalog(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_listening_analytics(`ptr`: Pointer,`periodId`: RustBuffer.ByValue,`sortBy`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_listening_stats(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -1132,6 +1178,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_offline_path(`ptr`: Pointer,`trackIdStr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_pinned_items(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_playlist_appearances(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_playlist_picker_items(`ptr`: Pointer,`playlists`: RustBuffer.ByValue,`trackId`: RustBuffer.ByValue,`trackProvider`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1150,6 +1198,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_queue_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_quick_artists(`ptr`: Pointer,`limit`: Int,`fallbackTracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_recent_playlists(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_recent_tracks(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1187,9 +1237,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_move_home_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,`toIndex`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_move_library_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,`toIndex`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_normalize_playlist_title(`ptr`: Pointer,`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_parse_lrc(`ptr`: Pointer,`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_pause_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_prune_playlist_appearances(`ptr`: Pointer,`existingIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_add(`ptr`: Pointer,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1213,6 +1269,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_record_listening_tick(`ptr`: Pointer,`track`: RustBuffer.ByValue,`deltaMs`: Long,`collectStats`: Byte,`timestampMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_record_playlist_open(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`artworkUrl`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_record_track_outcome(`ptr`: Pointer,`completed`: Byte,`collectStats`: Byte,`timestampMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_record_track_play(`ptr`: Pointer,`track`: RustBuffer.ByValue,`collectStats`: Byte,`collectHistory`: Byte,`timestampMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1220,6 +1278,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_home_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_library_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_pinned_item(`ptr`: Pointer,`pinId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1231,13 +1291,19 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_reorder_home_widgets(`ptr`: Pointer,`orderedInstanceIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_reorder_library_widgets(`ptr`: Pointer,`orderedInstanceIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_replace_playlist_membership_cache(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`trackIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_reset_home_layout(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_reset_library_layout(`ptr`: Pointer,`flowPinned`: Byte,`downloadsPinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_resolve_artwork(`ptr`: Pointer,`title`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_restore_home_layout(`ptr`: Pointer,`items`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_restore_library_layout(`ptr`: Pointer,`items`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_resume_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1273,6 +1339,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_pinned_items(`ptr`: Pointer,`items`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_playlist_appearance(`ptr`: Pointer,`appearance`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_private_session(`ptr`: Pointer,`enabled`: Byte,`durationMs`: Long,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_recent_tracks(`ptr`: Pointer,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1449,6 +1517,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_home_widget(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_library_widget(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_build_listening_stats_csv(
@@ -1469,6 +1539,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_listening_stats_only(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_playlist_appearance(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_playlist_membership_cache(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_resume_playback_state(
@@ -1476,6 +1548,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_create_playlist(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_customize_home_widget(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_customize_library_widget(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_delete_cached_playlist_entries(
     ): Short
@@ -1492,6 +1566,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_execute_track_mod_action(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_forget_playlist_open(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_format_duration_tr(
     ): Short
@@ -1537,6 +1613,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_widget_catalog(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_widget_catalog(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_listening_analytics(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_listening_stats(
@@ -1550,6 +1630,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_offline_path(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_pinned_items(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_playlist_appearances(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_playlist_picker_items(
     ): Short
@@ -1568,6 +1650,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_queue_snapshot(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_quick_artists(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_playlists(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_tracks(
     ): Short
@@ -1605,9 +1689,15 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_move_home_widget(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_move_library_widget(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_normalize_playlist_title(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_parse_lrc(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_pause_download(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_prune_playlist_appearances(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_add(
     ): Short
@@ -1631,6 +1721,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_listening_tick(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_playlist_open(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_outcome(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_play(
@@ -1638,6 +1730,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_download(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_home_widget(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_library_widget(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_pinned_item(
     ): Short
@@ -1649,13 +1743,19 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_reorder_home_widgets(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_reorder_library_widgets(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_replace_playlist_membership_cache(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_home_layout(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_library_layout(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_artwork(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_home_layout(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_library_layout(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_resume_download(
     ): Short
@@ -1690,6 +1790,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_mod_enabled(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_pinned_items(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_playlist_appearance(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_private_session(
     ): Short
@@ -1766,6 +1868,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_home_widget() != 2433.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_library_widget() != 63971.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist() != 53916.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1796,6 +1901,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_listening_stats_only() != 51560.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_playlist_appearance() != 61401.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_playlist_membership_cache() != 47268.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1806,6 +1914,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_customize_home_widget() != 19961.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_customize_library_widget() != 19986.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_delete_cached_playlist_entries() != 14944.toShort()) {
@@ -1830,6 +1941,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics() != 5653.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_forget_playlist_open() != 5743.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_format_duration_tr() != 12859.toShort()) {
@@ -1898,6 +2012,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_widget_catalog() != 21207.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout() != 58094.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_widget_catalog() != 4116.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_listening_analytics() != 65202.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1917,6 +2037,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_pinned_items() != 44783.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_playlist_appearances() != 54470.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_playlist_picker_items() != 26697.toShort()) {
@@ -1944,6 +2067,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_quick_artists() != 39480.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_playlists() != 50136.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_tracks() != 41761.toShort()) {
@@ -2000,10 +2126,19 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_move_home_widget() != 57518.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_move_library_widget() != 43764.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_normalize_playlist_title() != 1903.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_parse_lrc() != 3250.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_pause_download() != 23603.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_prune_playlist_appearances() != 22644.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_add() != 45045.toShort()) {
@@ -2039,6 +2174,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_record_listening_tick() != 32629.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_record_playlist_open() != 32706.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_outcome() != 56842.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2049,6 +2187,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_home_widget() != 29361.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_library_widget() != 15132.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_pinned_item() != 8510.toShort()) {
@@ -2066,16 +2207,25 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_reorder_home_widgets() != 24526.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_reorder_library_widgets() != 61543.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_replace_playlist_membership_cache() != 56559.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_home_layout() != 5300.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_library_layout() != 19466.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_artwork() != 28474.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_home_layout() != 35993.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_library_layout() != 20207.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_resume_download() != 17900.toShort()) {
@@ -2127,6 +2277,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_pinned_items() != 27441.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_playlist_appearance() != 11721.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_private_session() != 16543.toShort()) {
@@ -2579,6 +2732,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `addHomeWidget`(`kind`: kotlin.String, `insertAt`: kotlin.UInt?): List<FfiHomeWidgetItem>
     
+    fun `addLibraryWidget`(`kind`: kotlin.String, `insertAt`: kotlin.UInt?): List<FfiHomeWidgetItem>
+    
     fun `addTracksToPlaylist`(`playlistId`: kotlin.String, `tracks`: List<FfiTrack>)
     
     fun `buildListeningStatsCsv`(): kotlin.String
@@ -2599,6 +2754,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `clearListeningStatsOnly`()
     
+    fun `clearPlaylistAppearance`(`playlistId`: kotlin.String): List<FfiPlaylistAppearance>
+    
     fun `clearPlaylistMembershipCache`(`playlistId`: kotlin.String)
     
     fun `clearResumePlaybackState`()
@@ -2606,6 +2763,8 @@ public interface PlasmaWaveCoreInterface {
     fun `createPlaylist`(`name`: kotlin.String): FfiPlaylist
     
     fun `customizeHomeWidget`(`instanceId`: kotlin.String, `patch`: FfiHomeWidgetPatch): List<FfiHomeWidgetItem>
+    
+    fun `customizeLibraryWidget`(`instanceId`: kotlin.String, `patch`: FfiHomeWidgetPatch): List<FfiHomeWidgetItem>
     
     fun `deleteCachedPlaylistEntries`(`playlistId`: kotlin.String)
     
@@ -2622,6 +2781,8 @@ public interface PlasmaWaveCoreInterface {
     fun `executeTrackModAction`(`modId`: kotlin.String, `trackIdStr`: kotlin.String): kotlin.String
     
     fun `fetchLyrics`(`title`: kotlin.String, `artist`: kotlin.String, `album`: kotlin.String?, `durationMs`: kotlin.ULong, `forceRefresh`: kotlin.Boolean): FfiLyricsResult
+    
+    fun `forgetPlaylistOpen`(`playlistId`: kotlin.String)
     
     fun `formatDurationTr`(`ms`: kotlin.ULong): kotlin.String
     
@@ -2667,6 +2828,10 @@ public interface PlasmaWaveCoreInterface {
     
     fun `getHomeWidgetCatalog`(): List<FfiHomeWidgetCatalogEntry>
     
+    fun `getLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem>
+    
+    fun `getLibraryWidgetCatalog`(): List<FfiHomeWidgetCatalogEntry>
+    
     fun `getListeningAnalytics`(`periodId`: kotlin.String, `sortBy`: kotlin.String, `nowMs`: kotlin.ULong): FfiListeningAnalytics
     
     fun `getListeningStats`(`limit`: kotlin.UInt): List<FfiTrackListeningStat>
@@ -2680,6 +2845,8 @@ public interface PlasmaWaveCoreInterface {
     fun `getOfflinePath`(`trackIdStr`: kotlin.String): kotlin.String?
     
     fun `getPinnedItems`(): List<FfiPinnedItem>
+    
+    fun `getPlaylistAppearances`(): List<FfiPlaylistAppearance>
     
     fun `getPlaylistPickerItems`(`playlists`: List<FfiPlaylist>, `trackId`: kotlin.String, `trackProvider`: kotlin.String, `query`: kotlin.String): List<FfiPlaylistPickerItem>
     
@@ -2698,6 +2865,8 @@ public interface PlasmaWaveCoreInterface {
     fun `getQueueSnapshot`(): FfiQueueSnapshot
     
     fun `getQuickArtists`(`limit`: kotlin.UInt, `fallbackTracks`: List<FfiTrack>): List<FfiQuickArtistItem>
+    
+    fun `getRecentPlaylists`(`limit`: kotlin.UInt): List<FfiRecentPlaylist>
     
     fun `getRecentTracks`(`limit`: kotlin.UInt): List<FfiTrack>
     
@@ -2735,9 +2904,18 @@ public interface PlasmaWaveCoreInterface {
     
     fun `moveHomeWidget`(`instanceId`: kotlin.String, `toIndex`: kotlin.UInt): List<FfiHomeWidgetItem>
     
+    fun `moveLibraryWidget`(`instanceId`: kotlin.String, `toIndex`: kotlin.UInt): List<FfiHomeWidgetItem>
+    
+    /**
+     * Validates a playlist title (trim, non-empty, length, no control chars).
+     */
+    fun `normalizePlaylistTitle`(`raw`: kotlin.String): kotlin.String
+    
     fun `parseLrc`(`raw`: kotlin.String): List<FfiLyricLine>
     
     fun `pauseDownload`(`id`: kotlin.Long): FfiDownloadTask
+    
+    fun `prunePlaylistAppearances`(`existingIds`: List<kotlin.String>): List<FfiPlaylistAppearance>
     
     fun `queueAdd`(`tracks`: List<FfiTrack>): List<kotlin.ULong>
     
@@ -2761,6 +2939,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `recordListeningTick`(`track`: FfiTrack, `deltaMs`: kotlin.ULong, `collectStats`: kotlin.Boolean, `timestampMs`: kotlin.ULong): kotlin.ULong
     
+    fun `recordPlaylistOpen`(`playlistId`: kotlin.String, `name`: kotlin.String, `artworkUrl`: kotlin.String?)
+    
     fun `recordTrackOutcome`(`completed`: kotlin.Boolean, `collectStats`: kotlin.Boolean, `timestampMs`: kotlin.ULong)
     
     fun `recordTrackPlay`(`track`: FfiTrack, `collectStats`: kotlin.Boolean, `collectHistory`: kotlin.Boolean, `timestampMs`: kotlin.ULong)
@@ -2768,6 +2948,8 @@ public interface PlasmaWaveCoreInterface {
     fun `removeDownload`(`id`: kotlin.Long)
     
     fun `removeHomeWidget`(`instanceId`: kotlin.String): List<FfiHomeWidgetItem>
+    
+    fun `removeLibraryWidget`(`instanceId`: kotlin.String): List<FfiHomeWidgetItem>
     
     fun `removePinnedItem`(`pinId`: kotlin.String): List<FfiPinnedItem>
     
@@ -2779,13 +2961,19 @@ public interface PlasmaWaveCoreInterface {
     
     fun `reorderHomeWidgets`(`orderedInstanceIds`: List<kotlin.String>): List<FfiHomeWidgetItem>
     
+    fun `reorderLibraryWidgets`(`orderedInstanceIds`: List<kotlin.String>): List<FfiHomeWidgetItem>
+    
     fun `replacePlaylistMembershipCache`(`playlistId`: kotlin.String, `trackIds`: List<kotlin.String>)
     
     fun `resetHomeLayout`(): List<FfiHomeWidgetItem>
     
+    fun `resetLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem>
+    
     fun `resolveArtwork`(`title`: kotlin.String, `artist`: kotlin.String?): kotlin.String?
     
     fun `restoreHomeLayout`(`items`: List<FfiHomeWidgetItem>): List<FfiHomeWidgetItem>
+    
+    fun `restoreLibraryLayout`(`items`: List<FfiHomeWidgetItem>): List<FfiHomeWidgetItem>
     
     fun `resumeDownload`(`id`: kotlin.Long): FfiDownloadTask
     
@@ -2820,6 +3008,8 @@ public interface PlasmaWaveCoreInterface {
     fun `setModEnabled`(`modId`: kotlin.String, `enabled`: kotlin.Boolean)
     
     fun `setPinnedItems`(`items`: List<FfiPinnedItem>)
+    
+    fun `setPlaylistAppearance`(`appearance`: FfiPlaylistAppearance): List<FfiPlaylistAppearance>
     
     fun `setPrivateSession`(`enabled`: kotlin.Boolean, `durationMs`: kotlin.ULong, `nowMs`: kotlin.ULong): FfiPrivateSessionStatus
     
@@ -2952,6 +3142,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `addLibraryWidget`(`kind`: kotlin.String, `insertAt`: kotlin.UInt?): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_add_library_widget(
+        it, FfiConverterString.lower(`kind`),FfiConverterOptionalUInt.lower(`insertAt`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `addTracksToPlaylist`(`playlistId`: kotlin.String, `tracks`: List<FfiTrack>)
         = 
     callWithPointer {
@@ -3076,6 +3279,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `clearPlaylistAppearance`(`playlistId`: kotlin.String): List<FfiPlaylistAppearance> {
+            return FfiConverterSequenceTypeFfiPlaylistAppearance.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_playlist_appearance(
+        it, FfiConverterString.lower(`playlistId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `clearPlaylistMembershipCache`(`playlistId`: kotlin.String)
         = 
     callWithPointer {
@@ -3118,6 +3334,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_customize_home_widget(
+        it, FfiConverterString.lower(`instanceId`),FfiConverterTypeFfiHomeWidgetPatch.lower(`patch`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `customizeLibraryWidget`(`instanceId`: kotlin.String, `patch`: FfiHomeWidgetPatch): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_customize_library_widget(
         it, FfiConverterString.lower(`instanceId`),FfiConverterTypeFfiHomeWidgetPatch.lower(`patch`),_status)
 }
     }
@@ -3224,6 +3453,18 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     )
     }
+    
+
+    
+    @Throws(FfiException::class)override fun `forgetPlaylistOpen`(`playlistId`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_forget_playlist_open(
+        it, FfiConverterString.lower(`playlistId`),_status)
+}
+    }
+    
     
 
     override fun `formatDurationTr`(`ms`: kotlin.ULong): kotlin.String {
@@ -3507,6 +3748,31 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `getLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_layout(
+        it, FfiConverterBoolean.lower(`flowPinned`),FfiConverterBoolean.lower(`downloadsPinned`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `getLibraryWidgetCatalog`(): List<FfiHomeWidgetCatalogEntry> {
+            return FfiConverterSequenceTypeFfiHomeWidgetCatalogEntry.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_widget_catalog(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `getListeningAnalytics`(`periodId`: kotlin.String, `sortBy`: kotlin.String, `nowMs`: kotlin.ULong): FfiListeningAnalytics {
             return FfiConverterTypeFfiListeningAnalytics.lift(
     callWithPointer {
@@ -3588,6 +3854,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_pinned_items(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `getPlaylistAppearances`(): List<FfiPlaylistAppearance> {
+            return FfiConverterSequenceTypeFfiPlaylistAppearance.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_playlist_appearances(
         it, _status)
 }
     }
@@ -3703,6 +3982,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_quick_artists(
         it, FfiConverterUInt.lower(`limit`),FfiConverterSequenceTypeFfiTrack.lower(`fallbackTracks`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `getRecentPlaylists`(`limit`: kotlin.UInt): List<FfiRecentPlaylist> {
+            return FfiConverterSequenceTypeFfiRecentPlaylist.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_recent_playlists(
+        it, FfiConverterUInt.lower(`limit`),_status)
 }
     }
     )
@@ -3938,6 +4230,35 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     
 
+    
+    @Throws(FfiException::class)override fun `moveLibraryWidget`(`instanceId`: kotlin.String, `toIndex`: kotlin.UInt): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_move_library_widget(
+        it, FfiConverterString.lower(`instanceId`),FfiConverterUInt.lower(`toIndex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Validates a playlist title (trim, non-empty, length, no control chars).
+     */
+    @Throws(FfiException::class)override fun `normalizePlaylistTitle`(`raw`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_normalize_playlist_title(
+        it, FfiConverterString.lower(`raw`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `parseLrc`(`raw`: kotlin.String): List<FfiLyricLine> {
             return FfiConverterSequenceTypeFfiLyricLine.lift(
     callWithPointer {
@@ -3957,6 +4278,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_pause_download(
         it, FfiConverterLong.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `prunePlaylistAppearances`(`existingIds`: List<kotlin.String>): List<FfiPlaylistAppearance> {
+            return FfiConverterSequenceTypeFfiPlaylistAppearance.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_prune_playlist_appearances(
+        it, FfiConverterSequenceString.lower(`existingIds`),_status)
 }
     }
     )
@@ -4098,6 +4432,18 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `recordPlaylistOpen`(`playlistId`: kotlin.String, `name`: kotlin.String, `artworkUrl`: kotlin.String?)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_record_playlist_open(
+        it, FfiConverterString.lower(`playlistId`),FfiConverterString.lower(`name`),FfiConverterOptionalString.lower(`artworkUrl`),_status)
+}
+    }
+    
+    
+
+    
     @Throws(FfiException::class)override fun `recordTrackOutcome`(`completed`: kotlin.Boolean, `collectStats`: kotlin.Boolean, `timestampMs`: kotlin.ULong)
         = 
     callWithPointer {
@@ -4139,6 +4485,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_remove_home_widget(
+        it, FfiConverterString.lower(`instanceId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `removeLibraryWidget`(`instanceId`: kotlin.String): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_remove_library_widget(
         it, FfiConverterString.lower(`instanceId`),_status)
 }
     }
@@ -4210,6 +4569,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `reorderLibraryWidgets`(`orderedInstanceIds`: List<kotlin.String>): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_reorder_library_widgets(
+        it, FfiConverterSequenceString.lower(`orderedInstanceIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `replacePlaylistMembershipCache`(`playlistId`: kotlin.String, `trackIds`: List<kotlin.String>)
         = 
     callWithPointer {
@@ -4235,6 +4607,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `resetLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_reset_library_layout(
+        it, FfiConverterBoolean.lower(`flowPinned`),FfiConverterBoolean.lower(`downloadsPinned`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `resolveArtwork`(`title`: kotlin.String, `artist`: kotlin.String?): kotlin.String? {
             return FfiConverterOptionalString.lift(
     callWithPointer {
@@ -4253,6 +4638,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_restore_home_layout(
+        it, FfiConverterSequenceTypeFfiHomeWidgetItem.lower(`items`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `restoreLibraryLayout`(`items`: List<FfiHomeWidgetItem>): List<FfiHomeWidgetItem> {
+            return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_restore_library_layout(
         it, FfiConverterSequenceTypeFfiHomeWidgetItem.lower(`items`),_status)
 }
     }
@@ -4473,6 +4871,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
 }
     }
     
+    
+
+    
+    @Throws(FfiException::class)override fun `setPlaylistAppearance`(`appearance`: FfiPlaylistAppearance): List<FfiPlaylistAppearance> {
+            return FfiConverterSequenceTypeFfiPlaylistAppearance.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_set_playlist_appearance(
+        it, FfiConverterTypeFfiPlaylistAppearance.lower(`appearance`),_status)
+}
+    }
+    )
+    }
     
 
     override fun `setPrivateSession`(`enabled`: kotlin.Boolean, `durationMs`: kotlin.ULong, `nowMs`: kotlin.ULong): FfiPrivateSessionStatus {
@@ -6286,6 +6697,50 @@ public object FfiConverterTypeFfiPlaylist: FfiConverterRustBuffer<FfiPlaylist> {
 
 
 
+data class FfiPlaylistAppearance (
+    var `playlistId`: kotlin.String, 
+    var `span`: FfiPlaylistCardSpan, 
+    var `shape`: kotlin.String?, 
+    var `style`: kotlin.String?, 
+    var `customCoverFile`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlaylistAppearance: FfiConverterRustBuffer<FfiPlaylistAppearance> {
+    override fun read(buf: ByteBuffer): FfiPlaylistAppearance {
+        return FfiPlaylistAppearance(
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiPlaylistCardSpan.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlaylistAppearance) = (
+            FfiConverterString.allocationSize(value.`playlistId`) +
+            FfiConverterTypeFfiPlaylistCardSpan.allocationSize(value.`span`) +
+            FfiConverterOptionalString.allocationSize(value.`shape`) +
+            FfiConverterOptionalString.allocationSize(value.`style`) +
+            FfiConverterOptionalString.allocationSize(value.`customCoverFile`)
+    )
+
+    override fun write(value: FfiPlaylistAppearance, buf: ByteBuffer) {
+            FfiConverterString.write(value.`playlistId`, buf)
+            FfiConverterTypeFfiPlaylistCardSpan.write(value.`span`, buf)
+            FfiConverterOptionalString.write(value.`shape`, buf)
+            FfiConverterOptionalString.write(value.`style`, buf)
+            FfiConverterOptionalString.write(value.`customCoverFile`, buf)
+    }
+}
+
+
+
 data class FfiPlaylistPickerItem (
     var `playlist`: FfiPlaylist, 
     var `isMember`: kotlin.Boolean, 
@@ -6620,6 +7075,46 @@ public object FfiConverterTypeFfiRandomCustomTheme: FfiConverterRustBuffer<FfiRa
     override fun write(value: FfiRandomCustomTheme, buf: ByteBuffer) {
             FfiConverterTypeFfiCustomThemeSpec.write(value.`spec`, buf)
             FfiConverterTypeFfiThemeHarmony.write(value.`harmony`, buf)
+    }
+}
+
+
+
+data class FfiRecentPlaylist (
+    var `playlistId`: kotlin.String, 
+    var `name`: kotlin.String, 
+    var `artworkUrl`: kotlin.String?, 
+    var `openedAt`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRecentPlaylist: FfiConverterRustBuffer<FfiRecentPlaylist> {
+    override fun read(buf: ByteBuffer): FfiRecentPlaylist {
+        return FfiRecentPlaylist(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiRecentPlaylist) = (
+            FfiConverterString.allocationSize(value.`playlistId`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`artworkUrl`) +
+            FfiConverterLong.allocationSize(value.`openedAt`)
+    )
+
+    override fun write(value: FfiRecentPlaylist, buf: ByteBuffer) {
+            FfiConverterString.write(value.`playlistId`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`artworkUrl`, buf)
+            FfiConverterLong.write(value.`openedAt`, buf)
     }
 }
 
@@ -7286,6 +7781,37 @@ public object FfiConverterTypeFfiLyricsStatus: FfiConverterRustBuffer<FfiLyricsS
     override fun allocationSize(value: FfiLyricsStatus) = 4UL
 
     override fun write(value: FfiLyricsStatus, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiPlaylistCardSpan {
+    
+    NORMAL,
+    WIDE,
+    FULL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlaylistCardSpan: FfiConverterRustBuffer<FfiPlaylistCardSpan> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiPlaylistCardSpan.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiPlaylistCardSpan) = 4UL
+
+    override fun write(value: FfiPlaylistCardSpan, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -8563,6 +9089,34 @@ public object FfiConverterSequenceTypeFfiPlaylist: FfiConverterRustBuffer<List<F
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiPlaylistAppearance: FfiConverterRustBuffer<List<FfiPlaylistAppearance>> {
+    override fun read(buf: ByteBuffer): List<FfiPlaylistAppearance> {
+        val len = buf.getInt()
+        return List<FfiPlaylistAppearance>(len) {
+            FfiConverterTypeFfiPlaylistAppearance.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiPlaylistAppearance>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiPlaylistAppearance.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiPlaylistAppearance>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiPlaylistAppearance.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiPlaylistPickerItem: FfiConverterRustBuffer<List<FfiPlaylistPickerItem>> {
     override fun read(buf: ByteBuffer): List<FfiPlaylistPickerItem> {
         val len = buf.getInt()
@@ -8693,6 +9247,34 @@ public object FfiConverterSequenceTypeFfiQuickArtistItem: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiQuickArtistItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiRecentPlaylist: FfiConverterRustBuffer<List<FfiRecentPlaylist>> {
+    override fun read(buf: ByteBuffer): List<FfiRecentPlaylist> {
+        val len = buf.getInt()
+        return List<FfiRecentPlaylist>(len) {
+            FfiConverterTypeFfiRecentPlaylist.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiRecentPlaylist>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiRecentPlaylist.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiRecentPlaylist>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiRecentPlaylist.write(it, buf)
         }
     }
 }

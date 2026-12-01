@@ -131,6 +131,7 @@ fun PlaylistDetailScreen(
         )
     }
     var retry by remember(playlist.id) { mutableIntStateOf(0) }
+    LaunchedEffect(playlist.id) { viewModel.recordPlaylistOpen(playlist) }
     val sortPrefs = LocalContext.current.getSharedPreferences("playlist_sort", Context.MODE_PRIVATE)
     val sortKey = "tracks:${playlist.id}"
     var sort by rememberSaveable(playlist.id) {

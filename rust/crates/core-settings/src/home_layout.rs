@@ -286,7 +286,7 @@ fn find_catalog(kind: &str) -> Option<HomeWidgetCatalogEntry> {
         .find(|entry| entry.kind == canonical)
 }
 
-fn new_item_from_entry(
+pub(crate) fn new_item_from_entry(
     entry: &HomeWidgetCatalogEntry,
     instance_id: String,
     order: u32,
@@ -305,7 +305,7 @@ fn new_item_from_entry(
     }
 }
 
-fn allocate_instance_id(kind: &str, used: &BTreeSet<String>) -> String {
+pub(crate) fn allocate_instance_id(kind: &str, used: &BTreeSet<String>) -> String {
     let mut seq = 1u32;
     loop {
         let candidate = format!("{kind}_{seq}");
@@ -328,6 +328,15 @@ fn sanitize_custom_title(raw: Option<String>) -> Option<String> {
 }
 
 fn normalize_items(raw_items: Vec<HomeWidgetItem>) -> Vec<HomeWidgetItem> {
+    normalize_layout_items(raw_items, find_catalog)
+}
+
+/// Sorts, de-duplicates and clamps widget items against a catalog lookup.
+/// Shared by the Home and Library layouts.
+pub(crate) fn normalize_layout_items(
+    raw_items: Vec<HomeWidgetItem>,
+    find: impl Fn(&str) -> Option<HomeWidgetCatalogEntry>,
+) -> Vec<HomeWidgetItem> {
     let mut used_ids = BTreeSet::new();
     let mut seen_singletons = BTreeSet::new();
     let mut out = Vec::with_capacity(raw_items.len());
@@ -336,7 +345,7 @@ fn normalize_items(raw_items: Vec<HomeWidgetItem>) -> Vec<HomeWidgetItem> {
     sorted.sort_by_key(|item| item.order);
 
     for mut item in sorted {
-        let Some(entry) = find_catalog(&item.kind) else {
+        let Some(entry) = find(&item.kind) else {
             continue;
         };
         if !entry.allow_multiple && !seen_singletons.insert(entry.kind.clone()) {
@@ -359,6 +368,136 @@ fn normalize_items(raw_items: Vec<HomeWidgetItem>) -> Vec<HomeWidgetItem> {
         out.push(item);
     }
     out
+}
+
+fn renumber(layout: &mut [HomeWidgetItem]) {
+    for (idx, item) in layout.iter_mut().enumerate() {
+        item.order = idx as u32;
+    }
+}
+
+/// Inserts a new widget built from `entry`, or re-enables an existing singleton.
+pub(crate) fn insert_layout_widget(
+    layout: &mut Vec<HomeWidgetItem>,
+    entry: &HomeWidgetCatalogEntry,
+    insert_at: Option<u32>,
+    default_pos: usize,
+) {
+    if !entry.allow_multiple {
+        if let Some(existing) = layout.iter_mut().find(|i| i.kind == entry.kind) {
+            existing.enabled = true;
+            return;
+        }
+    }
+    let used: BTreeSet<String> = layout.iter().map(|i| i.instance_id.clone()).collect();
+    let instance_id = allocate_instance_id(&entry.kind, &used);
+    let target_idx = insert_at
+        .map(|idx| (idx as usize).min(layout.len()))
+        .unwrap_or_else(|| default_pos.min(layout.len()));
+    let new_item = new_item_from_entry(entry, instance_id, target_idx as u32);
+    layout.insert(target_idx, new_item);
+    renumber(layout);
+}
+
+pub(crate) fn remove_layout_widget(
+    layout: &mut Vec<HomeWidgetItem>,
+    instance_id: &str,
+) -> DomainResult<()> {
+    let before = layout.len();
+    layout.retain(|i| i.instance_id != instance_id);
+    if layout.len() == before {
+        return Err(DomainError::NotFound(format!(
+            "widget instance not found: {instance_id}"
+        )));
+    }
+    renumber(layout);
+    Ok(())
+}
+
+pub(crate) fn move_layout_widget(
+    layout: &mut Vec<HomeWidgetItem>,
+    instance_id: &str,
+    to_index: u32,
+) -> DomainResult<()> {
+    let Some(from_idx) = layout.iter().position(|i| i.instance_id == instance_id) else {
+        return Err(DomainError::NotFound(format!(
+            "widget instance not found: {instance_id}"
+        )));
+    };
+    let target_idx = (to_index as usize).min(layout.len().saturating_sub(1));
+    if from_idx != target_idx {
+        let item = layout.remove(from_idx);
+        layout.insert(target_idx, item);
+        renumber(layout);
+    }
+    Ok(())
+}
+
+pub(crate) fn reorder_layout_widgets(
+    mut layout: Vec<HomeWidgetItem>,
+    ordered_instance_ids: Vec<String>,
+) -> Vec<HomeWidgetItem> {
+    let mut reordered = Vec::with_capacity(layout.len());
+    for id in ordered_instance_ids {
+        if let Some(pos) = layout.iter().position(|i| i.instance_id == id) {
+            reordered.push(layout.remove(pos));
+        }
+    }
+    // Append any remaining items not listed in ordered_instance_ids to prevent accidental loss.
+    reordered.append(&mut layout);
+    renumber(&mut reordered);
+    reordered
+}
+
+pub(crate) fn apply_layout_patch(
+    layout: &mut [HomeWidgetItem],
+    instance_id: &str,
+    patch: HomeWidgetPatch,
+    find: impl Fn(&str) -> Option<HomeWidgetCatalogEntry>,
+) -> DomainResult<()> {
+    let Some(item) = layout.iter_mut().find(|i| i.instance_id == instance_id) else {
+        return Err(DomainError::NotFound(format!(
+            "widget instance not found: {instance_id}"
+        )));
+    };
+    let entry = find(&item.kind)
+        .ok_or_else(|| DomainError::Internal(format!("missing catalog entry for {}", item.kind)))?;
+
+    if let Some(enabled) = patch.enabled {
+        item.enabled = enabled;
+    }
+    if let Some(size) = patch.size {
+        item.size = size;
+    }
+    if let Some(style) = patch.style {
+        item.style = style;
+    }
+    if let Some(max_items) = patch.max_items {
+        item.max_items = max_items.clamp(entry.min_items, entry.max_items_limit);
+    }
+    if let Some(show_subtitle) = patch.show_subtitle {
+        item.show_subtitle = show_subtitle;
+    }
+    if patch.clear_custom_title {
+        item.custom_title = None;
+    } else if let Some(title) = patch.custom_title {
+        item.custom_title = sanitize_custom_title(Some(title));
+    }
+    if patch.clear_accent_hex {
+        item.accent_hex = None;
+    } else if let Some(hex) = patch.accent_hex {
+        let trimmed = hex.trim();
+        if trimmed.is_empty() {
+            item.accent_hex = None;
+        } else if is_valid_hex_color(trimmed) {
+            item.accent_hex = Some(trimmed.to_uppercase());
+        } else {
+            return Err(DomainError::InvalidInput(
+                "accent_hex must be #RRGGBB".into(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub fn default_home_layout_from_settings(s: &Settings) -> Vec<HomeWidgetItem> {
@@ -468,44 +607,17 @@ impl SettingsService {
         let entry = find_catalog(kind)
             .ok_or_else(|| DomainError::InvalidInput(format!("unknown widget kind: {kind}")))?;
         let mut layout = self.load_home_layout()?;
-
-        if !entry.allow_multiple {
-            if let Some(existing) = layout.iter_mut().find(|i| i.kind == entry.kind) {
-                existing.enabled = true;
-                return self.save_home_layout(layout);
-            }
-        }
-
-        let used: BTreeSet<String> = layout.iter().map(|i| i.instance_id.clone()).collect();
-        let instance_id = allocate_instance_id(&entry.kind, &used);
         let default_pos = layout
             .iter()
             .position(|i| i.kind == "block_feed")
             .unwrap_or(layout.len());
-        let target_idx = insert_at
-            .map(|idx| (idx as usize).min(layout.len()))
-            .unwrap_or(default_pos);
-
-        let new_item = new_item_from_entry(&entry, instance_id, target_idx as u32);
-        layout.insert(target_idx, new_item);
-        for (idx, item) in layout.iter_mut().enumerate() {
-            item.order = idx as u32;
-        }
+        insert_layout_widget(&mut layout, &entry, insert_at, default_pos);
         self.save_home_layout(layout)
     }
 
     pub fn remove_home_widget(&self, instance_id: &str) -> DomainResult<Vec<HomeWidgetItem>> {
         let mut layout = self.load_home_layout()?;
-        let before = layout.len();
-        layout.retain(|i| i.instance_id != instance_id);
-        if layout.len() == before {
-            return Err(DomainError::NotFound(format!(
-                "widget instance not found: {instance_id}"
-            )));
-        }
-        for (idx, item) in layout.iter_mut().enumerate() {
-            item.order = idx as u32;
-        }
+        remove_layout_widget(&mut layout, instance_id)?;
         self.save_home_layout(layout)
     }
 
@@ -515,22 +627,7 @@ impl SettingsService {
         to_index: u32,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
         let mut layout = self.load_home_layout()?;
-        let Some(from_idx) = layout.iter().position(|i| i.instance_id == instance_id) else {
-            return Err(DomainError::NotFound(format!(
-                "widget instance not found: {instance_id}"
-            )));
-        };
-        if layout.is_empty() {
-            return Ok(layout);
-        }
-        let target_idx = (to_index as usize).min(layout.len().saturating_sub(1));
-        if from_idx != target_idx {
-            let item = layout.remove(from_idx);
-            layout.insert(target_idx, item);
-            for (idx, it) in layout.iter_mut().enumerate() {
-                it.order = idx as u32;
-            }
-        }
+        move_layout_widget(&mut layout, instance_id, to_index)?;
         self.save_home_layout(layout)
     }
 
@@ -538,20 +635,8 @@ impl SettingsService {
         &self,
         ordered_instance_ids: Vec<String>,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
-        let mut layout = self.load_home_layout()?;
-        let mut reordered = Vec::with_capacity(layout.len());
-
-        for id in ordered_instance_ids {
-            if let Some(pos) = layout.iter().position(|i| i.instance_id == id) {
-                reordered.push(layout.remove(pos));
-            }
-        }
-        // Append any remaining items not listed in ordered_instance_ids to prevent accidental loss.
-        reordered.append(&mut layout);
-        for (idx, item) in reordered.iter_mut().enumerate() {
-            item.order = idx as u32;
-        }
-        self.save_home_layout(reordered)
+        let layout = self.load_home_layout()?;
+        self.save_home_layout(reorder_layout_widgets(layout, ordered_instance_ids))
     }
 
     pub fn customize_home_widget(
@@ -560,50 +645,7 @@ impl SettingsService {
         patch: HomeWidgetPatch,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
         let mut layout = self.load_home_layout()?;
-        let Some(item) = layout.iter_mut().find(|i| i.instance_id == instance_id) else {
-            return Err(DomainError::NotFound(format!(
-                "widget instance not found: {instance_id}"
-            )));
-        };
-        let entry = find_catalog(&item.kind).ok_or_else(|| {
-            DomainError::Internal(format!("missing catalog entry for {}", item.kind))
-        })?;
-
-        if let Some(enabled) = patch.enabled {
-            item.enabled = enabled;
-        }
-        if let Some(size) = patch.size {
-            item.size = size;
-        }
-        if let Some(style) = patch.style {
-            item.style = style;
-        }
-        if let Some(max_items) = patch.max_items {
-            item.max_items = max_items.clamp(entry.min_items, entry.max_items_limit);
-        }
-        if let Some(show_subtitle) = patch.show_subtitle {
-            item.show_subtitle = show_subtitle;
-        }
-        if patch.clear_custom_title {
-            item.custom_title = None;
-        } else if let Some(title) = patch.custom_title {
-            item.custom_title = sanitize_custom_title(Some(title));
-        }
-        if patch.clear_accent_hex {
-            item.accent_hex = None;
-        } else if let Some(hex) = patch.accent_hex {
-            let trimmed = hex.trim();
-            if trimmed.is_empty() {
-                item.accent_hex = None;
-            } else if is_valid_hex_color(trimmed) {
-                item.accent_hex = Some(trimmed.to_uppercase());
-            } else {
-                return Err(DomainError::InvalidInput(
-                    "accent_hex must be #RRGGBB".into(),
-                ));
-            }
-        }
-
+        apply_layout_patch(&mut layout, instance_id, patch, find_catalog)?;
         self.save_home_layout(layout)
     }
 

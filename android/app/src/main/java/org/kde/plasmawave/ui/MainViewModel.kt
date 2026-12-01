@@ -80,6 +80,8 @@ import uniffi.plasmawave_core.FfiDownloadTask
 import uniffi.plasmawave_core.FfiHomeWidgetCatalogEntry
 import uniffi.plasmawave_core.FfiHomeWidgetItem
 import uniffi.plasmawave_core.FfiHomeWidgetPatch
+import uniffi.plasmawave_core.FfiPlaylistAppearance
+import uniffi.plasmawave_core.FfiRecentPlaylist
 import uniffi.plasmawave_core.FfiHomeWidgetSize
 import uniffi.plasmawave_core.FfiHomeWidgetStyle
 import uniffi.plasmawave_core.FfiImportBackupReport
@@ -551,6 +553,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _flowLibraryPinned = MutableStateFlow(initialCoreSettings.flowLibraryPinned)
     val flowLibraryPinned = _flowLibraryPinned.asStateFlow()
     fun setFlowLibraryPinned(enabled: Boolean) {
+        applyFlowLibraryPin(enabled)
+        setLibraryWidgetKindEnabled("lib_flow", enabled)
+    }
+
+    private fun applyFlowLibraryPin(enabled: Boolean) {
+        if (_flowLibraryPinned.value == enabled) return
         _flowLibraryPinned.value = enabled
         updateCoreSettings { it.copy(flowLibraryPinned = enabled) }
     }
@@ -753,6 +761,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _downloadsLibraryPinned = MutableStateFlow(initialCoreSettings.downloadsLibraryPinned)
     val downloadsLibraryPinned = _downloadsLibraryPinned.asStateFlow()
     fun setDownloadsLibraryPinned(enabled: Boolean) {
+        applyDownloadsLibraryPin(enabled)
+        setLibraryWidgetKindEnabled("lib_downloads", enabled)
+    }
+
+    private fun applyDownloadsLibraryPin(enabled: Boolean) {
+        if (_downloadsLibraryPinned.value == enabled) return
         _downloadsLibraryPinned.value = enabled
         updateCoreSettings { it.copy(downloadsLibraryPinned = enabled) }
     }
@@ -1002,6 +1016,244 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resetHomeLayout() {
         mutateHomeLayoutInRust(recordUndo = true) {
             core.resetHomeLayout()
+        }
+    }
+
+    // 3b. Kitaplık Düzeni, Liste Görünümü ve Son Açılan Listeler (Rust Çekirdekli)
+    private val libraryLayoutMutex = Mutex()
+    val libraryWidgetCatalog: List<FfiHomeWidgetCatalogEntry> =
+        runCatching { core.getLibraryWidgetCatalog() }.getOrDefault(emptyList())
+
+    private val _libraryLayout = MutableStateFlow<List<FfiHomeWidgetItem>>(
+        runCatching {
+            core.getLibraryLayout(initialCoreSettings.flowLibraryPinned, initialCoreSettings.downloadsLibraryPinned)
+        }.getOrDefault(emptyList())
+    )
+    val libraryLayout: StateFlow<List<FfiHomeWidgetItem>> = _libraryLayout.asStateFlow()
+
+    private var previousLibraryLayoutSnapshot: List<FfiHomeWidgetItem>? = null
+    private val _canUndoLibraryLayout = MutableStateFlow(false)
+    val canUndoLibraryLayout: StateFlow<Boolean> = _canUndoLibraryLayout.asStateFlow()
+
+    private fun applyLibraryLayoutSnapshot(
+        layout: List<FfiHomeWidgetItem>,
+        recordUndoFrom: List<FfiHomeWidgetItem>? = null
+    ) {
+        if (recordUndoFrom != null && recordUndoFrom != layout) {
+            previousLibraryLayoutSnapshot = recordUndoFrom
+            _canUndoLibraryLayout.value = true
+        }
+        _libraryLayout.value = layout
+        // The layout is the source of truth for the legacy Library pin flags.
+        applyFlowLibraryPin(layout.any { it.enabled && it.kind == "lib_flow" })
+        applyDownloadsLibraryPin(layout.any { it.enabled && it.kind == "lib_downloads" })
+    }
+
+    private fun mutateLibraryLayoutInRust(
+        recordUndo: Boolean = true,
+        optimistic: ((List<FfiHomeWidgetItem>) -> List<FfiHomeWidgetItem>)? = null,
+        rustCall: () -> List<FfiHomeWidgetItem>
+    ) {
+        val before = _libraryLayout.value
+        if (optimistic != null) {
+            applyLibraryLayoutSnapshot(optimistic(before), recordUndoFrom = if (recordUndo) before else null)
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            libraryLayoutMutex.withLock {
+                try {
+                    val updated = rustCall()
+                    applyLibraryLayoutSnapshot(updated, recordUndoFrom = if (recordUndo && optimistic == null) before else null)
+                } catch (e: Exception) {
+                    Log.e("MainViewModel", "Library layout Rust mutation failed", e)
+                    applyLibraryLayoutSnapshot(before, recordUndoFrom = null)
+                    _statusMessage.value = "Kitaplık düzeni kaydedilemedi"
+                }
+            }
+        }
+    }
+
+    fun addLibraryWidget(kind: String, insertAt: Int? = null) {
+        mutateLibraryLayoutInRust { core.addLibraryWidget(kind, insertAt?.toUInt()) }
+    }
+
+    fun removeLibraryWidget(instanceId: String) {
+        mutateLibraryLayoutInRust(optimistic = { list -> list.filterNot { it.instanceId == instanceId } }) {
+            core.removeLibraryWidget(instanceId)
+        }
+    }
+
+    private fun setLibraryWidgetKindEnabled(kind: String, enabled: Boolean) {
+        val existing = _libraryLayout.value.firstOrNull { it.kind == kind }
+        when {
+            enabled && existing == null -> addLibraryWidget(kind, 0)
+            existing != null && existing.enabled != enabled -> mutateLibraryLayoutInRust {
+                core.customizeLibraryWidget(
+                    existing.instanceId,
+                    FfiHomeWidgetPatch(
+                        enabled = enabled, size = null, style = null, maxItems = null, showSubtitle = null,
+                        clearCustomTitle = false, customTitle = null, clearAccentHex = false, accentHex = null
+                    )
+                )
+            }
+        }
+    }
+
+    fun moveLibraryWidgetStep(instanceId: String, delta: Int) {
+        val current = _libraryLayout.value
+        val fromIdx = current.indexOfFirst { it.instanceId == instanceId }
+        if (fromIdx < 0) return
+        val toIdx = (fromIdx + delta).coerceIn(0, (current.size - 1).coerceAtLeast(0))
+        if (toIdx == fromIdx) return
+        mutateLibraryLayoutInRust(
+            optimistic = { list ->
+                list.toMutableList().apply { add(toIdx, removeAt(fromIdx)) }
+                    .mapIndexed { idx, item -> item.copy(order = idx.toUInt()) }
+            }
+        ) { core.moveLibraryWidget(instanceId, toIdx.toUInt()) }
+    }
+
+    fun reorderLibraryWidgets(orderedInstanceIds: List<String>) {
+        if (orderedInstanceIds.isEmpty()) return
+        mutateLibraryLayoutInRust(
+            optimistic = { list ->
+                val byId = list.associateBy { it.instanceId }
+                val reordered = orderedInstanceIds.mapNotNull { byId[it] }
+                val remaining = list.filter { it.instanceId !in orderedInstanceIds }
+                (reordered + remaining).mapIndexed { idx, item -> item.copy(order = idx.toUInt()) }
+            }
+        ) { core.reorderLibraryWidgets(orderedInstanceIds) }
+    }
+
+    fun customizeLibraryWidget(instanceId: String, patch: FfiHomeWidgetPatch) {
+        mutateLibraryLayoutInRust { core.customizeLibraryWidget(instanceId, patch) }
+    }
+
+    fun undoLibraryLayoutChange() {
+        val snap = previousLibraryLayoutSnapshot ?: return
+        previousLibraryLayoutSnapshot = null
+        _canUndoLibraryLayout.value = false
+        mutateLibraryLayoutInRust(recordUndo = false) { core.restoreLibraryLayout(snap) }
+    }
+
+    fun resetLibraryLayout() {
+        mutateLibraryLayoutInRust { core.resetLibraryLayout(true, true) }
+    }
+
+    private val _playlistAppearances = MutableStateFlow<Map<String, FfiPlaylistAppearance>>(
+        runCatching { core.getPlaylistAppearances().associateBy { it.playlistId } }.getOrDefault(emptyMap())
+    )
+    val playlistAppearances: StateFlow<Map<String, FfiPlaylistAppearance>> = _playlistAppearances.asStateFlow()
+
+    private val _playlistCoverVersion = MutableStateFlow(0L)
+    /** Bumped whenever a custom cover file is written or removed, to bust image caches. */
+    val playlistCoverVersion: StateFlow<Long> = _playlistCoverVersion.asStateFlow()
+
+    fun playlistCoverDir(): File = File(getApplication<Application>().filesDir, "playlist_covers")
+
+    /** Safe cover file name for a playlist id; must match the Rust `<stem>.png` rule. */
+    fun playlistCoverFileName(playlistId: String): String =
+        playlistId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(80) + ".png"
+
+    /** Cover file path only (no disk access, safe on the UI thread); the image loader handles a missing file. */
+    fun playlistCoverFile(appearance: FfiPlaylistAppearance?): File? =
+        appearance?.customCoverFile?.let { File(playlistCoverDir(), it) }
+
+    fun ensurePlaylistCoverDir() {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { playlistCoverDir().mkdirs() } }
+    }
+
+    fun setPlaylistAppearance(appearance: FfiPlaylistAppearance) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                _playlistAppearances.value = core.setPlaylistAppearance(appearance).associateBy { it.playlistId }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Playlist appearance save failed", e)
+                _statusMessage.value = "Liste görünümü kaydedilemedi"
+            }
+        }
+    }
+
+    private fun emptyAppearance(playlistId: String) = FfiPlaylistAppearance(
+        playlistId = playlistId, span = uniffi.plasmawave_core.FfiPlaylistCardSpan.NORMAL,
+        shape = null, style = null, customCoverFile = null
+    )
+
+    /** Called after [org.kde.plasmawave.ui.components.ImageCropperDialog] wrote the cover file. */
+    fun onPlaylistCoverSaved(playlistId: String) {
+        val current = _playlistAppearances.value[playlistId] ?: emptyAppearance(playlistId)
+        _playlistCoverVersion.value = System.currentTimeMillis()
+        setPlaylistAppearance(current.copy(customCoverFile = playlistCoverFileName(playlistId)))
+    }
+
+    fun removePlaylistCover(playlistId: String) {
+        val current = _playlistAppearances.value[playlistId] ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { File(playlistCoverDir(), playlistCoverFileName(playlistId)).delete() }
+            _playlistCoverVersion.value = System.currentTimeMillis()
+        }
+        setPlaylistAppearance(current.copy(customCoverFile = null))
+    }
+
+    fun resetPlaylistAppearance(playlistId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                runCatching { File(playlistCoverDir(), playlistCoverFileName(playlistId)).delete() }
+                _playlistCoverVersion.value = System.currentTimeMillis()
+                _playlistAppearances.value = core.clearPlaylistAppearance(playlistId).associateBy { it.playlistId }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Playlist appearance reset failed", e)
+            }
+        }
+    }
+
+    /** Favorites are virtual playlists: no rename and no custom cover. */
+    fun isEditablePlaylist(playlist: FfiPlaylist): Boolean =
+        playlist.id != LOCAL_FAVORITES_ID && playlist.id != DEEZER_FAVORITES_ID
+
+    fun renamePlaylist(playlist: FfiPlaylist, newName: String) {
+        if (!isEditablePlaylist(playlist)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val title = core.normalizePlaylistTitle(newName)
+                if (title == playlist.name) return@launch
+                if (playlist.id.startsWith("deezer:")) {
+                    deezerSession.renamePlaylist(playlist.id, title)
+                    try {
+                        val updated = deezerSession.playlists()
+                        _deezerPlaylists.value = updated
+                        persistDeezerPlaylistsCache(updated)
+                    } catch (_: Exception) {
+                        _deezerPlaylists.value = _deezerPlaylists.value.map {
+                            if (it.playlist.id == playlist.id) it.copy(playlist = it.playlist.copy(name = title)) else it
+                        }
+                    }
+                } else {
+                    core.renamePlaylist(playlist.id, title)
+                    refreshPlaylists()
+                }
+                runCatching { core.recordPlaylistOpen(playlist.id, title, playlist.artworkUrl) }
+                    .onSuccess { refreshRecentPlaylists() }
+                _statusMessage.value = "Liste adı değiştirildi"
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Playlist rename failed: ${e.javaClass.simpleName}")
+                _statusMessage.value = "Liste adı değiştirilemedi; bağlantıyı ve adı kontrol et"
+            }
+        }
+    }
+
+    private val _recentPlaylists = MutableStateFlow<List<FfiRecentPlaylist>>(
+        runCatching { core.getRecentPlaylists(20u) }.getOrDefault(emptyList())
+    )
+    val recentPlaylists: StateFlow<List<FfiRecentPlaylist>> = _recentPlaylists.asStateFlow()
+
+    private fun refreshRecentPlaylists() {
+        runCatching { core.getRecentPlaylists(20u) }.onSuccess { _recentPlaylists.value = it }
+    }
+
+    fun recordPlaylistOpen(playlist: FfiPlaylist) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { core.recordPlaylistOpen(playlist.id, playlist.name, playlist.artworkUrl) }
+                .onSuccess { refreshRecentPlaylists() }
         }
     }
 
@@ -2217,6 +2469,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else { core.deletePlaylist(playlist.id); refreshPlaylists() }
                 pinnedItems.remove("playlist:${playlist.id}")
                 invalidatePlaylist(playlist.id)
+                runCatching { core.forgetPlaylistOpen(playlist.id) }.onSuccess { refreshRecentPlaylists() }
+                if (_playlistAppearances.value.containsKey(playlist.id)) resetPlaylistAppearance(playlist.id)
                 runCatching { core.clearPlaylistMembershipCache(playlist.id) }
                 _statusMessage.value = "Çalma listesi silindi"
                 withContext(Dispatchers.Main) { onDeleted() }

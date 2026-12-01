@@ -133,6 +133,30 @@ internal class DeezerGateway(private val arl: String, private val transport: Tra
         return id
     }
 
+    /**
+     * Renames a playlist. `playlist.update` resets description and privacy when they are
+     * omitted (verified 2026-12-01), so both are read first and sent back unchanged; if
+     * they cannot be read the rename is not attempted. Songs are never sent.
+     */
+    fun renamePlaylist(playlistId: String, title: String) {
+        requireNumericId(playlistId)
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty() && cleanTitle.length <= 200) { "Geçersiz liste adı" }
+        getAccount()
+        val data = callWithRefresh("deezer.pagePlaylist", JSONObject()
+            .put("playlist_id", playlistId).put("lang", "en").put("nb", 1).put("start", 0)
+            .put("tab", 0).put("header", true))
+            .optJSONObject("DATA") ?: throw DeezerException("Liste bilgisi okunamadı")
+        val status = data.opt("STATUS")?.toString()?.toIntOrNull()
+            ?: throw DeezerException("Liste gizlilik durumu okunamadı")
+        val description = data.optString("DESCRIPTION", "")
+        callWithRefresh("playlist.update", JSONObject()
+            .put("playlist_id", playlistId)
+            .put("title", cleanTitle)
+            .put("description", description)
+            .put("status", status))
+    }
+
     fun deletePlaylist(playlistId: String) {
         requireNumericId(playlistId)
         getAccount()

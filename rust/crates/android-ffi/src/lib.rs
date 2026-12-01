@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
 use core_domain::{
-    Capability, DataOrigin, DomainError, PageRequest, Playlist, PlaylistId, ProviderId, Track,
-    TrackId,
+    validate_playlist_name, Capability, DataOrigin, DomainError, PageRequest, Playlist, PlaylistId,
+    ProviderId, Track, TrackId,
 };
 use core_downloads::{
     sanitize_file_name, user_supplied_download, DownloadManager, DownloadRepository, DownloadState,
@@ -16,14 +16,15 @@ use core_mods::{ModManager, ModPermission, ModState};
 use core_providers::{AuthorizedDownload, MusicProvider};
 use core_queue::{AdvanceReason, PreviousOutcome, Queue, RepeatMode};
 use core_settings::{
-    home_widget_catalog, HomeWidgetCatalogEntry, HomeWidgetItem, HomeWidgetPatch, HomeWidgetSize,
-    HomeWidgetStyle, Language, Settings, SettingsService,
+    home_widget_catalog, library_widget_catalog, HomeWidgetCatalogEntry, HomeWidgetItem,
+    HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle, Language, PlaylistAppearance,
+    PlaylistCardSpan, Settings, SettingsService,
 };
 use core_storage::{
     now_epoch_ms, AlbumStatSummary, ArtistStatSummary, DailyListeningPoint, Database,
     HourlyListeningBucket, ImportBackupReport, ListeningAnalyticsSummary, StoredHistoryEntry,
-    StoredPinnedItem, StoredPlaylistRecord, StoredPlaylistTrackEntry, StoredResumePlaybackState,
-    StoredTrackListeningStat, StoredTrackRecord,
+    StoredPinnedItem, StoredPlaylistRecord, StoredPlaylistTrackEntry, StoredRecentPlaylist,
+    StoredResumePlaybackState, StoredTrackListeningStat, StoredTrackRecord,
 };
 use core_themes::{
     argb_to_oklch, blend_argb, hue_distance, oklch_to_argb, CustomThemeSpec, Oklch,
@@ -548,6 +549,93 @@ impl From<FfiHomeWidgetPatch> for HomeWidgetPatch {
             accent_hex: p.accent_hex,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiPlaylistCardSpan {
+    Normal,
+    Wide,
+    Full,
+}
+
+impl From<PlaylistCardSpan> for FfiPlaylistCardSpan {
+    fn from(v: PlaylistCardSpan) -> Self {
+        match v {
+            PlaylistCardSpan::Normal => Self::Normal,
+            PlaylistCardSpan::Wide => Self::Wide,
+            PlaylistCardSpan::Full => Self::Full,
+        }
+    }
+}
+
+impl From<FfiPlaylistCardSpan> for PlaylistCardSpan {
+    fn from(v: FfiPlaylistCardSpan) -> Self {
+        match v {
+            FfiPlaylistCardSpan::Normal => Self::Normal,
+            FfiPlaylistCardSpan::Wide => Self::Wide,
+            FfiPlaylistCardSpan::Full => Self::Full,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiPlaylistAppearance {
+    pub playlist_id: String,
+    pub span: FfiPlaylistCardSpan,
+    pub shape: Option<String>,
+    pub style: Option<String>,
+    pub custom_cover_file: Option<String>,
+}
+
+impl From<PlaylistAppearance> for FfiPlaylistAppearance {
+    fn from(a: PlaylistAppearance) -> Self {
+        Self {
+            playlist_id: a.playlist_id,
+            span: a.span.into(),
+            shape: a.shape,
+            style: a.style,
+            custom_cover_file: a.custom_cover_file,
+        }
+    }
+}
+
+impl From<FfiPlaylistAppearance> for PlaylistAppearance {
+    fn from(a: FfiPlaylistAppearance) -> Self {
+        Self {
+            playlist_id: a.playlist_id,
+            span: a.span.into(),
+            shape: a.shape,
+            style: a.style,
+            custom_cover_file: a.custom_cover_file,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiRecentPlaylist {
+    pub playlist_id: String,
+    pub name: String,
+    pub artwork_url: Option<String>,
+    pub opened_at: i64,
+}
+
+impl From<StoredRecentPlaylist> for FfiRecentPlaylist {
+    fn from(r: StoredRecentPlaylist) -> Self {
+        Self {
+            playlist_id: r.playlist_id,
+            name: r.name,
+            artwork_url: r.artwork_url,
+            opened_at: r.opened_at,
+        }
+    }
+}
+
+fn to_ffi_layout(items: Vec<HomeWidgetItem>) -> Vec<FfiHomeWidgetItem> {
+    items.into_iter().map(FfiHomeWidgetItem::from).collect()
+}
+
+fn to_ffi_appearances(items: Vec<PlaylistAppearance>) -> Vec<FfiPlaylistAppearance> {
+    items.into_iter().map(FfiPlaylistAppearance::from).collect()
 }
 
 impl From<FfiTrack> for StoredTrackRecord {
@@ -2670,6 +2758,162 @@ impl PlasmaWaveCore {
     }
 
     // ------------------------------------------------------------------------
+    // Library Layout, Playlist Appearance & Recent Playlists (Rust Source of Truth)
+    // ------------------------------------------------------------------------
+    pub fn get_library_layout(
+        &self,
+        flow_pinned: bool,
+        downloads_pinned: bool,
+    ) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(
+            self.settings_service
+                .load_library_layout(flow_pinned, downloads_pinned)?,
+        ))
+    }
+
+    pub fn get_library_widget_catalog(&self) -> Vec<FfiHomeWidgetCatalogEntry> {
+        library_widget_catalog()
+            .into_iter()
+            .map(FfiHomeWidgetCatalogEntry::from)
+            .collect()
+    }
+
+    pub fn add_library_widget(
+        &self,
+        kind: String,
+        insert_at: Option<u32>,
+    ) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(
+            self.settings_service.add_library_widget(&kind, insert_at)?,
+        ))
+    }
+
+    pub fn remove_library_widget(&self, instance_id: String) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(
+            self.settings_service.remove_library_widget(&instance_id)?,
+        ))
+    }
+
+    pub fn move_library_widget(
+        &self,
+        instance_id: String,
+        to_index: u32,
+    ) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(
+            self.settings_service
+                .move_library_widget(&instance_id, to_index)?,
+        ))
+    }
+
+    pub fn reorder_library_widgets(
+        &self,
+        ordered_instance_ids: Vec<String>,
+    ) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(
+            self.settings_service
+                .reorder_library_widgets(ordered_instance_ids)?,
+        ))
+    }
+
+    pub fn customize_library_widget(
+        &self,
+        instance_id: String,
+        patch: FfiHomeWidgetPatch,
+    ) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(
+            self.settings_service
+                .customize_library_widget(&instance_id, patch.into())?,
+        ))
+    }
+
+    pub fn restore_library_layout(
+        &self,
+        items: Vec<FfiHomeWidgetItem>,
+    ) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(self.settings_service.save_library_layout(
+            items.into_iter().map(HomeWidgetItem::from).collect(),
+        )?))
+    }
+
+    pub fn reset_library_layout(
+        &self,
+        flow_pinned: bool,
+        downloads_pinned: bool,
+    ) -> FfiResult<Vec<FfiHomeWidgetItem>> {
+        Ok(to_ffi_layout(
+            self.settings_service
+                .reset_library_layout(flow_pinned, downloads_pinned)?,
+        ))
+    }
+
+    pub fn get_playlist_appearances(&self) -> FfiResult<Vec<FfiPlaylistAppearance>> {
+        Ok(to_ffi_appearances(
+            self.settings_service.playlist_appearances()?,
+        ))
+    }
+
+    pub fn set_playlist_appearance(
+        &self,
+        appearance: FfiPlaylistAppearance,
+    ) -> FfiResult<Vec<FfiPlaylistAppearance>> {
+        Ok(to_ffi_appearances(
+            self.settings_service
+                .set_playlist_appearance(appearance.into())?,
+        ))
+    }
+
+    pub fn clear_playlist_appearance(
+        &self,
+        playlist_id: String,
+    ) -> FfiResult<Vec<FfiPlaylistAppearance>> {
+        Ok(to_ffi_appearances(
+            self.settings_service
+                .clear_playlist_appearance(&playlist_id)?,
+        ))
+    }
+
+    pub fn prune_playlist_appearances(
+        &self,
+        existing_ids: Vec<String>,
+    ) -> FfiResult<Vec<FfiPlaylistAppearance>> {
+        Ok(to_ffi_appearances(
+            self.settings_service
+                .prune_playlist_appearances(&existing_ids)?,
+        ))
+    }
+
+    /// Validates a playlist title (trim, non-empty, length, no control chars).
+    pub fn normalize_playlist_title(&self, raw: String) -> FfiResult<String> {
+        Ok(validate_playlist_name(&raw)?)
+    }
+
+    pub fn record_playlist_open(
+        &self,
+        playlist_id: String,
+        name: String,
+        artwork_url: Option<String>,
+    ) -> FfiResult<()> {
+        let opened_at = i64::try_from(now_epoch_ms()).unwrap_or(i64::MAX);
+        self.database.record_playlist_open(
+            &playlist_id,
+            &name,
+            artwork_url.as_deref(),
+            opened_at,
+        )?;
+        Ok(())
+    }
+
+    pub fn get_recent_playlists(&self, limit: u32) -> FfiResult<Vec<FfiRecentPlaylist>> {
+        let rows = self.database.recent_playlists(limit.max(1))?;
+        Ok(rows.into_iter().map(FfiRecentPlaylist::from).collect())
+    }
+
+    pub fn forget_playlist_open(&self, playlist_id: String) -> FfiResult<()> {
+        self.database.forget_playlist_open(&playlist_id)?;
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------------
     // User Custom Themes (Rust Color Luminance/Contrast & SQLite Persistence)
     // ------------------------------------------------------------------------
     pub fn list_user_custom_themes(&self) -> FfiResult<Vec<FfiCustomThemeSpec>> {
@@ -4606,6 +4850,41 @@ mod tests {
         assert_eq!(reloaded[0].instance_id, added_id);
         let reset = core.reset_home_layout().unwrap();
         assert!(reset.iter().all(|i| i.instance_id != added_id));
+
+        // Library layout, playlist appearance and recent playlists
+        assert_eq!(core.get_library_widget_catalog().len(), 9);
+        let lib = core.get_library_layout(false, true).unwrap();
+        assert_eq!(lib.len(), 4);
+        let lib = core
+            .add_library_widget("lib_summary".into(), Some(0))
+            .unwrap();
+        assert_eq!(lib[0].kind, "lib_summary");
+        assert_eq!(
+            core.get_library_layout(true, true).unwrap()[0].kind,
+            "lib_summary"
+        );
+        let appearances = core
+            .set_playlist_appearance(FfiPlaylistAppearance {
+                playlist_id: "deezer:1".into(),
+                span: FfiPlaylistCardSpan::Wide,
+                shape: Some("CIRCLE".into()),
+                style: None,
+                custom_cover_file: None,
+            })
+            .unwrap();
+        assert_eq!(appearances.len(), 1);
+        assert_eq!(core.get_playlist_appearances().unwrap().len(), 1);
+        assert_eq!(
+            core.normalize_playlist_title("  Yaz  ".into()).unwrap(),
+            "Yaz"
+        );
+        assert!(core.normalize_playlist_title("   ".into()).is_err());
+        core.record_playlist_open("deezer:1".into(), "Yaz".into(), None)
+            .unwrap();
+        assert_eq!(
+            core.get_recent_playlists(10).unwrap()[0].playlist_id,
+            "deezer:1"
+        );
     }
 
     #[test]

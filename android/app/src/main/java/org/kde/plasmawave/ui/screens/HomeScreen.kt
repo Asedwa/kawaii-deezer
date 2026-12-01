@@ -791,7 +791,7 @@ private fun LazyItemScope.HomeLayoutShellItem(
         isEditMode = isEditMode,
         holdDurationMs = holdDurationMs,
         allowHoldOnShell = layoutItem.kind != "block_feed",
-        listState = listState,
+        dragKey = listState,
         isDraggingThis = isDraggingThis,
         dragOffsetY = if (isDraggingThis) getDragDeltaY() else 0f,
         onHoldProgress = onHoldProgress,

@@ -81,6 +81,17 @@ pub struct StoredPlaylistTrackEntry {
     pub original_index: u32,
 }
 
+/// Maximum number of remembered playlist openings.
+pub const RECENT_PLAYLISTS_LIMIT: u32 = 20;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredRecentPlaylist {
+    pub playlist_id: String,
+    pub name: String,
+    pub artwork_url: Option<String>,
+    pub opened_at: i64,
+}
+
 impl Database {
     // ------------------------------------------------------------------------
     // Listening Statistics & History
@@ -494,6 +505,8 @@ impl Database {
             .map_err(|e| DomainError::Storage(format!("clear hourly_listening_stats: {e}")))?;
         tx.execute("DELETE FROM track_daily_plays;", [])
             .map_err(|e| DomainError::Storage(format!("clear track_daily_plays: {e}")))?;
+        tx.execute("DELETE FROM playlist_open_history;", [])
+            .map_err(|e| DomainError::Storage(format!("clear playlist_open_history: {e}")))?;
         tx.execute(
             "INSERT INTO settings (key, value) VALUES (?1, '0')
              ON CONFLICT(key) DO UPDATE SET value = '0';",
@@ -502,6 +515,78 @@ impl Database {
         .map_err(|e| DomainError::Storage(format!("reset total listening time: {e}")))?;
         tx.commit()
             .map_err(|e| DomainError::Storage(format!("commit clear user data: {e}")))?;
+        Ok(())
+    }
+
+    /// Records that a playlist was opened, keeping only the newest
+    /// [`RECENT_PLAYLISTS_LIMIT`] entries.
+    pub fn record_playlist_open(
+        &self,
+        playlist_id: &str,
+        name: &str,
+        artwork_url: Option<&str>,
+        opened_at: i64,
+    ) -> DomainResult<()> {
+        let playlist_id = playlist_id.trim();
+        if playlist_id.is_empty() {
+            return Err(DomainError::InvalidInput("playlist id is empty".into()));
+        }
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| DomainError::Storage(format!("tx record_playlist_open: {e}")))?;
+        tx.execute(
+            "INSERT INTO playlist_open_history (playlist_id, name, artwork_url, opened_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(playlist_id) DO UPDATE SET
+                name = excluded.name,
+                artwork_url = excluded.artwork_url,
+                opened_at = excluded.opened_at;",
+            params![playlist_id, name, artwork_url, opened_at],
+        )
+        .map_err(|e| DomainError::Storage(format!("upsert playlist_open_history: {e}")))?;
+        tx.execute(
+            "DELETE FROM playlist_open_history WHERE playlist_id NOT IN (
+                SELECT playlist_id FROM playlist_open_history
+                ORDER BY opened_at DESC, rowid DESC LIMIT ?1
+             );",
+            params![RECENT_PLAYLISTS_LIMIT],
+        )
+        .map_err(|e| DomainError::Storage(format!("trim playlist_open_history: {e}")))?;
+        tx.commit()
+            .map_err(|e| DomainError::Storage(format!("commit record_playlist_open: {e}")))?;
+        Ok(())
+    }
+
+    pub fn recent_playlists(&self, limit: u32) -> DomainResult<Vec<StoredRecentPlaylist>> {
+        let conn = self.lock()?;
+        let mut stmt = conn
+            .prepare_cached(
+                "SELECT playlist_id, name, artwork_url, opened_at FROM playlist_open_history
+                 ORDER BY opened_at DESC, rowid DESC LIMIT ?1;",
+            )
+            .map_err(|e| DomainError::Storage(format!("prepare recent_playlists: {e}")))?;
+        let rows = stmt
+            .query_map(params![limit.min(RECENT_PLAYLISTS_LIMIT)], |row| {
+                Ok(StoredRecentPlaylist {
+                    playlist_id: row.get(0)?,
+                    name: row.get(1)?,
+                    artwork_url: row.get(2)?,
+                    opened_at: row.get(3)?,
+                })
+            })
+            .map_err(|e| DomainError::Storage(format!("query recent_playlists: {e}")))?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| DomainError::Storage(format!("row recent_playlists: {e}")))
+    }
+
+    pub fn forget_playlist_open(&self, playlist_id: &str) -> DomainResult<()> {
+        let conn = self.lock()?;
+        conn.execute(
+            "DELETE FROM playlist_open_history WHERE playlist_id = ?1;",
+            params![playlist_id],
+        )
+        .map_err(|e| DomainError::Storage(format!("forget_playlist_open: {e}")))?;
         Ok(())
     }
 
@@ -1191,5 +1276,31 @@ mod tests {
             .get_uncached_playlist_ids(&["deezer:555".into(), "deezer:999".into()])
             .unwrap();
         assert_eq!(uncached, vec!["deezer:999".to_string()]);
+    }
+
+    #[test]
+    fn recent_playlists_capped_and_reordered() {
+        let db = Database::in_memory().unwrap();
+        for i in 0..25 {
+            db.record_playlist_open(&format!("p{i}"), &format!("List {i}"), None, i)
+                .unwrap();
+        }
+        let recent = db.recent_playlists(50).unwrap();
+        assert_eq!(recent.len(), 20);
+        assert_eq!(recent[0].playlist_id, "p24");
+
+        db.record_playlist_open("p10", "List 10", Some("a.jpg"), 100)
+            .unwrap();
+        let recent = db.recent_playlists(5).unwrap();
+        assert_eq!(recent.len(), 5);
+        assert_eq!(recent[0].playlist_id, "p10");
+        assert_eq!(recent[0].artwork_url.as_deref(), Some("a.jpg"));
+
+        db.forget_playlist_open("p10").unwrap();
+        assert!(db
+            .recent_playlists(20)
+            .unwrap()
+            .iter()
+            .all(|r| r.playlist_id != "p10"));
     }
 }

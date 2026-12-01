@@ -51,6 +51,46 @@ class DeezerGatewayTest {
         assertThrows(IllegalArgumentException::class.java) { gateway.resolve("123", "MP3_FAKE") }
     }
 
+    @Test fun renamePlaylistPreservesDescriptionAndPrivacy() {
+        var updateBody: JSONObject? = null
+        val gateway = DeezerGateway("test", DeezerGateway.Transport { url, body, _ ->
+            when {
+                url.contains("getUserData") -> DeezerGateway.Reply(login)
+                url.contains("deezer.pagePlaylist") -> DeezerGateway.Reply(
+                    """{"error":{},"results":{"DATA":{"TITLE":"Eski","DESCRIPTION":"açıklama","STATUS":1}}}"""
+                )
+                url.contains("playlist.update") -> {
+                    updateBody = JSONObject(body)
+                    DeezerGateway.Reply("""{"error":{},"results":true}""")
+                }
+                else -> DeezerGateway.Reply("""{"error":{"UNEXPECTED":"call"}}""")
+            }
+        })
+        gateway.renamePlaylist("555", "  Yeni Ad  ")
+        val sent = updateBody!!
+        assertEquals("555", sent.getString("playlist_id"))
+        assertEquals("Yeni Ad", sent.getString("title"))
+        assertEquals("açıklama", sent.getString("description"))
+        assertEquals(1, sent.getInt("status"))
+        assertFalse(sent.has("songs"))
+    }
+
+    @Test fun renamePlaylistIsNotSentWhenPrivacyIsUnknown() {
+        var updated = false
+        val gateway = DeezerGateway("test", DeezerGateway.Transport { url, _, _ ->
+            when {
+                url.contains("getUserData") -> DeezerGateway.Reply(login)
+                url.contains("deezer.pagePlaylist") -> DeezerGateway.Reply("""{"error":{},"results":{"DATA":{"TITLE":"Eski"}}}""")
+                url.contains("playlist.update") -> { updated = true; DeezerGateway.Reply("""{"error":{},"results":true}""") }
+                else -> DeezerGateway.Reply("""{"error":{"UNEXPECTED":"call"}}""")
+            }
+        })
+        assertThrows(DeezerException::class.java) { gateway.renamePlaylist("555", "Yeni") }
+        assertFalse(updated)
+        assertThrows(IllegalArgumentException::class.java) { gateway.renamePlaylist("abc", "Yeni") }
+        assertThrows(IllegalArgumentException::class.java) { gateway.renamePlaylist("555", "   ") }
+    }
+
     @Test fun expiredGatewayTokenIsRefreshedAndRetried() {
         var logins = 0
         var songs = 0

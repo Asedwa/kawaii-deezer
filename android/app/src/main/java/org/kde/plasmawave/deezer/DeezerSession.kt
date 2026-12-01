@@ -223,6 +223,7 @@ class DeezerSession private constructor(context: Context) {
         activeGateway().editPlaylist(playlistId.removePrefix("deezer:"), trackId.removePrefix("deezer:"), add)
     fun createPlaylist(name: String): String = "deezer:${activeGateway().createPlaylist(name)}"
     fun deletePlaylist(id: String) = activeGateway().deletePlaylist(id.removePrefix("deezer:"))
+    fun renamePlaylist(id: String, title: String) = activeGateway().renamePlaylist(id.removePrefix("deezer:"), title)
     fun trackMix(trackId: String): List<FfiTrack> = tracks(activeGateway().trackMix(trackId.removePrefix("deezer:")))
     fun flow(): List<FfiTrack> = tracks(activeGateway().flow())
     fun favoriteTrackEntries(): List<PlaylistTrackEntry> =
