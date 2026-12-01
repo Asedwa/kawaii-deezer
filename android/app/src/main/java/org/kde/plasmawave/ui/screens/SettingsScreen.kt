@@ -1095,13 +1095,15 @@ fun SettingsScreen(
                                     }
                                     OutlinedButton(
                                         onClick = {
-                                            val path = viewModel.exportUserDataToDownloads()
-                                            if (path != null) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
+                                            scope.launch {
+                                                val path = viewModel.exportUserDataToDownloads()
+                                                if (path != null) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
                                             }
                                         },
                                         shape = RoundedCornerShape(10.dp)
@@ -1186,13 +1188,15 @@ fun SettingsScreen(
                                 title = "Verilerimi indir (JSON yedek)",
                                 subtitle = "İstatistikler, günlük/saatlik grafikler, geçmiş ve özel temalar",
                                 onClick = {
-                                    val path = viewModel.exportUserDataToDownloads()
-                                    if (path != null) {
-                                        Toast.makeText(
-                                            context,
-                                            "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                                    scope.launch {
+                                        val path = viewModel.exportUserDataToDownloads()
+                                        if (path != null) {
+                                            Toast.makeText(
+                                                context,
+                                                "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
                                     }
                                 }
                             )

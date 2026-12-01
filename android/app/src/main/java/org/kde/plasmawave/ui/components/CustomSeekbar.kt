@@ -1,9 +1,8 @@
 package org.kde.plasmawave.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,15 +65,22 @@ fun CustomSeekbar(
         positionMs
     }.coerceIn(0L, totalDuration)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "wave")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = if (isPlaying && (style == SeekbarStyle.WAVY || style == SeekbarStyle.NYAN_CAT)) 2f * PI.toFloat() else 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing)
-        ),
-        label = "phase"
-    )
+    // Only animated styles request frames, and only while playing; otherwise phase stays at 0
+    // and no frame callbacks are scheduled.
+    val animatePhase = isPlaying && (style == SeekbarStyle.WAVY || style == SeekbarStyle.NYAN_CAT)
+    val phaseAnim = remember { Animatable(0f) }
+    LaunchedEffect(animatePhase) {
+        phaseAnim.snapTo(0f)
+        if (animatePhase) {
+            phaseAnim.animateTo(
+                targetValue = 2f * PI.toFloat(),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2000, easing = LinearEasing)
+                )
+            )
+        }
+    }
+    val phase by phaseAnim.asState()
 
     val barPattern = remember {
         floatArrayOf(

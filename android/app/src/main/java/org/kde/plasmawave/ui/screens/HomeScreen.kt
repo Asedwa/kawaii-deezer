@@ -1,5 +1,6 @@
 package org.kde.plasmawave.ui.screens
 
+import kotlinx.coroutines.launch
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import androidx.activity.compose.BackHandler
@@ -2965,6 +2966,7 @@ private fun MoodMixWidgetCard(
     val legacyUi = colors.legacyUiMode
     val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
     val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+    val mixScope = rememberCoroutineScope()
 
     val moods = listOf(
         Triple(if (legacyUi) "Enerjik ⚡" else "Enerjik", Color(0xFFF59E0B), "enerjik"),
@@ -3018,8 +3020,10 @@ private fun MoodMixWidgetCard(
                 moods.forEach { (title, color, moodKey) ->
                     Button(
                         onClick = {
-                            val mix = viewModel.generateMoodMix(mood = moodKey, limit = 25, candidateTracks = tracks)
-                            onStartMix(mix)
+                            mixScope.launch {
+                                val mix = viewModel.generateMoodMix(mood = moodKey, limit = 25, candidateTracks = tracks)
+                                onStartMix(mix)
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(

@@ -220,7 +220,6 @@ fun FullPlayerSheet(
     }
     val colors = LocalPlasmaColors.current
     val context = LocalContext.current
-    val progress by progressFlow.collectAsState()
     val coroutineScope = rememberCoroutineScope()
 
     var showLyrics by remember { mutableStateOf(false) }
@@ -426,7 +425,7 @@ fun FullPlayerSheet(
                             if (lyricsVisible) {
                                 PlayerLyricsView(
                                     lyricsState = lyricsState,
-                                    positionMs = progress.positionMs,
+                                    progressFlow = progressFlow,
                                     effectiveAccent = effectiveAccent,
                                     glassSurfaceColor = glassSurfaceColor,
                                     glassBorderColor = glassBorderColor,
@@ -494,7 +493,7 @@ fun FullPlayerSheet(
                         )
 
                         PlayerSeekbar(
-                            progress = progress,
+                            progressFlow = progressFlow,
                             seekbarStyle = seekbarStyle,
                             effectiveAccent = effectiveAccent,
                             isPlaying = playerState.isPlaying,
@@ -505,7 +504,7 @@ fun FullPlayerSheet(
                         PlayerControls(
                             isPlaying = playerState.isPlaying,
                             effectiveAccent = effectiveAccent,
-                            progress = progress,
+                            progressFlow = progressFlow,
                             onSkipPrevious = onSkipPrevious,
                             onTogglePlayPause = onTogglePlayPause,
                             onSkipNext = onSkipNext,
@@ -578,7 +577,7 @@ fun FullPlayerSheet(
                         if (lyricsVisible) {
                             PlayerLyricsView(
                                 lyricsState = lyricsState,
-                                positionMs = progress.positionMs,
+                                progressFlow = progressFlow,
                                 effectiveAccent = effectiveAccent,
                                 glassSurfaceColor = glassSurfaceColor,
                                 glassBorderColor = glassBorderColor,
@@ -605,7 +604,7 @@ fun FullPlayerSheet(
                     }
 
                     PlayerSeekbar(
-                        progress = progress,
+                        progressFlow = progressFlow,
                         seekbarStyle = seekbarStyle,
                         effectiveAccent = effectiveAccent,
                         isPlaying = playerState.isPlaying,
@@ -626,7 +625,7 @@ fun FullPlayerSheet(
                     PlayerControls(
                         isPlaying = playerState.isPlaying,
                         effectiveAccent = effectiveAccent,
-                        progress = progress,
+                        progressFlow = progressFlow,
                         onSkipPrevious = onSkipPrevious,
                         onTogglePlayPause = onTogglePlayPause,
                         onSkipNext = onSkipNext,
@@ -914,7 +913,7 @@ private fun PlayerHeader(
 @Composable
 private fun PlayerLyricsView(
     lyricsState: LyricsState,
-    positionMs: Long,
+    progressFlow: StateFlow<PlaybackProgress>,
     effectiveAccent: Color,
     glassSurfaceColor: Color,
     glassBorderColor: Color,
@@ -945,8 +944,10 @@ private fun PlayerLyricsView(
 
             is LyricsState.Synced -> {
                 val lines = lyricsState.lines
-                val activeIndex = remember(lines, positionMs) {
-                    lines.indexOfLast { it.timeMs <= positionMs }
+                val progressState = progressFlow.collectAsState()
+                // Recompose lyric lines only when the active line changes, not on every position tick.
+                val activeIndex by remember(lines) {
+                    derivedStateOf { lines.indexOfLast { it.timeMs <= progressState.value.positionMs } }
                 }
                 val listState = rememberLazyListState()
                 LaunchedEffect(activeIndex) {
@@ -1118,13 +1119,15 @@ private fun PlayerArtwork(
 
 @Composable
 private fun PlayerSeekbar(
-    progress: PlaybackProgress,
+    progressFlow: StateFlow<PlaybackProgress>,
     seekbarStyle: SeekbarStyle,
     effectiveAccent: Color,
     isPlaying: Boolean,
     audioQualityLabel: String,
     onSeekTo: (Long) -> Unit
 ) {
+    // Position ticks are collected only here so the rest of the sheet does not recompose every tick.
+    val progress by progressFlow.collectAsState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1230,7 +1233,7 @@ private fun PlayerInfo(
 private fun PlayerControls(
     isPlaying: Boolean,
     effectiveAccent: Color,
-    progress: PlaybackProgress,
+    progressFlow: StateFlow<PlaybackProgress>,
     onSkipPrevious: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
@@ -1257,7 +1260,7 @@ private fun PlayerControls(
                 tint = Color.White
             )
         }
-        IconButton(onClick = { onSeekTo((progress.positionMs - 10000).coerceAtLeast(0L)) }) {
+        IconButton(onClick = { onSeekTo((progressFlow.value.positionMs - 10000).coerceAtLeast(0L)) }) {
             Icon(
                 Icons.Default.Replay10,
                 contentDescription = "10s Geri",
@@ -1282,7 +1285,10 @@ private fun PlayerControls(
                 )
             }
         }
-        IconButton(onClick = { onSeekTo((progress.positionMs + 10000).coerceAtMost(progress.durationMs)) }) {
+        IconButton(onClick = {
+            val p = progressFlow.value
+            onSeekTo((p.positionMs + 10000).coerceAtMost(p.durationMs))
+        }) {
             Icon(
                 Icons.Default.Forward10,
                 contentDescription = "10s İleri",

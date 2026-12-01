@@ -1,5 +1,6 @@
 package org.kde.plasmawave.ui.components
 
+import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,18 +48,18 @@ fun ListeningStatsDialog(
     var query by remember { mutableStateOf("") }
     var showClearConfirm by remember { mutableStateOf(false) }
 
+    val exportScope = rememberCoroutineScope()
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
-            try {
-                val json = viewModel.buildUserDataExportJson()
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(json.toByteArray(Charsets.UTF_8))
+            exportScope.launch {
+                val error = viewModel.writeUserDataExport(uri)
+                if (error == null) {
+                    Toast.makeText(context, "Verileriniz başarıyla kaydedildi!", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, "Kayıt hatası: $error", Toast.LENGTH_LONG).show()
                 }
-                Toast.makeText(context, "Verileriniz başarıyla kaydedildi!", Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Kayıt hatası: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -404,16 +405,18 @@ fun ListeningStatsDialog(
 
                     Button(
                         onClick = {
-                            val savedPath = viewModel.exportUserDataToDownloads()
-                            if (savedPath != null) {
-                                Toast.makeText(
-                                    context,
-                                    "Verileriniz İndirilenler klasörüne kaydedildi:\n$savedPath",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } else {
-                                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
-                                createDocumentLauncher.launch("projekt_b-d_verilerim_$stamp.json")
+                            exportScope.launch {
+                                val savedPath = viewModel.exportUserDataToDownloads()
+                                if (savedPath != null) {
+                                    Toast.makeText(
+                                        context,
+                                        "Verileriniz İndirilenler klasörüne kaydedildi:\n$savedPath",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else {
+                                    val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                                    createDocumentLauncher.launch("projekt_b-d_verilerim_$stamp.json")
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f),

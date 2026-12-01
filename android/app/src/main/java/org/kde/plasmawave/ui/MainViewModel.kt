@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -1726,8 +1727,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         runCatching { core.buildUserDataExportJson(System.currentTimeMillis().toULong()) }
             .getOrElse { "{}" }
 
-    fun exportUserDataToDownloads(): String? {
-        return try {
+    /** Builds the export JSON and writes it to [uri] on an IO thread. Returns null on success, else the error message. */
+    suspend fun writeUserDataExport(uri: android.net.Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            val json = buildUserDataExportJson()
+            getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            }
+            null
+        } catch (e: Exception) {
+            e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    suspend fun exportUserDataToDownloads(): String? = withContext(Dispatchers.IO) {
+        try {
             val json = buildUserDataExportJson()
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
             val fileName = "projekt_b-d_verilerim_$stamp.json"
@@ -1788,9 +1802,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         runCatching { core.getQuickArtists(limit.coerceAtLeast(1).toUInt(), fallbackTracks) }
             .getOrDefault(emptyList())
 
-    fun generateMoodMix(mood: String, limit: Int = 25, candidateTracks: List<FfiTrack> = emptyList()): List<FfiTrack> =
-        runCatching { core.generateMoodMix(mood, limit.coerceAtLeast(1).toUInt(), candidateTracks) }
-            .getOrDefault(emptyList())
+    // Reads listening stats from the database, so keep it off the main thread.
+    suspend fun generateMoodMix(mood: String, limit: Int = 25, candidateTracks: List<FfiTrack> = emptyList()): List<FfiTrack> =
+        withContext(Dispatchers.IO) {
+            runCatching { core.generateMoodMix(mood, limit.coerceAtLeast(1).toUInt(), candidateTracks) }
+                .getOrDefault(emptyList())
+        }
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
@@ -2077,6 +2094,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             var lastTrackPosMs = 0L
             var lastTrackDurMs = 0L
             while (isActive) {
+                // Nothing to record while idle with no pending listening time: sleep until playback
+                // resumes instead of waking up every second.
+                if (pendingTrack == null && !playbackManager.uiState.value.isPlaying) {
+                    playbackManager.uiState.first { it.isPlaying }
+                }
                 delay(1000L)
                 val ui = playbackManager.uiState.value
                 val prog = playbackManager.progress.value
