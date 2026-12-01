@@ -352,11 +352,6 @@ pub fn extract_artwork_colors(
         .copied()
         .max_by(|a, b| a.accent_score().total_cmp(&b.accent_score()))
         .unwrap_or(dominant);
-    let secondary = swatches
-        .iter()
-        .copied()
-        .filter(|s| s.s >= COLORFUL_SATURATION && hue_distance(s.h, accent.h) >= 25.0)
-        .max_by(|a, b| a.accent_score().total_cmp(&b.accent_score()));
     let average_lightness: f32 = swatches.iter().map(|s| s.l * s.share).sum();
     let dark_edges = has_dark_edges(pixels, width, height);
 
@@ -392,6 +387,13 @@ pub fn extract_artwork_colors(
     } else {
         accent
     };
+    // Second artwork hue for the bottom fade: must differ from the background
+    // source hue, otherwise the gradient collapses into a single tone.
+    let secondary = swatches
+        .iter()
+        .copied()
+        .filter(|s| s.s >= COLORFUL_SATURATION && hue_distance(s.h, bg_source.h) >= 25.0)
+        .max_by(|a, b| a.accent_score().total_cmp(&b.accent_score()));
     let (bg_light_hi, bg_sat_hi) = if calm_mode {
         (0.20, 0.46)
     } else {
