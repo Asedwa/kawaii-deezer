@@ -53,11 +53,5 @@ enum class HomeWidgetType(
         title = "Mini Dinleme Özeti",
         subtitle = "Toplam dinleme süresi, çalma sayısı ve favori sanatçı özetini kompakt gösterir",
         defaultEnabled = false
-    ),
-    TRENDING_CHARTS(
-        id = "widget_trending_charts",
-        title = "Trend Şarkılar",
-        subtitle = "Deezer listelerindeki güncel popüler parçaları ana sayfada gösterir",
-        defaultEnabled = true
     )
 }

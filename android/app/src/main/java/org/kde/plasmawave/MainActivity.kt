@@ -250,7 +250,6 @@ class MainActivity : ComponentActivity() {
                                 // The playlist screen draws its own artwork-tinted backdrop.
                                 paused = fullPlayerController.isFullyExpanded || currentSubScreen is SubScreen.PlaylistDetail,
                                 pauseDuringScroll = true,
-                                intensityMultiplier = 0.35f,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -265,9 +264,8 @@ class MainActivity : ComponentActivity() {
                                     NavigationRailItem(
                                         selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
                                         onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
-                                        alwaysShowLabel = true,
                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
-                                        label = { Text(screen.title, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                                        label = { Text(screen.title, maxLines = 1) },
                                         colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.primary,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,

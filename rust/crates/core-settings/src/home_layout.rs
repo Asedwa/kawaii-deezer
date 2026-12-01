@@ -101,7 +101,6 @@ pub fn canonical_home_widget_kind(raw: &str) -> Option<&'static str> {
         "widget_mood_mix" | "mood_mix" => Some("widget_mood_mix"),
         "widget_recent_tracks" | "recent_tracks" => Some("widget_recent_tracks"),
         "widget_listening_summary" | "listening_summary" => Some("widget_listening_summary"),
-        "widget_trending_charts" | "trending_charts" => Some("widget_trending_charts"),
         _ => None,
     }
 }
@@ -264,20 +263,6 @@ pub fn home_widget_catalog() -> Vec<HomeWidgetCatalogEntry> {
             allow_multiple: true,
         },
         HomeWidgetCatalogEntry {
-            kind: "widget_trending_charts".into(),
-            category: "widget".into(),
-            title: "Trend Şarkılar".into(),
-            description: "Deezer listelerindeki güncel popüler parçalar".into(),
-            default_size: HomeWidgetSize::Normal,
-            default_style: HomeWidgetStyle::Card,
-            default_max_items: 10,
-            min_items: 4,
-            max_items_limit: 20,
-            supports_item_count: true,
-            supports_accent: true,
-            allow_multiple: false,
-        },
-        HomeWidgetCatalogEntry {
             kind: "block_feed".into(),
             category: "block".into(),
             title: "Ana Sayfa Müzik Akışı".into(),
@@ -412,7 +397,6 @@ pub fn default_home_layout_from_settings(s: &Settings) -> Vec<HomeWidgetItem> {
         "widget_mood_mix",
         "widget_recent_tracks",
         "widget_listening_summary",
-        "widget_trending_charts",
     ] {
         if canonical_enabled.contains(kind) {
             push_kind(kind);

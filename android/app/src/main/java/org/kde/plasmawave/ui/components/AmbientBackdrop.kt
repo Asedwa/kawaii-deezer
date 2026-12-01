@@ -730,6 +730,7 @@ fun AmbientBackdropLayer(
             .fillMaxSize()
             .graphicsLayer {
                 alpha = if (paused || intensityMultiplier <= 0f) 0f else 1f
+                compositingStrategy = CompositingStrategy.Offscreen
             }
     } else {
         modifier.fillMaxSize()

@@ -104,15 +104,6 @@ import org.kde.plasmawave.ui.components.TrackListItem
 import org.kde.plasmawave.ui.components.defaultTitleForHomeKind
 import org.kde.plasmawave.ui.components.homeEditHoldTrigger
 import org.kde.plasmawave.ui.components.resolveHomeWidgetVisuals
-import org.kde.plasmawave.ui.components.ListeningSummaryWidgetCard
-import org.kde.plasmawave.ui.components.LuckyPickWidgetCard
-import org.kde.plasmawave.ui.components.MoodMixWidgetCard
-import org.kde.plasmawave.ui.components.QuickArtistWidgetCard
-import org.kde.plasmawave.ui.components.QuickThemeWidgetCard
-import org.kde.plasmawave.ui.components.RecentTracksWidgetCard
-import org.kde.plasmawave.ui.components.SleepTimerWidgetCard
-import org.kde.plasmawave.ui.components.StatsHomeWidgetCard
-import org.kde.plasmawave.ui.components.TrendingChartsWidgetCard
 import uniffi.plasmawave_core.FfiHomeWidgetItem
 import uniffi.plasmawave_core.FfiHomeWidgetSize
 import uniffi.plasmawave_core.FfiHomeWidgetStyle
@@ -145,7 +136,7 @@ private const val CALM_TOP_GRADIENT_END_STOP = 0.35f
 private const val CALM_SPECIAL_TILE_ALPHA = 0.14f
 private const val CALM_RESUME_CARD_PRIMARY_MIX = 0.12f
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: MainViewModel,
@@ -264,8 +255,7 @@ fun HomeScreen(
                                 modifier = Modifier.size(36.dp),
                                 shape = RoundedCornerShape(6.dp),
                                 fallbackTitle = t.title,
-                                fallbackArtist = t.artist,
-                                sizeHint = 36.dp
+                                fallbackArtist = t.artist
                             )
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
@@ -364,15 +354,12 @@ fun HomeScreen(
         )
     }
 
-    val hasFlowHero = remember(rustHomeLayout, isDeezerConnected) {
-        isDeezerConnected && rustHomeLayout.any { it.kind == "block_flow_hero" }
-    }
-    val quick = remember(pins, likedPlaylist, downloadedPlaylist, downloadsQuickAccessPinned, deezerPlaylists, localPlaylists, flowQuickAccessPinned, isDeezerConnected, hasFlowHero) {
+    val quick = remember(pins, likedPlaylist, downloadedPlaylist, downloadsQuickAccessPinned, deezerPlaylists, localPlaylists, flowQuickAccessPinned, isDeezerConnected) {
         val currentPlaylists = (deezerPlaylists.map { it.playlist } + localPlaylists).associateBy { it.id }
         val refreshed = pins.map { pin ->
             if (pin is PinnedItem.Playlist) PinnedItem.Playlist(currentPlaylists[pin.playlist.id] ?: pin.playlist) else pin
         }
-        val flowItem = if (flowQuickAccessPinned && isDeezerConnected && !hasFlowHero) listOf(PinnedItem.Flow) else emptyList()
+        val flowItem = if (flowQuickAccessPinned && isDeezerConnected) listOf(PinnedItem.Flow) else emptyList()
         val downloadsItem = if (downloadsQuickAccessPinned) listOf(PinnedItem.Playlist(downloadedPlaylist)) else emptyList()
         val likedItem = listOfNotNull(likedPlaylist?.let { PinnedItem.Playlist(it) })
         (flowItem + downloadsItem + likedItem + refreshed).distinctBy { it.id }
@@ -479,79 +466,11 @@ fun HomeScreen(
         )
     }
 
-    val feedItem = remember(displayedLayout, isEditMode) {
-        if (isEditMode) null else displayedLayout.firstOrNull { it.kind == "block_feed" }
-    }
-    val memoizedFeedSections = remember(
-        feedItem,
-        colors.legacyUiMode,
-        homeFeedTypes,
-        deezerFavorites,
-        favorites,
-        recentTracks,
-        mostPlayedTracks,
-        likedPlaylist
-    ) {
-        feedItem?.let {
-            buildHomeFeedSections(
-                item = it,
-                isEditMode = false,
-                showSubtitleLegacyOnly = colors.legacyUiMode,
-                homeFeedTypes = homeFeedTypes,
-                deezerFavorites = deezerFavorites,
-                favorites = favorites,
-                recentTracks = recentTracks,
-                mostPlayedTracks = mostPlayedTracks,
-                likedPlaylist = likedPlaylist
-            )
-        }.orEmpty()
-    }
-
-    var showThemePickerSheet by remember { mutableStateOf(false) }
-
-    if (showThemePickerSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showThemePickerSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp)
-            ) {
-                Text("Tema Seç", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                QuickThemeWidgetCard(
-                    activeThemeId = activeTheme.id,
-                    customThemes = userCustomThemes,
-                    onSelectTheme = {
-                        viewModel.setTheme(it)
-                        showThemePickerSheet = false
-                    },
-                    widgetItem = FfiHomeWidgetItem(
-                        instanceId = "sheet_theme_picker",
-                        kind = "widget_quick_theme",
-                        enabled = true,
-                        order = 0u,
-                        size = FfiHomeWidgetSize.COMPACT,
-                        style = FfiHomeWidgetStyle.MINIMAL,
-                        maxItems = 1u,
-                        showSubtitle = false,
-                        customTitle = null,
-                        accentHex = null
-                    )
-                )
-            }
-        }
-    }
-
     Box(modifier = modifier.fillMaxSize().background(bgBrush)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = 168.dp)
+            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = 96.dp)
         ) {
             // Item 0: Dedicated collapse range spacer so firstVisibleItemIndex stays 0 throughout 0..collapseRangeDp
             item(key = "header_collapse_spacer") {
@@ -632,9 +551,20 @@ fun HomeScreen(
                     if (!isVisibleOutsideEdit) return@forEachIndexed
 
                     if (layoutItem.kind == "block_feed") {
+                        val feedSections = buildHomeFeedSections(
+                            item = layoutItem,
+                            isEditMode = false,
+                            showSubtitleLegacyOnly = colors.legacyUiMode,
+                            homeFeedTypes = homeFeedTypes,
+                            deezerFavorites = deezerFavorites,
+                            favorites = favorites,
+                            recentTracks = recentTracks,
+                            mostPlayedTracks = mostPlayedTracks,
+                            likedPlaylist = likedPlaylist
+                        )
                         homeFeedLazyItems(
                             instanceId = layoutItem.instanceId,
-                            sections = memoizedFeedSections,
+                            sections = feedSections,
                             currentTrackId = currentTrackId,
                             primary = primary,
                             colors = colors,
@@ -752,7 +682,6 @@ fun HomeScreen(
                 customLogoImage = customLogoImage,
                 activeDownloads = activeDownloads,
                 onDownloadsClick = onDownloadsClick,
-                onPaletteClick = { showThemePickerSheet = true },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
@@ -1157,7 +1086,7 @@ private fun RenderHomeLayoutItem(
 ) {
     val colors = LocalPlasmaColors.current
     val primary = MaterialTheme.colorScheme.primary
-    val outerPad = if (isEditMode) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    val outerPad = if (isEditMode) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else PaddingValues(horizontal = 16.dp, vertical = 6.dp)
 
     when (item.kind) {
         "block_flow_hero" -> {
@@ -1349,7 +1278,6 @@ private fun RenderHomeLayoutItem(
         "widget_lucky_pick" -> {
             if (allKnownTracks.isNotEmpty()) {
                 LuckyPickWidgetCard(
-                    viewModel = viewModel,
                     tracks = allKnownTracks,
                     onPlayTrack = { track ->
                         viewModel.playbackManager.playTrackList(listOf(track) + allKnownTracks.shuffled().take(19), 0)
@@ -1413,13 +1341,6 @@ private fun RenderHomeLayoutItem(
             ListeningSummaryWidgetCard(
                 viewModel = viewModel,
                 onOpenFullStats = onOpenFullStats,
-                widgetItem = item,
-                modifier = Modifier.padding(outerPad)
-            )
-        }
-        "widget_trending_charts" -> {
-            TrendingChartsWidgetCard(
-                viewModel = viewModel,
                 widgetItem = item,
                 modifier = Modifier.padding(outerPad)
             )
@@ -1494,7 +1415,6 @@ private fun CollapsingHomeHeader(
     customLogoImage: ImageBitmap?,
     activeDownloads: Int,
     onDownloadsClick: () -> Unit,
-    onPaletteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -1627,31 +1547,6 @@ private fun CollapsingHomeHeader(
                 label = "downloadIconShift"
             )
             val downloadExitShiftPx = with(density) { 40.dp.toPx() }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 12.dp)
-                    .graphicsLayer {
-                        val f = fraction()
-                        val s = f * f * (3f - 2f * f)
-                        val scale = 1f - 0.22f * s
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = (1f - s).coerceIn(0f, 1f)
-                        translationX = -s * downloadExitShiftPx
-                        translationY = lerpFloat(downloadTopExpandedPx, downloadTopCollapsedPx, s)
-                    }
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(enabled = fraction() < 0.85f, onClick = onPaletteClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = "Tema Seçici",
-                    tint = LocalContentColor.current
-                )
-            }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -1901,8 +1796,7 @@ private fun QuickCard(
                                 art,
                                 modifier = Modifier.fillMaxSize(),
                                 shape = composeShape,
-                                fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote,
-                                sizeHint = size
+                                fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote
                             )
                         }
                     }
@@ -2020,8 +1914,7 @@ private fun QuickCard(
                         art,
                         modifier = Modifier.fillMaxSize(),
                         shape = composeShape,
-                        fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote,
-                        sizeHint = size
+                        fallback = if (pin is PinnedItem.Playlist) Icons.AutoMirrored.Filled.PlaylistPlay else Icons.Default.MusicNote
                     )
                     if (!isImageOnly) {
                         Box(Modifier.fillMaxWidth().height(52.dp).align(Alignment.BottomCenter).background(CardBottomScrim))
@@ -2439,3 +2332,870 @@ private fun ResumePlaybackCard(
     }
 }
 
+@Composable
+private fun StatsHomeWidgetCard(
+    viewModel: MainViewModel,
+    onOpenFullStats: () -> Unit,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val stats by viewModel.trackListeningStats.collectAsState()
+    val totalListeningMs by viewModel.totalListeningTimeMs.collectAsState()
+    val totalListeningFormatted = remember(totalListeningMs) {
+        viewModel.formatDurationTr(totalListeningMs)
+    }
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val legacyUi = colors.legacyUiMode
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+    val isExpanded = widgetItem.size == FfiHomeWidgetSize.EXPANDED
+    val totalPlays = remember(stats) { stats.sumOf { it.playCount } }
+    val itemLimit = if (isCompact) widgetItem.maxItems.toInt().coerceAtMost(2) else widgetItem.maxItems.toInt().coerceIn(1, 10)
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (legacyUi) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (isCompact) 30.dp else 36.dp)
+                            .clip(CircleShape)
+                            .background(visuals.accentColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.BarChart, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(if (isCompact) 17.dp else 20.dp))
+                    }
+                } else {
+                    Icon(Icons.Default.BarChart, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Şarkı ve Dinleme İstatistikleri",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (widgetItem.showSubtitle) {
+                        if (legacyUi) {
+                            Text(
+                                "Toplam: $totalListeningFormatted • $totalPlays dinlenme (${stats.size} şarkı)",
+                                style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                            )
+                        } else if (totalPlays > 0) {
+                            Text(
+                                "$totalListeningFormatted • $totalPlays dinlenme",
+                                style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = onOpenFullStats) {
+                    Text(
+                        "Tümünü gör",
+                        color = visuals.accentColor
+                    )
+                }
+            }
+
+            if (stats.isNotEmpty()) {
+                Spacer(Modifier.height(if (isCompact) 4.dp else 8.dp))
+                stats.take(itemLimit).forEachIndexed { idx, s ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                val tracks = stats.map { it.track }
+                                if (tracks.isNotEmpty()) {
+                                    viewModel.playbackManager.playTrackList(tracks, idx)
+                                }
+                            }
+                            .padding(vertical = if (isCompact) 3.dp else if (isExpanded) 6.dp else 5.dp, horizontal = 4.dp)
+                    ) {
+                        Text(
+                            "#${idx + 1}",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = if (legacyUi) visuals.accentColor else colors.textSecondary
+                            ),
+                            modifier = Modifier.width(24.dp)
+                        )
+                        ArtworkImage(
+                            url = s.track.artworkUrl,
+                            modifier = Modifier.size(if (isCompact) 30.dp else if (isExpanded) 42.dp else 36.dp),
+                            fallback = Icons.Default.MusicNote,
+                            shape = RoundedCornerShape(6.dp),
+                            fallbackTitle = s.track.title,
+                            fallbackArtist = s.track.artist
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                s.track.title,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!isCompact || isExpanded) {
+                                Text(
+                                    s.track.artist,
+                                    style = MaterialTheme.typography.labelSmall.copy(color = colors.textSecondary),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (legacyUi) visuals.accentColor.copy(alpha = 0.16f) else colors.cardPressed)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                "${s.playCount} kez",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = if (legacyUi) visuals.accentColor else colors.textSecondary,
+                                    fontWeight = if (legacyUi) FontWeight.Bold else FontWeight.Medium
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun mapQuickArtistItems(items: List<uniffi.plasmawave_core.FfiQuickArtistItem>): List<Triple<String, String?, Int>> =
+    items.map { item ->
+        val primaryArtist = item.artist.split(",").first().trim().ifEmpty { item.artist }
+        Triple(primaryArtist, item.sampleTrack.artworkUrl, item.playCount.toInt())
+    }.distinctBy { it.first }
+
+@Composable
+private fun QuickArtistWidgetCard(
+    viewModel: MainViewModel,
+    allTracks: List<FfiTrack>,
+    onArtistClick: (String) -> Unit,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val stats by viewModel.trackListeningStats.collectAsState()
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val legacyUi = colors.legacyUiMode
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+    val isExpanded = widgetItem.size == FfiHomeWidgetSize.EXPANDED
+    val artistLimit = widgetItem.maxItems.toInt().coerceIn(4, 20)
+
+    var artists by remember(artistLimit) {
+        mutableStateOf(mapQuickArtistItems(viewModel.getCachedQuickArtists(artistLimit)))
+    }
+    LaunchedEffect(allTracks, stats, artistLimit) {
+        val mapped = mapQuickArtistItems(
+            viewModel.loadQuickArtists(limit = artistLimit, fallbackTracks = allTracks)
+        )
+        if (mapped != artists) {
+            artists = mapped
+        }
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (legacyUi) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(visuals.accentColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.PersonSearch, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    Icon(Icons.Default.PersonSearch, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Hızlıca Sanatçıya Git",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    if (widgetItem.showSubtitle && (legacyUi || isExpanded)) {
+                        Text(
+                            "Sanatçıya dokunarak şarkılarını anında çalın veya arayın",
+                            style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (isCompact) 8.dp else 12.dp))
+
+            val avatarSize = when (widgetItem.size) {
+                FfiHomeWidgetSize.COMPACT -> 46.dp
+                FfiHomeWidgetSize.NORMAL -> 58.dp
+                FfiHomeWidgetSize.EXPANDED -> 70.dp
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)) {
+                items(artists, key = { it.first }) { (artistName, artUrl, _) ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(avatarSize + 18.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onArtistClick(artistName) }
+                            .padding(4.dp)
+                    ) {
+                        ArtworkImage(
+                            url = artUrl,
+                            modifier = Modifier
+                                .size(avatarSize)
+                                .clip(CircleShape)
+                                .then(if (legacyUi) Modifier.border(1.5.dp, visuals.accentColor.copy(alpha = 0.6f), CircleShape) else Modifier),
+                            fallback = Icons.Default.Person,
+                            shape = CircleShape
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            artistName,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickThemeWidgetCard(
+    activeThemeId: String,
+    customThemes: List<CustomThemeSpec>,
+    onSelectTheme: (String) -> Unit,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val legacyUi = colors.legacyUiMode
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (legacyUi) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(visuals.accentColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Palette, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    Icon(Icons.Default.Palette, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Hızlıca Tema Değiştir",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    if (widgetItem.showSubtitle && legacyUi && !isCompact) {
+                        Text(
+                            "Tek dokunuşla temalarınız arasında geçiş yapın",
+                            style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (isCompact) 8.dp else 10.dp))
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = "theme_breeze") {
+                    val selected = activeThemeId == "org.kde.breeze-dark"
+                    Button(
+                        onClick = { onSelectTheme("org.kde.breeze-dark") },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.cardPressed,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFF3DAEE9)) else null
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF4A9FD4)))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Breeze", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
+                    }
+                }
+                item(key = "theme_twilight") {
+                    val selected = activeThemeId == "mlp.twilight-sparkle"
+                    val dotCol = if (legacyUi) Color(0xFFED438D) else org.kde.plasmawave.theme.desaturateForCalmUi(Color(0xFFED438D))
+                    Button(
+                        onClick = { onSelectTheme("mlp.twilight-sparkle") },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (legacyUi) Color(0xFF282348) else colors.cardPressed,
+                            contentColor = if (legacyUi) Color(0xFFF5EEF8) else MaterialTheme.colorScheme.onSurface
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFFED438D)) else null
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(dotCol))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Twilight", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
+                    }
+                }
+                item(key = "theme_pinkie") {
+                    val selected = activeThemeId == "mlp.pinkie-pie"
+                    val dotCol = if (legacyUi) Color(0xFFFF2E93) else org.kde.plasmawave.theme.desaturateForCalmUi(Color(0xFFFF2E93))
+                    Button(
+                        onClick = { onSelectTheme("mlp.pinkie-pie") },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (legacyUi) Color(0xFF3E1C32) else colors.cardPressed,
+                            contentColor = if (legacyUi) Color(0xFFFFF0F5) else MaterialTheme.colorScheme.onSurface
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFFFF2E93)) else null
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(dotCol))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Pinkie", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
+                    }
+                }
+                item(key = "theme_oxidized_copper") {
+                    val selected = activeThemeId == "org.plasmawave.oxidized-copper"
+                    val dotCol = if (legacyUi) Color(0xFFD97742) else org.kde.plasmawave.theme.desaturateForCalmUi(Color(0xFFD97742))
+                    Button(
+                        onClick = { onSelectTheme("org.plasmawave.oxidized-copper") },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (legacyUi) Color(0xFF1B312E) else colors.cardPressed,
+                            contentColor = if (legacyUi) Color(0xFFF2F6F5) else MaterialTheme.colorScheme.onSurface
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFFD97742)) else null
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(dotCol))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Oksitli Bakır", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
+                    }
+                }
+                items(customThemes, key = { it.id }) { spec ->
+                    val selected = activeThemeId == spec.id
+                    val cardCol = if (legacyUi) parseHexColorSafe(spec.cardHex, Color(0xFF232629)) else colors.cardPressed
+                    val rawAccent = parseHexColorSafe(spec.accentHex, primary)
+                    val accentCol = if (legacyUi) rawAccent else org.kde.plasmawave.theme.desaturateForCalmUi(rawAccent)
+                    val textCol = if (legacyUi) parseHexColorSafe(spec.textHex, Color.White) else MaterialTheme.colorScheme.onSurface
+                    Button(
+                        onClick = { onSelectTheme(spec.id) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cardCol,
+                            contentColor = textCol
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = if (!legacyUi) null else if (selected) BorderStroke(2.dp, accentCol) else BorderStroke(1.dp, accentCol.copy(alpha = 0.4f))
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(accentCol))
+                        Spacer(Modifier.width(6.dp))
+                        Text(spec.name, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuckyPickWidgetCard(
+    tracks: List<FfiTrack>,
+    onPlayTrack: (FfiTrack) -> Unit,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val legacyUi = colors.legacyUiMode
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+    var currentIndex by remember(tracks.size) {
+        mutableIntStateOf(if (tracks.isNotEmpty()) Random.nextInt(tracks.size) else 0)
+    }
+    val chosenTrack = tracks.getOrNull(currentIndex) ?: tracks.firstOrNull() ?: return
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (legacyUi) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF59E0B).copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Casino, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    Icon(Icons.Default.Casino, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Şanslı Şarkı Seçici",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    if (widgetItem.showSubtitle && legacyUi && !isCompact) {
+                        Text(
+                            "Kitaplığından senin için rastgele seçilen parça",
+                            style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        if (tracks.size > 1) {
+                            var next = Random.nextInt(tracks.size)
+                            if (next == currentIndex) next = (next + 1) % tracks.size
+                            currentIndex = next
+                        }
+                    }
+                ) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = if (legacyUi) visuals.accentColor else colors.textSecondary
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "Başka seç",
+                        color = if (legacyUi) visuals.accentColor else colors.textSecondary
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(if (isCompact) 4.dp else 8.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.45f))
+                    .clickable { onPlayTrack(chosenTrack) }
+                    .padding(if (isCompact) 8.dp else 10.dp)
+            ) {
+                ArtworkImage(
+                    url = chosenTrack.artworkUrl,
+                    modifier = Modifier.size(if (isCompact) 38.dp else 46.dp),
+                    fallback = Icons.Default.MusicNote,
+                    shape = RoundedCornerShape(8.dp),
+                    fallbackTitle = chosenTrack.title,
+                    fallbackArtist = chosenTrack.artist
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        chosenTrack.title,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        chosenTrack.artist,
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                FilledIconButton(
+                    onClick = { onPlayTrack(chosenTrack) },
+                    modifier = Modifier.size(38.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (legacyUi) visuals.accentColor else colors.cardPressed,
+                        contentColor = if (legacyUi) Color.White else MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = "Çal")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepTimerWidgetCard(
+    viewModel: MainViewModel,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val sleepTimerState = viewModel.playbackManager.sleepTimerState.collectAsState().value
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val legacyUi = colors.legacyUiMode
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+
+    val statusText = when (sleepTimerState) {
+        is SleepTimerState.Off -> if (legacyUi && widgetItem.showSubtitle && !isCompact) "Kapalı • Süre seçerek otomatik duraklatmayı başlatın" else null
+        is SleepTimerState.EndOfTrack -> "Aktif • Çalan şarkı bittiğinde duracak"
+        is SleepTimerState.Countdown -> "Aktif • Kalan süre: ${formatClockMs(sleepTimerState.remainingMs)}"
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (legacyUi) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF38BDF8).copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Bedtime, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    Icon(Icons.Default.Bedtime, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Hızlı Uyku Zamanlayıcısı",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    if (statusText != null) {
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = if (sleepTimerState is SleepTimerState.Off || !legacyUi) colors.textSecondary else visuals.accentColor
+                            )
+                        )
+                    }
+                }
+                if (sleepTimerState !is SleepTimerState.Off) {
+                    TextButton(onClick = { viewModel.playbackManager.cancelSleepTimer() }) {
+                        Text("Kapat", color = if (legacyUi) Color(0xFFEF4444) else colors.textSecondary)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (isCompact) 6.dp else 10.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                listOf(15, 30, 45).forEach { mins ->
+                    OutlinedButton(
+                        onClick = { viewModel.playbackManager.startSleepTimerMinutes(mins) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(vertical = 6.dp)
+                    ) {
+                        Text("$mins dk", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                OutlinedButton(
+                    onClick = { viewModel.playbackManager.startSleepTimerEndOfTrack() },
+                    modifier = Modifier.weight(1.2f),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(vertical = 6.dp)
+                ) {
+                    Text("Şarkı Sonu", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoodMixWidgetCard(
+    viewModel: MainViewModel,
+    tracks: List<FfiTrack>,
+    onStartMix: (List<FfiTrack>) -> Unit,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val legacyUi = colors.legacyUiMode
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+
+    val moods = listOf(
+        Triple(if (legacyUi) "Enerjik ⚡" else "Enerjik", Color(0xFFF59E0B), "enerjik"),
+        Triple(if (legacyUi) "Gece Modu 🌙" else "Gece Modu", Color(0xFF8B5CF6), "gece"),
+        Triple(if (legacyUi) "Odaklanma 🎯" else "Odaklanma", Color(0xFF10B981), "chill"),
+        Triple(if (legacyUi) "Karışık Keyif 🎧" else "Karışık", Color(0xFFEC4899), "kesif")
+    )
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (legacyUi) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(visuals.accentColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Ruh Haline Göre Anında Miks",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    if (widgetItem.showSubtitle && legacyUi && !isCompact) {
+                        Text(
+                            "Modunu seç, şarkıların hemen çalmaya başlasın",
+                            style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (isCompact) 6.dp else 10.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                moods.forEach { (title, color, moodKey) ->
+                    Button(
+                        onClick = {
+                            val mix = viewModel.generateMoodMix(mood = moodKey, limit = 25, candidateTracks = tracks)
+                            onStartMix(mix)
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (legacyUi) color.copy(alpha = 0.2f) else colors.cardPressed,
+                            contentColor = if (legacyUi) color else MaterialTheme.colorScheme.onSurface
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = if (isCompact) 7.dp else 10.dp)
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentTracksWidgetCard(
+    tracks: List<FfiTrack>,
+    onPlayTrack: (Int) -> Unit,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+    val isExpanded = widgetItem.size == FfiHomeWidgetSize.EXPANDED
+    val sliced = remember(tracks, widgetItem.maxItems) {
+        tracks.take(widgetItem.maxItems.toInt().coerceIn(3, 20))
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.History, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Son Dinlenenler Şeridi",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    if (widgetItem.showSubtitle && !isCompact) {
+                        Text(
+                            "Son çaldığın parçalara anında geri dön",
+                            style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (isCompact) 8.dp else 12.dp))
+
+            val coverSize = if (isCompact) 72.dp else if (isExpanded) 112.dp else 92.dp
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(sliced, key = { idx, t -> "recent_w:${t.id}:$idx" }) { index, track ->
+                    Column(
+                        modifier = Modifier
+                            .width(coverSize)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onPlayTrack(index) }
+                    ) {
+                        ArtworkImage(
+                            url = track.artworkUrl,
+                            modifier = Modifier.size(coverSize),
+                            fallback = Icons.Default.MusicNote,
+                            shape = RoundedCornerShape(10.dp),
+                            fallbackTitle = track.title,
+                            fallbackArtist = track.artist
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            track.title,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!isCompact) {
+                            Text(
+                                track.artist,
+                                style = MaterialTheme.typography.labelSmall.copy(color = colors.textSecondary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListeningSummaryWidgetCard(
+    viewModel: MainViewModel,
+    onOpenFullStats: () -> Unit,
+    widgetItem: FfiHomeWidgetItem,
+    modifier: Modifier = Modifier
+) {
+    val stats by viewModel.trackListeningStats.collectAsState()
+    val totalListeningMs by viewModel.totalListeningTimeMs.collectAsState()
+    val totalListeningFormatted = remember(totalListeningMs) {
+        viewModel.formatDurationTr(totalListeningMs)
+    }
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    val visuals = resolveHomeWidgetVisuals(widgetItem, colors, primary)
+    val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
+    val totalPlays = remember(stats) { stats.sumOf { it.playCount } }
+    val topArtist = remember(stats) { stats.firstOrNull()?.track?.artist ?: "—" }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onOpenFullStats() },
+        colors = CardDefaults.cardColors(containerColor = visuals.containerColor),
+        border = visuals.borderStroke,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(if (isCompact) 10.dp else 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Speed, contentDescription = null, tint = visuals.accentColor, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Mini Dinleme Özeti",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+            }
+
+            Spacer(Modifier.height(if (isCompact) 6.dp else 10.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                listOf(
+                    "Süre" to totalListeningFormatted,
+                    "Dinleme" to "$totalPlays",
+                    "Favori" to topArtist
+                ).forEach { (label, value) ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.cardPressed.copy(alpha = 0.55f))
+                            .padding(horizontal = 8.dp, vertical = if (isCompact) 6.dp else 8.dp)
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall.copy(color = colors.textSecondary),
+                            maxLines = 1
+                        )
+                        Text(
+                            value,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = visuals.accentColor
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
