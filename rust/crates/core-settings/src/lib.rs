@@ -22,8 +22,7 @@ pub use library_layout::{
     LibraryWidgetCatalogEntry, LibraryWidgetItem, LibraryWidgetPatch, LIBRARY_LAYOUT_KEY,
 };
 pub use library_playlist_appearance::{
-    PlaylistAppearance, PlaylistCardSpan, LIBRARY_PLAYLIST_APPEARANCE_KEY, PLAYLIST_CARD_SHAPES,
-    PLAYLIST_CARD_STYLES,
+    PlaylistAppearance, PlaylistCardForm, LIBRARY_PLAYLIST_APPEARANCE_KEY, PLAYLIST_CARD_STYLES,
 };
 
 pub trait KeyValueStore: Send + Sync {

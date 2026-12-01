@@ -18,7 +18,7 @@ use core_queue::{AdvanceReason, PreviousOutcome, Queue, RepeatMode};
 use core_settings::{
     home_widget_catalog, library_widget_catalog, HomeWidgetCatalogEntry, HomeWidgetItem,
     HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle, Language, PlaylistAppearance,
-    PlaylistCardSpan, Settings, SettingsService,
+    PlaylistCardForm, Settings, SettingsService,
 };
 use core_storage::{
     now_epoch_ms, AlbumStatSummary, ArtistStatSummary, DailyListeningPoint, Database,
@@ -552,28 +552,31 @@ impl From<FfiHomeWidgetPatch> for HomeWidgetPatch {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum FfiPlaylistCardSpan {
-    Normal,
-    Wide,
-    Full,
+pub enum FfiPlaylistCardForm {
+    Default,
+    Square,
+    Rectangle,
+    Banner,
 }
 
-impl From<PlaylistCardSpan> for FfiPlaylistCardSpan {
-    fn from(v: PlaylistCardSpan) -> Self {
+impl From<PlaylistCardForm> for FfiPlaylistCardForm {
+    fn from(v: PlaylistCardForm) -> Self {
         match v {
-            PlaylistCardSpan::Normal => Self::Normal,
-            PlaylistCardSpan::Wide => Self::Wide,
-            PlaylistCardSpan::Full => Self::Full,
+            PlaylistCardForm::Default => Self::Default,
+            PlaylistCardForm::Square => Self::Square,
+            PlaylistCardForm::Rectangle => Self::Rectangle,
+            PlaylistCardForm::Banner => Self::Banner,
         }
     }
 }
 
-impl From<FfiPlaylistCardSpan> for PlaylistCardSpan {
-    fn from(v: FfiPlaylistCardSpan) -> Self {
+impl From<FfiPlaylistCardForm> for PlaylistCardForm {
+    fn from(v: FfiPlaylistCardForm) -> Self {
         match v {
-            FfiPlaylistCardSpan::Normal => Self::Normal,
-            FfiPlaylistCardSpan::Wide => Self::Wide,
-            FfiPlaylistCardSpan::Full => Self::Full,
+            FfiPlaylistCardForm::Default => Self::Default,
+            FfiPlaylistCardForm::Square => Self::Square,
+            FfiPlaylistCardForm::Rectangle => Self::Rectangle,
+            FfiPlaylistCardForm::Banner => Self::Banner,
         }
     }
 }
@@ -581,8 +584,7 @@ impl From<FfiPlaylistCardSpan> for PlaylistCardSpan {
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiPlaylistAppearance {
     pub playlist_id: String,
-    pub span: FfiPlaylistCardSpan,
-    pub shape: Option<String>,
+    pub form: FfiPlaylistCardForm,
     pub style: Option<String>,
     pub custom_cover_file: Option<String>,
 }
@@ -591,8 +593,7 @@ impl From<PlaylistAppearance> for FfiPlaylistAppearance {
     fn from(a: PlaylistAppearance) -> Self {
         Self {
             playlist_id: a.playlist_id,
-            span: a.span.into(),
-            shape: a.shape,
+            form: a.form.into(),
             style: a.style,
             custom_cover_file: a.custom_cover_file,
         }
@@ -603,8 +604,7 @@ impl From<FfiPlaylistAppearance> for PlaylistAppearance {
     fn from(a: FfiPlaylistAppearance) -> Self {
         Self {
             playlist_id: a.playlist_id,
-            span: a.span.into(),
-            shape: a.shape,
+            form: a.form.into(),
             style: a.style,
             custom_cover_file: a.custom_cover_file,
         }
@@ -4866,9 +4866,8 @@ mod tests {
         let appearances = core
             .set_playlist_appearance(FfiPlaylistAppearance {
                 playlist_id: "deezer:1".into(),
-                span: FfiPlaylistCardSpan::Wide,
-                shape: Some("CIRCLE".into()),
-                style: None,
+                form: FfiPlaylistCardForm::Rectangle,
+                style: Some("OUTLINED".into()),
                 custom_cover_file: None,
             })
             .unwrap();

@@ -6699,8 +6699,7 @@ public object FfiConverterTypeFfiPlaylist: FfiConverterRustBuffer<FfiPlaylist> {
 
 data class FfiPlaylistAppearance (
     var `playlistId`: kotlin.String, 
-    var `span`: FfiPlaylistCardSpan, 
-    var `shape`: kotlin.String?, 
+    var `form`: FfiPlaylistCardForm, 
     var `style`: kotlin.String?, 
     var `customCoverFile`: kotlin.String?
 ) {
@@ -6715,8 +6714,7 @@ public object FfiConverterTypeFfiPlaylistAppearance: FfiConverterRustBuffer<FfiP
     override fun read(buf: ByteBuffer): FfiPlaylistAppearance {
         return FfiPlaylistAppearance(
             FfiConverterString.read(buf),
-            FfiConverterTypeFfiPlaylistCardSpan.read(buf),
-            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeFfiPlaylistCardForm.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
         )
@@ -6724,16 +6722,14 @@ public object FfiConverterTypeFfiPlaylistAppearance: FfiConverterRustBuffer<FfiP
 
     override fun allocationSize(value: FfiPlaylistAppearance) = (
             FfiConverterString.allocationSize(value.`playlistId`) +
-            FfiConverterTypeFfiPlaylistCardSpan.allocationSize(value.`span`) +
-            FfiConverterOptionalString.allocationSize(value.`shape`) +
+            FfiConverterTypeFfiPlaylistCardForm.allocationSize(value.`form`) +
             FfiConverterOptionalString.allocationSize(value.`style`) +
             FfiConverterOptionalString.allocationSize(value.`customCoverFile`)
     )
 
     override fun write(value: FfiPlaylistAppearance, buf: ByteBuffer) {
             FfiConverterString.write(value.`playlistId`, buf)
-            FfiConverterTypeFfiPlaylistCardSpan.write(value.`span`, buf)
-            FfiConverterOptionalString.write(value.`shape`, buf)
+            FfiConverterTypeFfiPlaylistCardForm.write(value.`form`, buf)
             FfiConverterOptionalString.write(value.`style`, buf)
             FfiConverterOptionalString.write(value.`customCoverFile`, buf)
     }
@@ -7790,11 +7786,12 @@ public object FfiConverterTypeFfiLyricsStatus: FfiConverterRustBuffer<FfiLyricsS
 
 
 
-enum class FfiPlaylistCardSpan {
+enum class FfiPlaylistCardForm {
     
-    NORMAL,
-    WIDE,
-    FULL;
+    DEFAULT,
+    SQUARE,
+    RECTANGLE,
+    BANNER;
     companion object
 }
 
@@ -7802,16 +7799,16 @@ enum class FfiPlaylistCardSpan {
 /**
  * @suppress
  */
-public object FfiConverterTypeFfiPlaylistCardSpan: FfiConverterRustBuffer<FfiPlaylistCardSpan> {
+public object FfiConverterTypeFfiPlaylistCardForm: FfiConverterRustBuffer<FfiPlaylistCardForm> {
     override fun read(buf: ByteBuffer) = try {
-        FfiPlaylistCardSpan.values()[buf.getInt() - 1]
+        FfiPlaylistCardForm.values()[buf.getInt() - 1]
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
 
-    override fun allocationSize(value: FfiPlaylistCardSpan) = 4UL
+    override fun allocationSize(value: FfiPlaylistCardForm) = 4UL
 
-    override fun write(value: FfiPlaylistCardSpan, buf: ByteBuffer) {
+    override fun write(value: FfiPlaylistCardForm, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

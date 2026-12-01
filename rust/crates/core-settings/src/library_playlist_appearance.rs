@@ -1,4 +1,4 @@
-//! Per-playlist Library card appearance (span, shape, style, custom cover).
+//! Per-playlist Library card appearance (form, style, custom cover).
 //!
 //! Appearance is purely local: Deezer has no equivalent, so nothing here is synced.
 
@@ -9,29 +9,33 @@ use super::SettingsService;
 
 pub const LIBRARY_PLAYLIST_APPEARANCE_KEY: &str = "ui.library_playlist_appearance_v1";
 
-/// Android `QuickCardShape` names.
-pub const PLAYLIST_CARD_SHAPES: &[&str] = &["ROUNDED", "SQUIRCLE", "CIRCLE", "SHARP"];
-/// Android `QuickCardStyle` names.
-pub const PLAYLIST_CARD_STYLES: &[&str] = &["THEME_ADAPTIVE", "VIBRANT_GRADIENT"];
+/// Card background styles: plain theme card, accent-tinted, or transparent with an outline.
+pub const PLAYLIST_CARD_STYLES: &[&str] = &["CARD", "TINTED", "OUTLINED"];
 
 const MAX_COVER_STEM_LEN: usize = 80;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
-pub enum PlaylistCardSpan {
+pub enum PlaylistCardForm {
+    /// Follows the global Library card layout.
     #[default]
-    Normal,
-    Wide,
-    Full,
+    #[serde(alias = "normal")]
+    Default,
+    /// Square cover with the title below.
+    Square,
+    /// Horizontal card: cover on the left, title on the right.
+    #[serde(alias = "wide")]
+    Rectangle,
+    /// Full-row horizontal banner with a larger cover.
+    #[serde(alias = "full")]
+    Banner,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PlaylistAppearance {
     pub playlist_id: String,
-    #[serde(default)]
-    pub span: PlaylistCardSpan,
-    #[serde(default)]
-    pub shape: Option<String>,
+    #[serde(default, alias = "span")]
+    pub form: PlaylistCardForm,
     #[serde(default)]
     pub style: Option<String>,
     #[serde(default)]
@@ -40,8 +44,7 @@ pub struct PlaylistAppearance {
 
 impl PlaylistAppearance {
     fn is_default(&self) -> bool {
-        self.span == PlaylistCardSpan::Normal
-            && self.shape.is_none()
+        self.form == PlaylistCardForm::Default
             && self.style.is_none()
             && self.custom_cover_file.is_none()
     }
@@ -77,8 +80,7 @@ fn sanitize(appearance: PlaylistAppearance) -> Option<PlaylistAppearance> {
     }
     let clean = PlaylistAppearance {
         playlist_id,
-        span: appearance.span,
-        shape: known_value(appearance.shape, PLAYLIST_CARD_SHAPES),
+        form: appearance.form,
         style: known_value(appearance.style, PLAYLIST_CARD_STYLES),
         custom_cover_file: safe_cover_file(appearance.custom_cover_file),
     };
@@ -167,17 +169,17 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::MemoryStore;
+    use crate::{KeyValueStore, MemoryStore};
 
-    fn make_service() -> SettingsService {
-        SettingsService::new(Arc::new(MemoryStore::default()))
+    fn make_service() -> (SettingsService, Arc<MemoryStore>) {
+        let store = Arc::new(MemoryStore::default());
+        (SettingsService::new(store.clone()), store)
     }
 
     fn appearance(id: &str) -> PlaylistAppearance {
         PlaylistAppearance {
             playlist_id: id.into(),
-            span: PlaylistCardSpan::Normal,
-            shape: None,
+            form: PlaylistCardForm::Default,
             style: None,
             custom_cover_file: None,
         }
@@ -185,18 +187,18 @@ mod tests {
 
     #[test]
     fn set_get_and_clear() {
-        let svc = make_service();
+        let (svc, _) = make_service();
         let saved = svc
             .set_playlist_appearance(PlaylistAppearance {
-                span: PlaylistCardSpan::Wide,
-                shape: Some("ROUNDED".into()),
+                form: PlaylistCardForm::Rectangle,
+                style: Some("TINTED".into()),
                 ..appearance("deezer:1")
             })
             .unwrap();
         assert_eq!(saved.len(), 1);
         let read = svc.playlist_appearances().unwrap();
-        assert_eq!(read[0].span, PlaylistCardSpan::Wide);
-        assert_eq!(read[0].shape.as_deref(), Some("ROUNDED"));
+        assert_eq!(read[0].form, PlaylistCardForm::Rectangle);
+        assert_eq!(read[0].style.as_deref(), Some("TINTED"));
         assert!(svc
             .clear_playlist_appearance("deezer:1")
             .unwrap()
@@ -204,12 +206,29 @@ mod tests {
     }
 
     #[test]
+    fn legacy_span_values_map_to_forms() {
+        let (svc, store) = make_service();
+        store
+            .set(
+                LIBRARY_PLAYLIST_APPEARANCE_KEY,
+                r#"[{"playlist_id":"a","span":"wide","shape":"ROUNDED"},
+                    {"playlist_id":"b","span":"full"},
+                    {"playlist_id":"c","span":"normal","style":"VIBRANT_GRADIENT"}]"#,
+            )
+            .unwrap();
+        let read = svc.playlist_appearances().unwrap();
+        assert_eq!(read.len(), 2);
+        assert_eq!(read[0].form, PlaylistCardForm::Rectangle);
+        assert_eq!(read[1].form, PlaylistCardForm::Banner);
+    }
+
+    #[test]
     fn rejects_cover_path_traversal() {
-        let svc = make_service();
+        let (svc, _) = make_service();
         for bad in ["../x.png", "/a.png", "a.jpg", ".png", "a b.png"] {
             let saved = svc
                 .set_playlist_appearance(PlaylistAppearance {
-                    span: PlaylistCardSpan::Full,
+                    form: PlaylistCardForm::Banner,
                     custom_cover_file: Some(bad.into()),
                     ..appearance("p")
                 })
@@ -226,19 +245,16 @@ mod tests {
     }
 
     #[test]
-    fn unknown_shape_style_dropped() {
-        let svc = make_service();
+    fn unknown_style_dropped_and_defaults_not_stored() {
+        let (svc, _) = make_service();
         let saved = svc
             .set_playlist_appearance(PlaylistAppearance {
-                span: PlaylistCardSpan::Wide,
-                shape: Some("BLOB".into()),
+                form: PlaylistCardForm::Square,
                 style: Some("NEON".into()),
                 ..appearance("p")
             })
             .unwrap();
-        assert_eq!(saved[0].shape, None);
         assert_eq!(saved[0].style, None);
-        // All-default entries are not stored.
         assert!(svc
             .set_playlist_appearance(appearance("p"))
             .unwrap()
@@ -247,10 +263,10 @@ mod tests {
 
     #[test]
     fn prune_removes_missing_ids() {
-        let svc = make_service();
+        let (svc, _) = make_service();
         for id in ["a", "b"] {
             svc.set_playlist_appearance(PlaylistAppearance {
-                span: PlaylistCardSpan::Full,
+                form: PlaylistCardForm::Square,
                 ..appearance(id)
             })
             .unwrap();

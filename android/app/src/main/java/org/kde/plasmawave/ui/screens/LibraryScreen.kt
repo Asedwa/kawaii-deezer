@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -70,7 +71,7 @@ import org.kde.plasmawave.ui.components.RecentPlaylistsWidget
 import org.kde.plasmawave.ui.components.defaultTitleForHomeKind
 import org.kde.plasmawave.ui.components.homeEditHoldTrigger
 import uniffi.plasmawave_core.FfiHomeWidgetItem
-import uniffi.plasmawave_core.FfiPlaylistCardSpan
+import uniffi.plasmawave_core.FfiPlaylistCardForm
 import uniffi.plasmawave_core.FfiPlaylistAppearance
 import uniffi.plasmawave_core.FfiTrack
 
@@ -319,11 +320,12 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
     val appearanceTarget = appearanceTargetId?.let { id -> entriesById[id]?.playlist }
     if (appearanceTarget != null) {
         val current = appearances[appearanceTarget.id] ?: FfiPlaylistAppearance(
-            playlistId = appearanceTarget.id, span = FfiPlaylistCardSpan.NORMAL, shape = null, style = null, customCoverFile = null
+            playlistId = appearanceTarget.id, form = FfiPlaylistCardForm.DEFAULT, style = null, customCoverFile = null
         )
         PlaylistAppearanceSheet(
             playlist = appearanceTarget,
             appearance = current,
+            coverUrl = coverUrlFor(appearanceTarget.id) ?: appearanceTarget.artworkUrl,
             gridMode = grid,
             canEditDetails = viewModel.isEditablePlaylist(appearanceTarget),
             hasCustomCover = current.customCoverFile != null,
@@ -497,8 +499,9 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                 .homeEditHoldTrigger(
                     enabled = !isEditMode,
                     holdDurationMs = holdSeconds * 1_000L,
-                    onHoldProgress = { holdProgress = it },
-                    onTriggered = { enterEditMode() }
+                    // A card long-press opens its edit sheet; don't also start edit mode then.
+                    onHoldProgress = { holdProgress = it?.takeIf { appearanceTargetId == null } },
+                    onTriggered = { if (appearanceTargetId == null) enterEditMode() }
                 ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(if (!grid) 0.dp else if (isCompactHorizontal) 8.dp else 14.dp),
@@ -511,9 +514,11 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                     visible,
                     key = { it.playlist.id },
                     span = { entry ->
-                        when (appearances[entry.playlist.id]?.span) {
-                            FfiPlaylistCardSpan.WIDE -> GridItemSpan(minOf(2, maxLineSpan))
-                            FfiPlaylistCardSpan.FULL -> GridItemSpan(maxLineSpan)
+                        when (appearances[entry.playlist.id]?.form) {
+                            // A horizontal card needs two square-grid cells to stay readable.
+                            FfiPlaylistCardForm.RECTANGLE ->
+                                GridItemSpan(if (isCompactHorizontal) 1 else minOf(2, maxLineSpan))
+                            FfiPlaylistCardForm.BANNER -> GridItemSpan(maxLineSpan)
                             else -> GridItemSpan(1)
                         }
                     }
@@ -875,6 +880,7 @@ private fun LibrarySpecialCover(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistCell(
     playlist: FfiPlaylist,
@@ -893,11 +899,17 @@ private fun PlaylistCell(
     editMode: Boolean = false,
     onEditAppearance: (() -> Unit)? = null
 ) {
-    // Per-playlist appearance (Rust-validated names) overrides the global Library card settings.
-    val cardShape = appearance?.shape?.let { name -> QuickCardShape.entries.firstOrNull { it.name == name } } ?: cardShape
-    val cardStyle = appearance?.style?.let { name -> QuickCardStyle.entries.firstOrNull { it.name == name } } ?: cardStyle
+    // Per-playlist form (Rust-validated) overrides the global Library card layout.
+    val form = appearance?.form ?: FfiPlaylistCardForm.DEFAULT
+    val compactHorizontal = when (form) {
+        FfiPlaylistCardForm.SQUARE -> false
+        FfiPlaylistCardForm.RECTANGLE, FfiPlaylistCardForm.BANNER -> true
+        FfiPlaylistCardForm.DEFAULT -> compactHorizontal
+    }
+    val isBanner = form == FfiPlaylistCardForm.BANNER
     val editHandler = onEditAppearance?.takeIf { editMode }
     val handleClick: (FfiPlaylist) -> Unit = { p -> if (editHandler != null) editHandler() else onClick(p) }
+    val handleLongClick: () -> Unit = { onEditAppearance?.invoke() }
     val colors = LocalPlasmaColors.current
     val downloadStatus = LocalDownloadStatus.current
     val isPlaylistDownloaded = playlist.id in downloadStatus.downloadedPlaylistIds
@@ -912,6 +924,13 @@ private fun PlaylistCell(
     }
     val primary = MaterialTheme.colorScheme.primary
     val shape = cardShape.toComposeShape()
+    // Per-playlist card background; null keeps the existing default look.
+    val styleBackground: Modifier? = when (appearance?.style) {
+        "CARD" -> Modifier.background(colors.card)
+        "TINTED" -> Modifier.background(primary.copy(alpha = 0.20f)).border(1.dp, primary.copy(alpha = 0.35f), shape)
+        "OUTLINED" -> Modifier.border(1.5.dp, primary.copy(alpha = 0.65f), shape)
+        else -> null
+    }
     val favoritesBrush = remember(primary) {
         Brush.linearGradient(listOf(primary, Color(0xFF5968DF), Color(0xFFA8D7D0)))
     }
@@ -941,6 +960,10 @@ private fun PlaylistCell(
             }
             if (showMenu) {
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (onEditAppearance != null) {
+                        DropdownMenuItem(text = { Text("Düzenle") },
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { showMenu = false; onEditAppearance() })
+                    }
                     DropdownMenuItem(text = { Text(if (pinned) "Ana sayfadan kaldır" else "Ana sayfaya sabitle") },
                         leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) }, onClick = { viewModel.togglePinnedPlaylist(playlist); showMenu = false })
                 }
@@ -950,15 +973,15 @@ private fun PlaylistCell(
     val legacyUi = colors.legacyUiMode
     if (grid) {
         if (compactHorizontal) {
-            val cardHeight = (58.dp * cardScale).coerceIn(44.dp, 76.dp)
+            val cardHeight = if (isBanner) 96.dp else (58.dp * cardScale).coerceIn(44.dp, 76.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(cardHeight)
                     .clip(shape)
-                    .background(colors.card)
-                    .then(if (legacyUi) Modifier.border(1.dp, colors.border.copy(alpha = 0.6f), shape) else Modifier)
-                    .clickable { handleClick(playlist) },
+                    .then(styleBackground ?: Modifier.background(colors.card))
+                    .then(if (legacyUi && styleBackground == null) Modifier.border(1.dp, colors.border.copy(alpha = 0.6f), shape) else Modifier)
+                    .combinedClickable(onClick = { handleClick(playlist) }, onLongClick = handleLongClick),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (contentMode != QuickCardContentMode.TITLE_ONLY) {
@@ -967,7 +990,7 @@ private fun PlaylistCell(
                 Text(
                     playlist.name,
                     modifier = Modifier.weight(1f).padding(start = if (contentMode == QuickCardContentMode.TITLE_ONLY) 12.dp else 10.dp, end = 2.dp),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = if (isBanner) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -975,7 +998,13 @@ private fun PlaylistCell(
                 Menu()
             }
         } else {
-            Column(Modifier.fillMaxWidth().clip(shape).clickable { handleClick(playlist) }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .then(if (styleBackground != null) styleBackground.padding(6.dp) else Modifier)
+                    .combinedClickable(onClick = { handleClick(playlist) }, onLongClick = handleLongClick)
+            ) {
                 if (contentMode == QuickCardContentMode.TITLE_ONLY) {
                     Box(
                         modifier = Modifier
@@ -1040,7 +1069,15 @@ private fun PlaylistCell(
         }
     } else {
         val thumbSize = (60.dp * cardScale).coerceIn(42.dp, 78.dp)
-        Row(Modifier.fillMaxWidth().clip(shape).clickable { handleClick(playlist) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .then(if (styleBackground != null) styleBackground.padding(horizontal = 6.dp) else Modifier)
+                .combinedClickable(onClick = { handleClick(playlist) }, onLongClick = handleLongClick)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (contentMode != QuickCardContentMode.TITLE_ONLY) {
                 Cover(Modifier.size(thumbSize))
                 Spacer(Modifier.width(12.dp))

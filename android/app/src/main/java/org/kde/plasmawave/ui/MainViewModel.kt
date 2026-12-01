@@ -1174,8 +1174,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun emptyAppearance(playlistId: String) = FfiPlaylistAppearance(
-        playlistId = playlistId, span = uniffi.plasmawave_core.FfiPlaylistCardSpan.NORMAL,
-        shape = null, style = null, customCoverFile = null
+        playlistId = playlistId, form = uniffi.plasmawave_core.FfiPlaylistCardForm.DEFAULT,
+        style = null, customCoverFile = null
     )
 
     /** Called after [org.kde.plasmawave.ui.components.ImageCropperDialog] wrote the cover file. */
