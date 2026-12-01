@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.luminance
 import org.kde.plasmawave.ui.components.AmbientBackdropStyle
 import org.kde.plasmawave.ui.components.ArtworkGlassBackdrop
 import org.kde.plasmawave.ui.components.rememberArtworkGlassTheme
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -291,7 +292,16 @@ fun PlaylistDetailScreen(
         ambientBackdropStyle = ambientBackdropStyle,
         paused = backdropPaused,
         pauseDuringScroll = true,
-        modifier = Modifier.matchParentSize()
+        modifier = Modifier
+            .matchParentSize()
+            // The host pads this screen below the status bar; grow the backdrop upward by that
+            // part so the status-bar strip shows the same artwork tint instead of the app background.
+            .layout { measurable, constraints ->
+                val extra = screenTopPx.coerceIn(0, statusBarTopPx)
+                val height = constraints.maxHeight + extra
+                val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -extra) }
+            }
     )
     MaterialTheme(colorScheme = glassScheme) {
     CompositionLocalProvider(LocalPlasmaColors provides colors) {
