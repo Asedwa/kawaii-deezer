@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
             val legacyUiMode by viewModel.legacyUiMode.collectAsState()
             val ambientBackgroundEnabled by viewModel.ambientBackgroundEnabled.collectAsState()
             val ambientBackdropStyle by viewModel.ambientBackdropStyle.collectAsState()
+            val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
             val hasCurrentEntry by remember {
                 viewModel.playbackManager.overview
                     .map { it.currentEntry != null }
@@ -204,7 +205,11 @@ class MainActivity : ComponentActivity() {
                             is SubScreen.PlaylistDetail -> PlaylistDetailScreen(
                                 sub.playlist, viewModel,
                                 onBack = { currentSubScreen = SubScreen.None },
-                                onDownloadPlaylist = requestDownload
+                                onDownloadPlaylist = requestDownload,
+                                dynamicColorEnabled = dynamicColorEnabled,
+                                ambientBackgroundEnabled = ambientBackgroundEnabled,
+                                ambientBackdropStyle = ambientBackdropStyle,
+                                backdropPaused = fullPlayerController.isFullyExpanded
                             )
                             SubScreen.Themes -> ThemesScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
                             is SubScreen.Customization -> CustomizationScreen(
@@ -242,7 +247,8 @@ class MainActivity : ComponentActivity() {
                         if (ambientBackgroundEnabled) {
                             AmbientBackdropLayer(
                                 style = ambientBackdropStyle,
-                                paused = fullPlayerController.isFullyExpanded,
+                                // The playlist screen draws its own artwork-tinted backdrop.
+                                paused = fullPlayerController.isFullyExpanded || currentSubScreen is SubScreen.PlaylistDetail,
                                 pauseDuringScroll = true,
                                 intensityMultiplier = 0.35f,
                                 modifier = Modifier.fillMaxSize()

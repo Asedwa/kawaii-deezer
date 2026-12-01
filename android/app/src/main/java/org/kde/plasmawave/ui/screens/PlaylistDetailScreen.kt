@@ -1,6 +1,13 @@
 package org.kde.plasmawave.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
+import org.kde.plasmawave.ui.components.AmbientBackdropStyle
+import org.kde.plasmawave.ui.components.ArtworkGlassBackdrop
+import org.kde.plasmawave.ui.components.rememberArtworkGlassTheme
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -91,6 +98,10 @@ fun PlaylistDetailScreen(
     viewModel: MainViewModel,
     onBack: () -> Unit,
     onDownloadPlaylist: (List<FfiTrack>, String?, String?) -> Unit,
+    dynamicColorEnabled: Boolean,
+    ambientBackgroundEnabled: Boolean,
+    ambientBackdropStyle: AmbientBackdropStyle,
+    backdropPaused: Boolean,
     modifier: Modifier = Modifier
 ) {
     var state by remember(playlist.id) {
@@ -110,7 +121,7 @@ fun PlaylistDetailScreen(
     val currentTrackId by viewModel.playbackManager.currentTrackId.collectAsState()
     val playlistRevisions by viewModel.playlistRevisions.collectAsState()
     val playlistRevision = playlistRevisions[playlist.id] ?: 0L
-    val colors = LocalPlasmaColors.current
+    val baseColors = LocalPlasmaColors.current
     val entries = (state as? PlaylistLoadState.Loaded)?.entries.orEmpty()
     val sortedEntries = remember(entries, sort) { sortPlaylistTracks(entries, sort) }
     val filteredEntries = remember(sortedEntries, query) {
@@ -192,10 +203,51 @@ fun PlaylistDetailScreen(
     var screenTopPx by remember { mutableIntStateOf(0) }
     val topBarInsetPx = (statusBarTopPx - screenTopPx).coerceAtLeast(0)
 
-    Scaffold(
+    // Same artwork-tinted glass as Now Playing. The glass base is always dark, so text colors
+    // come from the Rust palette instead of the (possibly light) app theme.
+    val glass = rememberArtworkGlassTheme(
+        artworkUrl = playlist.artworkUrl ?: entries.firstOrNull()?.track?.artworkUrl,
+        dynamicColorEnabled = dynamicColorEnabled,
+        ambientBackgroundEnabled = ambientBackgroundEnabled
+    )
+    val colors = baseColors.copy(textSecondary = glass.textSecondary)
+    val glassOutlinedColors = ButtonDefaults.outlinedButtonColors(containerColor = glass.glassSurface, contentColor = glass.accent)
+    val glassOutlinedBorder = BorderStroke(1.dp, glass.glassBorder)
+    val playButtonColors = ButtonDefaults.buttonColors(
+        containerColor = glass.accent,
+        contentColor = if (glass.accent.luminance() > 0.5f) Color.Black else Color.White
+    )
+    val glassFieldColors = OutlinedTextFieldDefaults.colors(
+        unfocusedContainerColor = glass.glassSurface,
+        focusedContainerColor = glass.glassSurfaceActive,
+        unfocusedBorderColor = glass.glassBorder,
+        focusedBorderColor = glass.accent,
+        cursorColor = glass.accent
+    )
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .onGloballyPositioned { screenTopPx = it.positionInWindow().y.roundToInt() },
+            .onGloballyPositioned { screenTopPx = it.positionInWindow().y.roundToInt() }
+    ) {
+    ArtworkGlassBackdrop(
+        theme = glass,
+        ambientBackgroundEnabled = ambientBackgroundEnabled,
+        ambientBackdropStyle = ambientBackdropStyle,
+        paused = backdropPaused,
+        pauseDuringScroll = true,
+        modifier = Modifier.matchParentSize()
+    )
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme.copy(
+            onBackground = glass.textPrimary,
+            onSurface = glass.textPrimary,
+            onSurfaceVariant = glass.textSecondary
+        )
+    ) {
+    CompositionLocalProvider(LocalPlasmaColors provides colors) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(playlist.name, maxLines = 1) },
@@ -221,10 +273,14 @@ fun PlaylistDetailScreen(
                     }
                 },
                 windowInsets = WindowInsets(top = topBarInsetPx),
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = glass.glassSurface
+                )
             )
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = Color.Transparent,
+        contentColor = glass.textPrimary
     ) { padding ->
         val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -269,12 +325,12 @@ fun PlaylistDetailScreen(
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (tracks.isNotEmpty()) {
-                                        Button(onClick = { viewModel.playbackManager.playTrackList(tracks) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                                        Button(onClick = { viewModel.playbackManager.playTrackList(tracks) }, colors = playButtonColors, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
                                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(4.dp))
                                             Text("Çal")
                                         }
-                                        OutlinedButton(onClick = { viewModel.playbackManager.playTrackList(tracks.shuffled()) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                                        OutlinedButton(onClick = { viewModel.playbackManager.playTrackList(tracks.shuffled()) }, colors = glassOutlinedColors, border = glassOutlinedBorder, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
                                             Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(4.dp))
                                             Text("Karıştır")
@@ -297,6 +353,8 @@ fun PlaylistDetailScreen(
                                         } else if (activeDownloadCount > 0) {
                                             OutlinedButton(
                                                 onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
+                                                colors = glassOutlinedColors,
+                                                border = glassOutlinedBorder,
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                             ) {
                                                 CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
@@ -306,6 +364,8 @@ fun PlaylistDetailScreen(
                                         } else {
                                             OutlinedButton(
                                                 onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
+                                                colors = glassOutlinedColors,
+                                                border = glassOutlinedBorder,
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                             ) {
                                                 Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -322,7 +382,8 @@ fun PlaylistDetailScreen(
                             OutlinedTextField(
                                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                placeholder = { Text("Listede şarkı veya sanatçı ara") }, singleLine = true
+                                placeholder = { Text("Listede şarkı veya sanatçı ara") }, singleLine = true,
+                                colors = glassFieldColors
                             )
                         }
                     }
@@ -362,17 +423,18 @@ fun PlaylistDetailScreen(
                             OutlinedTextField(
                                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                placeholder = { Text("Listede şarkı veya sanatçı ara") }, singleLine = true
+                                placeholder = { Text("Listede şarkı veya sanatçı ara") }, singleLine = true,
+                                colors = glassFieldColors
                             )
                         }
                         if (tracks.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(16.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Button(onClick = { viewModel.playbackManager.playTrackList(tracks) }, modifier = Modifier.weight(1f)) {
+                                Button(onClick = { viewModel.playbackManager.playTrackList(tracks) }, colors = playButtonColors, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                                     Text("Tümünü çal")
                                 }
-                                OutlinedButton(onClick = { viewModel.playbackManager.playTrackList(tracks.shuffled()) }, modifier = Modifier.weight(1f)) {
+                                OutlinedButton(onClick = { viewModel.playbackManager.playTrackList(tracks.shuffled()) }, colors = glassOutlinedColors, border = glassOutlinedBorder, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Default.Shuffle, contentDescription = null)
                                     Text("Karıştır")
                                 }
@@ -394,6 +456,8 @@ fun PlaylistDetailScreen(
                             } else if (activeDownloadCount > 0) {
                                 OutlinedButton(
                                     onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
+                                    colors = glassOutlinedColors,
+                                    border = glassOutlinedBorder,
                                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                                 ) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -402,6 +466,8 @@ fun PlaylistDetailScreen(
                             } else {
                                 OutlinedButton(
                                     onClick = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) },
+                                    colors = glassOutlinedColors,
+                                    border = glassOutlinedBorder,
                                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                                 ) {
                                     Icon(Icons.Default.CloudDownload, contentDescription = null)
@@ -478,6 +544,9 @@ fun PlaylistDetailScreen(
             }
             item { Spacer(modifier = Modifier.height(100.dp)) }
         }
+    }
+    }
+    }
     }
     if (showDelete) androidx.compose.material3.AlertDialog(
         onDismissRequest = { showDelete = false },
