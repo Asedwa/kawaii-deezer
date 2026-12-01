@@ -1,6 +1,12 @@
 package org.kde.plasmawave.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import org.kde.plasmawave.ui.components.LocalAmbientScrollPause
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.CompositionLocalProvider
@@ -206,13 +212,32 @@ fun PlaylistDetailScreen(
     // Same artwork-tinted glass as Now Playing. The glass base is always dark, so text colors
     // come from the Rust palette instead of the (possibly light) app theme.
     val glass = rememberArtworkGlassTheme(
-        artworkUrl = playlist.artworkUrl ?: entries.firstOrNull()?.track?.artworkUrl,
+        artworkUrl = playlist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl,
         dynamicColorEnabled = dynamicColorEnabled,
         ambientBackgroundEnabled = ambientBackgroundEnabled
     )
     val colors = baseColors.copy(textSecondary = glass.textSecondary)
-    val glassOutlinedColors = ButtonDefaults.outlinedButtonColors(containerColor = glass.glassSurface, contentColor = glass.accent)
-    val glassOutlinedBorder = BorderStroke(1.dp, glass.glassBorder)
+    // Theme primary can be dark (light themes / dynamic color off); lift it so accent text and
+    // icons stay readable on the always-dark glass.
+    val glassAccent = remember(glass.accent) {
+        if (glass.accent.luminance() < 0.35f) lerp(glass.accent, Color.White, 0.45f) else glass.accent
+    }
+    val onAccent = if (glassAccent.luminance() > 0.5f) Color.Black else Color.White
+    val baseScheme = MaterialTheme.colorScheme
+    val glassScheme = remember(baseScheme, glass.textPrimary, glass.textSecondary, glassAccent, glass.glassSurface, glass.baseBackdrop) {
+        baseScheme.copy(
+            primary = glassAccent,
+            onPrimary = onAccent,
+            onBackground = glass.textPrimary,
+            onSurface = glass.textPrimary,
+            onSurfaceVariant = glass.textSecondary,
+            surfaceVariant = glass.glassSurface,
+            // Popups (sort menu) are not drawn over the glass; give them an opaque glass base.
+            surfaceContainer = glass.baseBackdrop
+        )
+    }
+    val glassOutlinedColors = ButtonDefaults.outlinedButtonColors(containerColor = glass.glassSurface, contentColor = glassAccent)
+    val glassOutlinedBorder = remember(glass.glassBorder) { BorderStroke(1.dp, glass.glassBorder) }
     val playButtonColors = ButtonDefaults.buttonColors(
         containerColor = glass.accent,
         contentColor = if (glass.accent.luminance() > 0.5f) Color.Black else Color.White
@@ -221,9 +246,23 @@ fun PlaylistDetailScreen(
         unfocusedContainerColor = glass.glassSurface,
         focusedContainerColor = glass.glassSurfaceActive,
         unfocusedBorderColor = glass.glassBorder,
-        focusedBorderColor = glass.accent,
-        cursorColor = glass.accent
+        focusedBorderColor = glassAccent,
+        cursorColor = glassAccent
     )
+
+    // Freeze the beams while the track list scrolls, as on the home screen.
+    val listState = rememberLazyListState()
+    val ambientScrollPause = LocalAmbientScrollPause.current
+    if (ambientScrollPause != null && ambientBackgroundEnabled) {
+        LaunchedEffect(listState, ambientScrollPause) {
+            snapshotFlow { listState.isScrollInProgress }
+                .distinctUntilChanged()
+                .collect { ambientScrollPause.isScrolling = it }
+        }
+        DisposableEffect(ambientScrollPause) {
+            onDispose { ambientScrollPause.isScrolling = false }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -238,13 +277,7 @@ fun PlaylistDetailScreen(
         pauseDuringScroll = true,
         modifier = Modifier.matchParentSize()
     )
-    MaterialTheme(
-        colorScheme = MaterialTheme.colorScheme.copy(
-            onBackground = glass.textPrimary,
-            onSurface = glass.textPrimary,
-            onSurfaceVariant = glass.textSecondary
-        )
-    ) {
+    MaterialTheme(colorScheme = glassScheme) {
     CompositionLocalProvider(LocalPlasmaColors provides colors) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -274,8 +307,7 @@ fun PlaylistDetailScreen(
                 },
                 windowInsets = WindowInsets(top = topBarInsetPx),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = glass.glassSurface
+                    containerColor = Color.Transparent
                 )
             )
         },
@@ -284,7 +316,7 @@ fun PlaylistDetailScreen(
     ) { padding ->
         val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             item {
                 val count = if (state is PlaylistLoadState.Loaded) entries.size else playlist.trackCount.toInt()
                 val fallbackIcon = when (playlist.id) {
