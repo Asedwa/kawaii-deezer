@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -92,6 +91,9 @@ data class NavBarNowPlaying(
     val isPlaying: Boolean,
     val onOpen: () -> Unit
 )
+
+/** Artwork in the CENTER style; sized to sit inside the 72dp bar row rather than above it. */
+private val CENTER_ARTWORK_SIZE = 56.dp
 
 /** Translucent enough for the ambient backdrop and scrolled content to show through. */
 private const val FLOATING_BAR_ALPHA = 0.86f
@@ -217,8 +219,7 @@ fun CenterBottomBar(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Box(
                             modifier = Modifier
-                                .offset(y = (-6).dp)
-                                .size(64.dp)
+                                .size(CENTER_ARTWORK_SIZE)
                                 .shadow(12.dp, CircleShape)
                                 .clip(CircleShape)
                                 .border(3.dp, accent, CircleShape)
@@ -232,9 +233,9 @@ fun CenterBottomBar(
                         ) {
                             ArtworkImage(
                                 url = nowPlaying.artworkUrl,
-                                modifier = Modifier.size(64.dp),
+                                modifier = Modifier.size(CENTER_ARTWORK_SIZE),
                                 shape = CircleShape,
-                                sizeHint = 64.dp
+                                sizeHint = CENTER_ARTWORK_SIZE
                             )
                             Box(
                                 modifier = Modifier
