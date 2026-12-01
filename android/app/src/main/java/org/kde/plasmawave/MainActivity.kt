@@ -26,9 +26,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -202,57 +199,13 @@ class MainActivity : ComponentActivity() {
                     val colors = LocalPlasmaColors.current
                     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-                    val tabContent: @Composable () -> Unit = {
-                        tabStateHolder.SaveableStateProvider(currentScreen.title) {
-                            when (currentScreen) {
-                                Screen.Home -> HomeScreen(
-                                    viewModel,
-                                    onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
-                                    onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
-                                )
-                                Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
-                                Screen.Search -> SearchScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
-                                Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
-                                Screen.Settings -> SettingsScreen(
-                                    viewModel,
-                                    onNavigateThemes = { currentSubScreen = SubScreen.Themes },
-                                    onNavigateMods = { currentSubScreen = SubScreen.ModManager },
-                                    onNavigateDownloads = { currentSubScreen = SubScreen.Downloads },
-                                    onNavigateCustomization = { category -> currentSubScreen = SubScreen.Customization(category) },
-                                    onNavigateStats = { currentSubScreen = SubScreen.Stats }
-                                )
-                            }
-                        }
-                    }
                     val contentArea: @Composable () -> Unit = {
-                        val sub = currentSubScreen
-                        if (sub == SubScreen.None || sub is SubScreen.PlaylistDetail) {
-                            // Playlist detail opens as a glass sheet above the current tab, so the
-                            // tab stays composed underneath and keeps its scroll/state.
-                            val underlayBlur by animateDpAsState(
-                                targetValue = if (sub is SubScreen.PlaylistDetail) 16.dp else 0.dp,
-                                animationSpec = tween(durationMillis = 320),
-                                label = "playlistUnderlayBlur"
+                        when (val sub = currentSubScreen) {
+                            is SubScreen.PlaylistDetail -> PlaylistDetailScreen(
+                                sub.playlist, viewModel,
+                                onBack = { currentSubScreen = SubScreen.None },
+                                onDownloadPlaylist = requestDownload
                             )
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .then(if (underlayBlur > 0.dp) Modifier.blur(underlayBlur) else Modifier)
-                                ) {
-                                    tabContent()
-                                }
-                                if (sub is SubScreen.PlaylistDetail) {
-                                    key(sub.playlist.id) {
-                                        PlaylistDetailScreen(
-                                            sub.playlist, viewModel,
-                                            onBack = { currentSubScreen = SubScreen.None },
-                                            onDownloadPlaylist = requestDownload
-                                        )
-                                    }
-                                }
-                            }
-                        } else when (sub) {
                             SubScreen.Themes -> ThemesScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
                             is SubScreen.Customization -> CustomizationScreen(
                                 viewModel,
@@ -262,7 +215,26 @@ class MainActivity : ComponentActivity() {
                             SubScreen.ModManager -> ModManagerScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
                             SubScreen.Downloads -> DownloadsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
                             SubScreen.Stats -> StatsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                            else -> Unit
+                            SubScreen.None -> tabStateHolder.SaveableStateProvider(currentScreen.title) {
+                                when (currentScreen) {
+                                    Screen.Home -> HomeScreen(
+                                        viewModel,
+                                        onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
+                                        onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
+                                    )
+                                    Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                    Screen.Search -> SearchScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                    Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
+                                    Screen.Settings -> SettingsScreen(
+                                        viewModel,
+                                        onNavigateThemes = { currentSubScreen = SubScreen.Themes },
+                                        onNavigateMods = { currentSubScreen = SubScreen.ModManager },
+                                        onNavigateDownloads = { currentSubScreen = SubScreen.Downloads },
+                                        onNavigateCustomization = { category -> currentSubScreen = SubScreen.Customization(category) },
+                                        onNavigateStats = { currentSubScreen = SubScreen.Stats }
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -285,7 +257,7 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(8.dp))
                                 listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                     NavigationRailItem(
-                                        selected = currentScreen == screen && currentSubScreen == SubScreen.None,
+                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
                                         onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
                                         alwaysShowLabel = true,
                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
@@ -337,7 +309,7 @@ class MainActivity : ComponentActivity() {
                                     ) {
                                         listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                             NavigationBarItem(
-                                                selected = currentScreen == screen && currentSubScreen == SubScreen.None,
+                                                selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
                                                 onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
                                                 icon = { Icon(screen.icon, contentDescription = screen.title) },
                                                 label = { Text(screen.title, maxLines = 1) },

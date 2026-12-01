@@ -1,44 +1,10 @@
 package org.kde.plasmawave.ui.screens
 
 import androidx.compose.foundation.layout.*
-import android.os.Build
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -219,29 +185,21 @@ fun PlaylistDetailScreen(
         }
     }
 
-    PlaylistGlassSheet(
-        artworkUrl = playlist.artworkUrl ?: entries.firstOrNull()?.track?.artworkUrl,
-        onDismissed = onBack,
-        modifier = modifier
-    ) { requestDismiss, handleDragModifier ->
+    // The host may already pad this screen below the status bar; only apply the part of the
+    // status-bar inset that still overlaps this screen so the top bar is not pushed down twice.
+    val density = LocalDensity.current
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
+    var screenTopPx by remember { mutableIntStateOf(0) }
+    val topBarInsetPx = (statusBarTopPx - screenTopPx).coerceAtLeast(0)
+
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { screenTopPx = it.positionInWindow().y.roundToInt() },
         topBar = {
-          Column(modifier = handleDragModifier) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f))
-                )
-            }
             TopAppBar(
                 title = { Text(playlist.name, maxLines = 1) },
-                navigationIcon = { IconButton(onClick = requestDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") } },
                 actions = {
                     if (playlist.id == LOCAL_DEVICE_MUSIC_ID) {
                         val scanBusy by viewModel.localScanBusy.collectAsState()
@@ -262,16 +220,11 @@ fun PlaylistDetailScreen(
                         }
                     }
                 },
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                )
+                windowInsets = WindowInsets(top = topBarInsetPx),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
-          }
         },
-        containerColor = Color.Transparent,
-        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -526,7 +479,6 @@ fun PlaylistDetailScreen(
             item { Spacer(modifier = Modifier.height(100.dp)) }
         }
     }
-    }
     if (showDelete) androidx.compose.material3.AlertDialog(
         onDismissRequest = { showDelete = false },
         title = { Text("Listeyi sil?") },
@@ -595,175 +547,6 @@ private fun PlaylistDownloadStatusPill(
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = contentColor
             )
-        }
-    }
-}
-
-private val PlaylistSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
-/**
- * Translucent "glass" sheet that hosts the playlist detail over the previous screen.
- * The sheet slides up on entry and can be dismissed by dragging the handle/top bar
- * or by pulling the track list down while it is scrolled to the top.
- */
-@Composable
-private fun PlaylistGlassSheet(
-    artworkUrl: String?,
-    onDismissed: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable (requestDismiss: () -> Unit, handleDragModifier: Modifier) -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val currentOnDismissed by rememberUpdatedState(onDismissed)
-    var sheetHeightPx by remember { mutableFloatStateOf(0f) }
-    var enterProgress by remember { mutableFloatStateOf(0f) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    var dismissing by remember { mutableStateOf(false) }
-    var settleJob by remember { mutableStateOf<Job?>(null) }
-    var windowTopPx by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(Unit) {
-        animate(0f, 1f, animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)) { value, _ ->
-            enterProgress = value
-        }
-    }
-
-    val requestDismiss: () -> Unit = remember {
-        {
-            if (!dismissing) {
-                dismissing = true
-                settleJob?.cancel()
-                scope.launch {
-                    val target = sheetHeightPx.coerceAtLeast(1f)
-                    animate(dragOffset, target, animationSpec = tween(durationMillis = 220, easing = FastOutLinearInEasing)) { value, _ ->
-                        dragOffset = value
-                    }
-                    currentOnDismissed()
-                }
-            }
-        }
-    }
-    val settle: (Float) -> Unit = remember {
-        { velocity ->
-            if (!dismissing) {
-                if (dragOffset > sheetHeightPx * 0.22f || velocity > 1800f) {
-                    requestDismiss()
-                } else if (dragOffset > 0f) {
-                    settleJob?.cancel()
-                    settleJob = scope.launch {
-                        animate(dragOffset, 0f, initialVelocity = velocity, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { value, _ ->
-                            dragOffset = value
-                        }
-                    }
-                }
-            }
-        }
-    }
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                // While the sheet is pulled down, upward scrolling first moves the sheet back.
-                if (available.y < 0f && dragOffset > 0f && !dismissing) {
-                    val consumed = maxOf(available.y, -dragOffset)
-                    dragOffset += consumed
-                    return Offset(0f, consumed)
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                // Pulling down past the top of the list drags the sheet; flings never do.
-                if (available.y > 0f && source == NestedScrollSource.UserInput && !dismissing) {
-                    settleJob?.cancel()
-                    dragOffset += available.y
-                    return Offset(0f, available.y)
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (dragOffset > 0f) {
-                    settle(available.y)
-                    return available
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-    val draggableState = rememberDraggableState { delta ->
-        if (!dismissing) {
-            settleJob?.cancel()
-            dragOffset = (dragOffset + delta).coerceAtLeast(0f)
-        }
-    }
-    val handleDragModifier = Modifier.draggable(
-        state = draggableState,
-        orientation = Orientation.Vertical,
-        onDragStopped = { velocity -> settle(velocity) }
-    )
-
-    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
-    val topGap = with(density) { (statusBarTopPx - windowTopPx).coerceAtLeast(0f).toDp() } + 10.dp
-    val glassBase = MaterialTheme.colorScheme.background
-    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onGloballyPositioned { windowTopPx = it.positionInWindow().y }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val dragFraction = if (sheetHeightPx > 0f) (dragOffset / sheetHeightPx).coerceIn(0f, 1f) else 0f
-                    alpha = enterProgress * (1f - dragFraction)
-                }
-                .background(Color.Black.copy(alpha = 0.40f))
-                .pointerInput(Unit) { detectTapGestures { requestDismiss() } }
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = topGap)
-                .onSizeChanged { sheetHeightPx = it.height.toFloat() }
-                .graphicsLayer { translationY = (1f - enterProgress) * size.height + dragOffset }
-                .clip(PlaylistSheetShape)
-                .background(glassBase.copy(alpha = if (supportsBlur) 0.74f else 0.86f))
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f), Color.Transparent)
-                    ),
-                    shape = PlaylistSheetShape
-                )
-                .nestedScroll(nestedScrollConnection)
-        ) {
-            if (!artworkUrl.isNullOrBlank()) {
-                ArtworkImage(
-                    url = artworkUrl,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(360.dp)
-                        .graphicsLayer {
-                            alpha = if (supportsBlur) 0.55f else 0.22f
-                            compositingStrategy = CompositingStrategy.Offscreen
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent)),
-                                blendMode = BlendMode.DstIn
-                            )
-                        }
-                        .blur(48.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded),
-                    shape = RectangleShape,
-                    background = Color.Transparent,
-                    sizeHint = 160.dp
-                )
-            }
-            content(requestDismiss, handleDragModifier)
         }
     }
 }
