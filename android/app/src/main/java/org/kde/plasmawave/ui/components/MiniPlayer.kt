@@ -56,7 +56,9 @@ fun MiniPlayer(
     onSkipNext: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    dynamicColorEnabled: Boolean = true
+    dynamicColorEnabled: Boolean = true,
+    // Drawn inside a container that already has its own shape and background (dock, pill card).
+    embedded: Boolean = false
 ) {
     val entry = playerState.currentEntry ?: return
     val customColors = LocalPlasmaColors.current
@@ -95,8 +97,8 @@ fun MiniPlayer(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-            .background(containerColor)
+            .clip(if (embedded) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .background(if (embedded) Color.Transparent else containerColor)
             .clickable(onClick = onClick)
     ) {
         MiniProgressBar(progressFlow = progressFlow, accentColor = accentColor, trackColor = trackColor)

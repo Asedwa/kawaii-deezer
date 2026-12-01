@@ -1,5 +1,6 @@
 package org.kde.plasmawave.ui
 
+import org.kde.plasmawave.ui.components.NavBarStyle
 import android.app.Application
 import android.content.ContentUris
 import android.net.ConnectivityManager
@@ -256,6 +257,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dynamicColorEnabled = true,
             swipeToSkip = true,
             seekbarStyle = "CLASSIC",
+            navBarStyle = "CLASSIC",
             albumFrame = "MODERN_ROUNDED",
             headerLogoStyle = "ORIGINAL",
             homeFeedType = "FOR_YOU",
@@ -495,6 +497,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setSeekbarStyle(style: SeekbarStyle) {
         _seekbarStyle.value = style
         updateCoreSettings { it.copy(seekbarStyle = style.name) }
+    }
+
+    private val _navBarStyle = MutableStateFlow(NavBarStyle.fromId(initialCoreSettings.navBarStyle))
+    val navBarStyle = _navBarStyle.asStateFlow()
+    fun setNavBarStyle(style: NavBarStyle) {
+        _navBarStyle.value = style
+        updateCoreSettings { it.copy(navBarStyle = style.id) }
     }
 
     private val _albumFrame = MutableStateFlow(

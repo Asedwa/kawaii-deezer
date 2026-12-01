@@ -39,6 +39,11 @@ import org.kde.plasmawave.download.DownloadQuality
 import org.kde.plasmawave.theme.LocalPlasmaColors
 import org.kde.plasmawave.ui.MainViewModel
 import org.kde.plasmawave.ui.components.HomeWidgetType
+import org.kde.plasmawave.ui.components.NavBarStyle
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.filled.ViewDay
 import org.kde.plasmawave.ui.components.ListeningStatsDialog
 import org.kde.plasmawave.update.UpdateState
 
@@ -151,6 +156,7 @@ fun SettingsScreen(
     val dynamicColor by viewModel.dynamicColorEnabled.collectAsState()
     val legacyUiMode by viewModel.legacyUiMode.collectAsState()
     val seekbarStyle by viewModel.seekbarStyle.collectAsState()
+    val navBarStyle by viewModel.navBarStyle.collectAsState()
     val pinnedPlayerActions by viewModel.pinnedPlayerActions.collectAsState()
     val downloads by viewModel.fullDownloads.collectAsState()
     val theme by viewModel.activeTheme.collectAsState()
@@ -171,6 +177,7 @@ fun SettingsScreen(
     var pendingDeleteAction by remember { mutableStateOf<DataDeleteAction?>(null) }
     var deleteConfirmStep by remember { mutableIntStateOf(1) }
     var pendingImportJson by remember { mutableStateOf<String?>(null) }
+    var showNavBarStylePicker by remember { mutableStateOf(false) }
     var arl by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var searchVisible by remember { mutableStateOf(false) }
@@ -213,6 +220,46 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showNavBarStylePicker) {
+        AlertDialog(
+            onDismissRequest = { showNavBarStylePicker = false },
+            title = { Text("Alt gezinme stili") },
+            text = {
+                Column(modifier = Modifier.selectableGroup()) {
+                    NavBarStyle.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .selectable(
+                                    selected = navBarStyle == option,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        viewModel.setNavBarStyle(option)
+                                        showNavBarStylePicker = false
+                                    }
+                                )
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = navBarStyle == option, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(option.title, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    option.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LocalPlasmaColors.current.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showNavBarStylePicker = false }) { Text("Kapat") } }
+        )
     }
 
     pendingImportJson?.let { rawJson ->
@@ -512,7 +559,7 @@ fun SettingsScreen(
                 }
 
                 // Kategori Grup 1: Görünüm ve Ana Sayfa
-                if (matchesSearch("eski mod", "klasik", "görünüm", "breeze", "widget", "ana sayfa", "kaldığın", "devam", "özelleştirme", "tema", "galeri", "ikon", "logo", "kimlik", "hızlı erişim", "oynatıcı", "efekt", "çerçeve", "ilerleme", "renk", "120", "ekran", "twilight", "pinkie")) {
+                if (matchesSearch("eski mod", "klasik", "görünüm", "alt", "gezinme", "dock", "hap", "breeze", "widget", "ana sayfa", "kaldığın", "devam", "özelleştirme", "tema", "galeri", "ikon", "logo", "kimlik", "hızlı erişim", "oynatıcı", "efekt", "çerçeve", "ilerleme", "renk", "120", "ekran", "twilight", "pinkie")) {
                     Spacer(Modifier.height(14.dp))
                     PhoneSettingsCard {
                         SettingsToggle(
@@ -566,6 +613,17 @@ fun SettingsScreen(
                                     title = CustomizationCategory.PLAYER_AND_VISUALS.title,
                                     subtitle = CustomizationCategory.PLAYER_AND_VISUALS.subtitle,
                                     onClick = { onNavigateCustomization(CustomizationCategory.PLAYER_AND_VISUALS) }
+                                )
+                            }
+                        }
+                        if (matchesSearch("alt", "gezinme", "çubuk", "menü", "sekme", "dock", "hap", "mini oynatıcı", "görünüm")) {
+                            add {
+                                PhoneCategoryRow(
+                                    icon = Icons.Default.ViewDay,
+                                    badgeColor = Color(0xFF14B8A6),
+                                    title = "Alt Gezinme Stili",
+                                    subtitle = "Seçili: ${navBarStyle.title}",
+                                    onClick = { showNavBarStylePicker = true }
                                 )
                             }
                         }

@@ -1,5 +1,11 @@
 package org.kde.plasmawave
 
+import org.kde.plasmawave.ui.components.NavBarStyle
+import org.kde.plasmawave.ui.components.NavBarDestination
+import org.kde.plasmawave.ui.components.NavBarNowPlaying
+import org.kde.plasmawave.ui.components.DockBottomBar
+import org.kde.plasmawave.ui.components.PillBottomBar
+import org.kde.plasmawave.ui.components.CenterBottomBar
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -123,6 +129,7 @@ class MainActivity : ComponentActivity() {
             val legacyUiMode by viewModel.legacyUiMode.collectAsState()
             val ambientBackgroundEnabled by viewModel.ambientBackgroundEnabled.collectAsState()
             val ambientBackdropStyle by viewModel.ambientBackdropStyle.collectAsState()
+            val navBarStyle by viewModel.navBarStyle.collectAsState()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
             val hasCurrentEntry by remember {
                 viewModel.playbackManager.overview
@@ -299,36 +306,75 @@ class MainActivity : ComponentActivity() {
                             containerColor = if (ambientBackgroundEnabled) Color.Transparent else MaterialTheme.colorScheme.background,
                             contentColor = MaterialTheme.colorScheme.onBackground,
                             bottomBar = {
-                                Column {
-                                    AnimatedVisibility(
-                                        visible = hasCurrentEntry,
-                                        enter = slideInVertically(initialOffsetY = { it }),
-                                        exit = slideOutVertically(targetOffsetY = { it })
-                                    ) {
-                                        LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() })
-                                    }
-                                    NavigationBar(
-                                        containerColor = if (colors.legacyUiMode) colors.card else MaterialTheme.colorScheme.surface,
-                                        tonalElevation = 0.dp
-                                    ) {
-                                        listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
-                                            NavigationBarItem(
-                                                selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
-                                                onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
-                                                icon = { Icon(screen.icon, contentDescription = screen.title) },
-                                                label = { Text(screen.title, maxLines = 1) },
-                                                colors = NavigationBarItemDefaults.colors(
-                                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                                    unselectedIconColor = colors.textSecondary,
-                                                    unselectedTextColor = colors.textSecondary,
-                                                    indicatorColor = if (colors.legacyUiMode) {
-                                                colors.border
-                                            } else {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = CALM_NAV_INDICATOR_ALPHA)
-                                            }
+                                val tabs = listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings)
+                                fun destination(screen: Screen) = NavBarDestination(
+                                    label = screen.title,
+                                    icon = screen.icon,
+                                    selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
+                                    onClick = { currentScreen = screen; currentSubScreen = SubScreen.None }
+                                )
+                                val floatingMiniPlayer: (@Composable () -> Unit)? =
+                                    if (hasCurrentEntry) ({ LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() }, embedded = true) }) else null
+                                when (navBarStyle) {
+                                    NavBarStyle.DOCK -> DockBottomBar(
+                                        destinations = tabs.map(::destination),
+                                        miniPlayer = floatingMiniPlayer
+                                    )
+                                    NavBarStyle.PILL -> PillBottomBar(
+                                        destinations = tabs.map(::destination),
+                                        miniPlayer = floatingMiniPlayer
+                                    )
+                                    NavBarStyle.CENTER -> {
+                                        val playerOverview by viewModel.playbackManager.overview.collectAsState()
+                                        val entry = playerOverview.currentEntry
+                                        CenterBottomBar(
+                                            leading = listOf(destination(Screen.Home), destination(Screen.Library)),
+                                            trailing = listOf(destination(Screen.Search), destination(Screen.Settings)),
+                                            // Queue stays reachable from the full player the center button opens.
+                                            centerFallback = destination(Screen.Queue),
+                                            nowPlaying = entry?.let {
+                                                NavBarNowPlaying(
+                                                    title = it.track.title,
+                                                    artworkUrl = it.track.artworkUrl,
+                                                    isPlaying = playerOverview.isPlaying,
+                                                    onOpen = { fullPlayerController.open() }
                                                 )
-                                            )
+                                            }
+                                        )
+                                    }
+                                    NavBarStyle.CLASSIC -> {
+                                        Column {
+                                            AnimatedVisibility(
+                                                visible = hasCurrentEntry,
+                                                enter = slideInVertically(initialOffsetY = { it }),
+                                                exit = slideOutVertically(targetOffsetY = { it })
+                                            ) {
+                                                LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() })
+                                            }
+                                            NavigationBar(
+                                                containerColor = if (colors.legacyUiMode) colors.card else MaterialTheme.colorScheme.surface,
+                                                tonalElevation = 0.dp
+                                            ) {
+                                                listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
+                                                    NavigationBarItem(
+                                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
+                                                        onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
+                                                        icon = { Icon(screen.icon, contentDescription = screen.title) },
+                                                        label = { Text(screen.title, maxLines = 1) },
+                                                        colors = NavigationBarItemDefaults.colors(
+                                                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                                            unselectedIconColor = colors.textSecondary,
+                                                            unselectedTextColor = colors.textSecondary,
+                                                            indicatorColor = if (colors.legacyUiMode) {
+                                                        colors.border
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primary.copy(alpha = CALM_NAV_INDICATOR_ALPHA)
+                                                    }
+                                                        )
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -475,7 +521,7 @@ private fun JamControlBlockedDialog(
 }
 
 @Composable
-private fun LiveMiniPlayer(viewModel: MainViewModel, onClick: () -> Unit) {
+private fun LiveMiniPlayer(viewModel: MainViewModel, onClick: () -> Unit, embedded: Boolean = false) {
     val state by viewModel.playbackManager.overview.collectAsState()
     val jamState by viewModel.jamState.collectAsState()
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
@@ -512,7 +558,8 @@ private fun LiveMiniPlayer(viewModel: MainViewModel, onClick: () -> Unit) {
         },
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        dynamicColorEnabled = dynamicColorEnabled
+        dynamicColorEnabled = dynamicColorEnabled,
+        embedded = embedded
     )
 }
 

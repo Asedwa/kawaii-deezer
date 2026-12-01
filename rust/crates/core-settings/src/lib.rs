@@ -95,6 +95,8 @@ pub struct Settings {
     pub dynamic_color_enabled: bool,
     pub swipe_to_skip: bool,
     pub seekbar_style: String,
+    /// Bottom navigation layout id; always one of [`NAV_BAR_STYLES`] (see [`normalize_nav_bar_style`]).
+    pub nav_bar_style: String,
     pub album_frame: String,
     pub header_logo_style: String,
     pub home_feed_type: String,
@@ -128,6 +130,7 @@ impl Default for Settings {
             dynamic_color_enabled: true,
             swipe_to_skip: true,
             seekbar_style: "CLASSIC".into(),
+            nav_bar_style: "CLASSIC".into(),
             album_frame: "MODERN_ROUNDED".into(),
             header_logo_style: "ORIGINAL".into(),
             home_feed_type: "FOR_YOU".into(),
@@ -161,6 +164,7 @@ mod keys {
     pub const DYNAMIC_COLOR_ENABLED: &str = "ui.dynamic_color_enabled";
     pub const SWIPE_TO_SKIP: &str = "ui.swipe_to_skip";
     pub const SEEKBAR_STYLE: &str = "ui.seekbar_style";
+    pub const NAV_BAR_STYLE: &str = "ui.nav_bar_style";
     pub const ALBUM_FRAME: &str = "ui.album_frame";
     pub const HEADER_LOGO_STYLE: &str = "ui.header_logo_style";
     pub const HOME_FEED_TYPE: &str = "ui.home_feed_type";
@@ -244,6 +248,8 @@ impl SettingsService {
                 .filter(|s| !s.trim().is_empty())
                 .map(str::to_owned)
                 .unwrap_or(d.seekbar_style),
+            nav_bar_style: normalize_nav_bar_style(get(keys::NAV_BAR_STYLE).unwrap_or(""))
+                .to_owned(),
             album_frame: get(keys::ALBUM_FRAME)
                 .filter(|s| !s.trim().is_empty())
                 .map(str::to_owned)
@@ -344,7 +350,7 @@ impl SettingsService {
         let hold_secs = s.home_edit_hold_seconds.clamp(3, 10).to_string();
         let local_filter_short = s.local_filter_short_tracks.to_string();
 
-        let entries: [(&str, Option<&str>); 28] = [
+        let entries: [(&str, Option<&str>); 29] = [
             (keys::THEME, Some(&s.theme_id)),
             (keys::LANGUAGE, Some(s.language.as_key())),
             (keys::DEV_FIXTURES, Some(&dev_fixtures)),
@@ -358,6 +364,10 @@ impl SettingsService {
             (keys::DYNAMIC_COLOR_ENABLED, Some(&dynamic_color)),
             (keys::SWIPE_TO_SKIP, Some(&swipe_to_skip)),
             (keys::SEEKBAR_STYLE, Some(&s.seekbar_style)),
+            (
+                keys::NAV_BAR_STYLE,
+                Some(normalize_nav_bar_style(&s.nav_bar_style)),
+            ),
             (keys::ALBUM_FRAME, Some(&s.album_frame)),
             (keys::HEADER_LOGO_STYLE, Some(&s.header_logo_style)),
             (keys::HOME_FEED_TYPE, Some(&s.home_feed_type)),
@@ -403,6 +413,20 @@ impl SettingsService {
 }
 
 /// Validates `#RRGGBB` hex color strings.
+/// Bottom navigation layouts the app can draw. `CLASSIC` is the original bar + mini player.
+pub const NAV_BAR_STYLES: [&str; 4] = ["CLASSIC", "DOCK", "PILL", "CENTER"];
+
+/// Maps a stored or requested nav bar style to a known id, falling back to `CLASSIC`
+/// so an unknown or empty value never reaches the UI.
+pub fn normalize_nav_bar_style(style: &str) -> &'static str {
+    let trimmed = style.trim();
+    NAV_BAR_STYLES
+        .iter()
+        .copied()
+        .find(|known| known.eq_ignore_ascii_case(trimmed))
+        .unwrap_or(NAV_BAR_STYLES[0])
+}
+
 pub fn is_valid_hex_color(color: &str) -> bool {
     let Some(hex) = color.strip_prefix('#') else {
         return false;

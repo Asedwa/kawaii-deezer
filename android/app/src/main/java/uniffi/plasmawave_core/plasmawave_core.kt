@@ -6569,6 +6569,7 @@ data class FfiSettings (
     var `dynamicColorEnabled`: kotlin.Boolean, 
     var `swipeToSkip`: kotlin.Boolean, 
     var `seekbarStyle`: kotlin.String, 
+    var `navBarStyle`: kotlin.String, 
     var `albumFrame`: kotlin.String, 
     var `headerLogoStyle`: kotlin.String, 
     var `homeFeedType`: kotlin.String, 
@@ -6611,6 +6612,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -6640,6 +6642,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.allocationSize(value.`dynamicColorEnabled`) +
             FfiConverterBoolean.allocationSize(value.`swipeToSkip`) +
             FfiConverterString.allocationSize(value.`seekbarStyle`) +
+            FfiConverterString.allocationSize(value.`navBarStyle`) +
             FfiConverterString.allocationSize(value.`albumFrame`) +
             FfiConverterString.allocationSize(value.`headerLogoStyle`) +
             FfiConverterString.allocationSize(value.`homeFeedType`) +
@@ -6671,6 +6674,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.write(value.`dynamicColorEnabled`, buf)
             FfiConverterBoolean.write(value.`swipeToSkip`, buf)
             FfiConverterString.write(value.`seekbarStyle`, buf)
+            FfiConverterString.write(value.`navBarStyle`, buf)
             FfiConverterString.write(value.`albumFrame`, buf)
             FfiConverterString.write(value.`headerLogoStyle`, buf)
             FfiConverterString.write(value.`homeFeedType`, buf)

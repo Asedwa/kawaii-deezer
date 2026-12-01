@@ -1,0 +1,298 @@
+package org.kde.plasmawave.ui.components
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.theme.LocalPlasmaColors
+
+/**
+ * Bottom navigation layouts. The id list and the fallback for unknown values live in Rust
+ * (`core_settings::NAV_BAR_STYLES` / `normalize_nav_bar_style`); this enum only adds labels.
+ */
+enum class NavBarStyle(val id: String, val title: String, val subtitle: String) {
+    CLASSIC("CLASSIC", "Klasik", "Tam genişlikte çubuk ve üstünde mini oynatıcı"),
+    DOCK("DOCK", "Yüzen cam dock", "Mini oynatıcı ve sekmeler tek yuvarlak kutuda"),
+    PILL("PILL", "Yüzen hap", "Ortada ikonlu hap, seçili sekme adıyla genişler"),
+    CENTER("CENTER", "Ortada çalan şarkı", "Çalan şarkının kapağı sekmelerin ortasında");
+
+    companion object {
+        fun fromId(id: String): NavBarStyle = entries.firstOrNull { it.id == id } ?: CLASSIC
+    }
+}
+
+/** One bottom-bar destination as drawn by the floating styles. */
+data class NavBarDestination(
+    val label: String,
+    val icon: ImageVector,
+    val selected: Boolean,
+    val onClick: () -> Unit
+)
+
+/** Now-playing info the CENTER style needs; null when nothing is loaded. */
+data class NavBarNowPlaying(
+    val title: String,
+    val artworkUrl: String?,
+    val isPlaying: Boolean,
+    val onOpen: () -> Unit
+)
+
+@Composable
+private fun floatingBarColor(): Color =
+    if (LocalPlasmaColors.current.legacyUiMode) LocalPlasmaColors.current.card
+    else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+
+@Composable
+private fun floatingBarBorder(): BorderStroke = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+
+/** A: mini player and tabs inside one floating rounded glass container. */
+@Composable
+fun DockBottomBar(
+    destinations: List<NavBarDestination>,
+    miniPlayer: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            .shadow(14.dp, RoundedCornerShape(28.dp)),
+        shape = RoundedCornerShape(28.dp),
+        color = floatingBarColor(),
+        border = floatingBarBorder()
+    ) {
+        Column(modifier = Modifier.animateContentSize()) {
+            if (miniPlayer != null) {
+                Box(modifier = Modifier.padding(top = 2.dp)) { miniPlayer() }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(64.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                destinations.forEach { destination ->
+                    LabeledNavItem(destination, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** B: mini player as its own floating card above a centered icon pill. */
+@Composable
+fun PillBottomBar(
+    destinations: List<NavBarDestination>,
+    miniPlayer: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (miniPlayer != null) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .shadow(10.dp, RoundedCornerShape(18.dp)),
+                shape = RoundedCornerShape(18.dp),
+                color = floatingBarColor(),
+                border = floatingBarBorder()
+            ) { miniPlayer() }
+            Spacer(Modifier.height(10.dp))
+        }
+        Surface(
+            modifier = Modifier.shadow(14.dp, CircleShape),
+            shape = CircleShape,
+            color = floatingBarColor(),
+            border = floatingBarBorder()
+        ) {
+            Row(
+                modifier = Modifier.height(60.dp).padding(horizontal = 8.dp).animateContentSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                destinations.forEach { destination -> PillNavItem(destination) }
+            }
+        }
+    }
+}
+
+/**
+ * C: tabs with the playing track's artwork raised in the middle; tapping it opens the player.
+ * With nothing playing, [centerFallback] takes the middle slot as a normal tab.
+ */
+@Composable
+fun CenterBottomBar(
+    leading: List<NavBarDestination>,
+    trailing: List<NavBarDestination>,
+    centerFallback: NavBarDestination,
+    nowPlaying: NavBarNowPlaying?,
+    modifier: Modifier = Modifier
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = if (LocalPlasmaColors.current.legacyUiMode) LocalPlasmaColors.current.card else MaterialTheme.colorScheme.surface
+    ) {
+        Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                leading.forEach { LabeledNavItem(it, modifier = Modifier.weight(1f)) }
+                if (nowPlaying == null) {
+                    LabeledNavItem(centerFallback, modifier = Modifier.weight(1f))
+                } else {
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .offset(y = (-14).dp)
+                                .size(64.dp)
+                                .shadow(12.dp, CircleShape)
+                                .clip(CircleShape)
+                                .border(3.dp, accent, CircleShape)
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Oynatıcıyı aç",
+                                    onClick = nowPlaying.onOpen
+                                )
+                                .semantics { contentDescription = "Çalan şarkı: ${nowPlaying.title}" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ArtworkImage(
+                                url = nowPlaying.artworkUrl,
+                                modifier = Modifier.size(64.dp),
+                                shape = CircleShape,
+                                sizeHint = 64.dp
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    if (nowPlaying.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                trailing.forEach { LabeledNavItem(it, modifier = Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabeledNavItem(destination: NavBarDestination, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val color = if (destination.selected) accent else LocalPlasmaColors.current.textSecondary
+    Column(
+        modifier = modifier
+            .height(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Tab, onClick = destination.onClick)
+            .semantics { selected = destination.selected },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(52.dp)
+                .height(30.dp)
+                .background(if (destination.selected) accent.copy(alpha = 0.18f) else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(destination.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            destination.label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (destination.selected) FontWeight.Bold else FontWeight.Medium),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun PillNavItem(destination: NavBarDestination) {
+    val accent = MaterialTheme.colorScheme.primary
+    val onAccent = MaterialTheme.colorScheme.onPrimary
+    Row(
+        modifier = Modifier
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(if (destination.selected) accent else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = destination.onClick)
+            .semantics {
+                selected = destination.selected
+                contentDescription = destination.label
+            }
+            .padding(horizontal = if (destination.selected) 14.dp else 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            destination.icon,
+            contentDescription = null,
+            tint = if (destination.selected) onAccent else LocalPlasmaColors.current.textSecondary,
+            modifier = Modifier.size(22.dp)
+        )
+        if (destination.selected) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                destination.label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = onAccent,
+                maxLines = 1
+            )
+        }
+    }
+}

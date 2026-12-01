@@ -321,6 +321,7 @@ pub struct FfiSettings {
     pub dynamic_color_enabled: bool,
     pub swipe_to_skip: bool,
     pub seekbar_style: String,
+    pub nav_bar_style: String,
     pub album_frame: String,
     pub header_logo_style: String,
     pub home_feed_type: String,
@@ -354,6 +355,7 @@ impl From<Settings> for FfiSettings {
             dynamic_color_enabled: s.dynamic_color_enabled,
             swipe_to_skip: s.swipe_to_skip,
             seekbar_style: s.seekbar_style,
+            nav_bar_style: s.nav_bar_style,
             album_frame: s.album_frame,
             header_logo_style: s.header_logo_style,
             home_feed_type: s.home_feed_type,
@@ -2548,6 +2550,8 @@ impl PlasmaWaveCore {
             s.dynamic_color_enabled = settings.dynamic_color_enabled;
             s.swipe_to_skip = settings.swipe_to_skip;
             s.seekbar_style = settings.seekbar_style.clone();
+            s.nav_bar_style =
+                core_settings::normalize_nav_bar_style(&settings.nav_bar_style).to_owned();
             s.album_frame = settings.album_frame.clone();
             s.header_logo_style = settings.header_logo_style.clone();
             s.home_feed_type = settings.home_feed_type.clone();
