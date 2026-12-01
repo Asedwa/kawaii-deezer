@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
@@ -46,7 +45,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -74,11 +72,9 @@ import org.kde.plasmawave.lyrics.LyricsRepository
 import org.kde.plasmawave.lyrics.LyricsState
 import org.kde.plasmawave.player.PlaybackProgress
 import org.kde.plasmawave.player.PlayerUiState
-import org.kde.plasmawave.theme.DynamicThemeHelper
 import org.kde.plasmawave.theme.ExtractedArtworkColors
 import org.kde.plasmawave.theme.LocalPlasmaColors
 import uniffi.plasmawave_core.FfiRepeatMode
-import uniffi.plasmawave_core.computeNowPlayingGlassPalette
 import kotlin.math.roundToInt
 
 /**
@@ -223,9 +219,6 @@ fun FullPlayerSheet(
         playerState.currentEntry?.let { lastEntry = it }
     }
     val colors = LocalPlasmaColors.current
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
-    val bg = MaterialTheme.colorScheme.background
     val context = LocalContext.current
     val progress by progressFlow.collectAsState()
     val coroutineScope = rememberCoroutineScope()
@@ -267,117 +260,21 @@ fun FullPlayerSheet(
         }
     }
 
-    var extractedColors by remember(resolvedArtworkUrl, dynamicColorEnabled, colors.legacyUiMode) {
-        mutableStateOf(
-            if (dynamicColorEnabled) {
-                DynamicThemeHelper.getCachedColors(resolvedArtworkUrl, calmMode = !colors.legacyUiMode)
-            } else null
-        )
-    }
-    LaunchedEffect(resolvedArtworkUrl, dynamicColorEnabled, colors.legacyUiMode) {
-        val artUrl = resolvedArtworkUrl
-        if (dynamicColorEnabled && !artUrl.isNullOrBlank()) {
-            if (extractedColors == null) {
-                extractedColors = DynamicThemeHelper.extractColors(
-                    context = context,
-                    url = artUrl,
-                    calmMode = !colors.legacyUiMode
-                )
-            }
-        } else {
-            extractedColors = null
-        }
-    }
-
-    val targetTopColor = if (dynamicColorEnabled && extractedColors != null) {
-        extractedColors!!.backgroundTop
-    } else if (colors.legacyUiMode) {
-        Color(androidx.core.graphics.ColorUtils.blendARGB(bg.toArgb(), primary.toArgb(), 0.25f))
-    } else {
-        bg
-    }
-
-    val targetBottomColor = if (dynamicColorEnabled && extractedColors != null) {
-        extractedColors!!.backgroundBottom
-    } else {
-        bg
-    }
-
-    val effectiveAccent = if (dynamicColorEnabled && extractedColors != null) {
-        extractedColors!!.accent
-    } else {
-        primary
-    }
-
-    val targetSecondaryColor = if (dynamicColorEnabled && extractedColors != null) {
-        extractedColors!!.dominant
-    } else {
-        secondary
-    }
-
-    // Pure-Rust palette computation (invoked once per track/theme/setting change, zero per-frame FFI)
-    val glassPalette = remember(
-        targetTopColor,
-        targetBottomColor,
-        effectiveAccent,
-        targetSecondaryColor,
-        bg,
-        ambientBackgroundEnabled
-    ) {
-        computeNowPlayingGlassPalette(
-            topArgb = targetTopColor.toArgb().toUInt(),
-            bottomArgb = targetBottomColor.toArgb().toUInt(),
-            accentArgb = effectiveAccent.toArgb().toUInt(),
-            secondaryArgb = targetSecondaryColor.toArgb().toUInt(),
-            themeBgArgb = bg.toArgb().toUInt(),
-            ambientEnabled = ambientBackgroundEnabled
-        )
-    }
-
-    val animBaseBackdrop by animateColorAsState(
-        targetValue = Color(glassPalette.baseBackdropArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animBaseBackdrop"
+    val glassTheme = rememberArtworkGlassTheme(
+        artworkUrl = resolvedArtworkUrl,
+        dynamicColorEnabled = dynamicColorEnabled,
+        ambientBackgroundEnabled = ambientBackgroundEnabled
     )
-    val animBeamPrimary by animateColorAsState(
-        targetValue = Color(glassPalette.beamPrimaryArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animBeamPrimary"
-    )
-    val animBeamSecondary by animateColorAsState(
-        targetValue = Color(glassPalette.beamSecondaryArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animBeamSecondary"
-    )
-    val animVeilTop by animateColorAsState(
-        targetValue = Color(glassPalette.veilTopArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animVeilTop"
-    )
-    val animVeilMid by animateColorAsState(
-        targetValue = Color(glassPalette.veilMidArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animVeilMid"
-    )
-    val animVeilBottom by animateColorAsState(
-        targetValue = Color(glassPalette.veilBottomArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animVeilBottom"
-    )
-
-    val glassSurfaceColor = Color(glassPalette.glassSurfaceArgb.toInt())
-    val glassSurfaceActiveColor = Color(glassPalette.glassSurfaceActiveArgb.toInt())
-    val glassBorderColor = Color(glassPalette.glassBorderArgb.toInt())
-    val textPrimaryColor = Color(glassPalette.textPrimaryArgb.toInt())
-    val textSecondaryColor = Color(glassPalette.textSecondaryArgb.toInt())
-
-    val screenBrush = remember(animVeilTop, animVeilMid, animVeilBottom) {
-        Brush.verticalGradient(
-            0.0f to animVeilTop,
-            0.52f to animVeilMid,
-            1.0f to animVeilBottom
-        )
-    }
+    val effectiveAccent = glassTheme.accent
+    val animBaseBackdrop = glassTheme.baseBackdrop
+    val animBeamPrimary = glassTheme.beamPrimary
+    val animBeamSecondary = glassTheme.beamSecondary
+    val glassSurfaceColor = glassTheme.glassSurface
+    val glassSurfaceActiveColor = glassTheme.glassSurfaceActive
+    val glassBorderColor = glassTheme.glassBorder
+    val textPrimaryColor = glassTheme.textPrimary
+    val textSecondaryColor = glassTheme.textSecondary
+    val screenBrush = glassTheme.veilBrush
 
     val totalTracks = playerState.queueSnapshot?.entries?.size ?: 1
     val currentTrackIndex = (playerState.queueSnapshot?.currentIndex?.toInt() ?: 0) + 1
@@ -485,14 +382,14 @@ fun FullPlayerSheet(
             )
             .background(animBaseBackdrop)
     ) {
-        if (ambientBackgroundEnabled && glassPalette.beamIntensity > 0f) {
+        if (ambientBackgroundEnabled && glassTheme.beamIntensity > 0f) {
             AmbientBackdropLayer(
                 style = ambientBackdropStyle,
                 paused = !sheetController.isActive,
                 primaryOverride = animBeamPrimary,
                 secondaryOverride = animBeamSecondary,
                 backgroundOverride = animBaseBackdrop,
-                intensityMultiplier = glassPalette.beamIntensity,
+                intensityMultiplier = glassTheme.beamIntensity,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
