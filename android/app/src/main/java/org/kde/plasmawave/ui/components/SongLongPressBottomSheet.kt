@@ -37,7 +37,8 @@ fun SongLongPressBottomSheet(
     sleepTimerSummary: String? = null,
     onSleepTimer: () -> Unit = {},
     customModActions: List<FfiModInfo> = emptyList(),
-    onExecuteModAction: (FfiModInfo, FfiTrack) -> Unit = { _, _ -> }
+    onExecuteModAction: (FfiModInfo, FfiTrack) -> Unit = { _, _ -> },
+    onCopyAlbumTheme: ((FfiTrack) -> Unit)? = null
 ) {
     if (track == null) return
     val colors = LocalPlasmaColors.current
@@ -83,6 +84,9 @@ fun SongLongPressBottomSheet(
                 trailingText = sleepTimerSummary,
                 highlight = sleepTimerSummary != null
             ) { onSleepTimer(); onDismiss() }
+            onCopyAlbumTheme?.let { copy ->
+                MenuAction(Icons.Default.Palette, "Albüm teması rengini kopyala") { copy(track); onDismiss() }
+            }
             customModActions.forEach { mod ->
                 MenuAction(Icons.Default.Extension, mod.name) { onExecuteModAction(mod, track); onDismiss() }
             }

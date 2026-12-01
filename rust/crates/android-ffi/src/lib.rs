@@ -4329,6 +4329,98 @@ pub fn compute_now_playing_glass_palette(
     }
 }
 
+/// Minimum contrast between the accent and the theme background/card surfaces.
+const ALBUM_THEME_ACCENT_MIN_CONTRAST: f32 = 3.0;
+
+fn argb_to_hex(argb: u32) -> String {
+    format!("#{:06X}", argb & 0x00FF_FFFF)
+}
+
+/// Composites a translucent ARGB color over an opaque surface.
+fn composite_over(surface_argb: u32, overlay_argb: u32) -> u32 {
+    let alpha = ((overlay_argb >> 24) & 0xFF) as f32 / 255.0;
+    blend_argb(
+        surface_argb | 0xFF00_0000,
+        overlay_argb | 0xFF00_0000,
+        alpha,
+    )
+}
+
+/// Moves the accent's OKLCH lightness away from the surfaces until it reaches
+/// [`ALBUM_THEME_ACCENT_MIN_CONTRAST`] against both, keeping hue and chroma.
+fn readable_accent(accent_argb: u32, background_argb: u32, card_argb: u32) -> u32 {
+    let min_contrast =
+        |argb: u32| contrast_ratio(argb, background_argb).min(contrast_ratio(argb, card_argb));
+    if min_contrast(accent_argb) >= ALBUM_THEME_ACCENT_MIN_CONTRAST {
+        return accent_argb | 0xFF00_0000;
+    }
+    let base = argb_to_oklch(accent_argb);
+    let lighten = relative_luminance(background_argb) < 0.34;
+    let mut best = accent_argb | 0xFF00_0000;
+    let mut best_contrast = min_contrast(best);
+    for step in 1..=12 {
+        let delta = step as f32 * 0.05;
+        let l = if lighten {
+            base.l + delta
+        } else {
+            base.l - delta
+        }
+        .clamp(0.0, 1.0);
+        let candidate = oklch_to_argb(Oklch { l, ..base }) | 0xFF00_0000;
+        let contrast = min_contrast(candidate);
+        if contrast > best_contrast {
+            best = candidate;
+            best_contrast = contrast;
+        }
+        if contrast >= ALBUM_THEME_ACCENT_MIN_CONTRAST {
+            break;
+        }
+    }
+    best
+}
+
+/// Turns the Now Playing artwork palette into a saveable custom theme named
+/// `name`. Inputs are the same artwork colors the Now Playing screen uses, so
+/// the theme matches what the user sees: the veil-tinted backdrop becomes the
+/// background, the glass surface the card color, and accent/text are made
+/// readable on both.
+#[uniffi::export]
+pub fn custom_theme_from_artwork(
+    name: String,
+    top_argb: u32,
+    bottom_argb: u32,
+    accent_argb: u32,
+    secondary_argb: u32,
+    theme_bg_argb: u32,
+    ambient_enabled: bool,
+) -> FfiCustomThemeSpec {
+    let palette = compute_now_playing_glass_palette(
+        top_argb,
+        bottom_argb,
+        accent_argb,
+        secondary_argb,
+        theme_bg_argb,
+        ambient_enabled,
+    );
+    let background = composite_over(palette.base_backdrop_argb, palette.veil_mid_argb);
+    let card = composite_over(background, palette.glass_surface_argb);
+    let accent = readable_accent(accent_argb, background, card);
+    let (text, _, _) = pick_foreground_pair(background, accent);
+    let trimmed = name.trim();
+    FfiCustomThemeSpec {
+        id: format!("custom.album.{:x}", now_epoch_ms()),
+        name: if trimmed.is_empty() {
+            "Albüm Teması".to_string()
+        } else {
+            trimmed.to_string()
+        },
+        background_hex: argb_to_hex(background),
+        card_hex: argb_to_hex(card),
+        accent_hex: argb_to_hex(accent),
+        text_hex: argb_to_hex(text),
+    }
+}
+
 fn extract_numeric_id(input: &str) -> Option<String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
@@ -4360,6 +4452,32 @@ fn extract_numeric_id(input: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn album_theme_is_named_and_readable() {
+        let spec = custom_theme_from_artwork(
+            "  Veridis Quo ".into(),
+            0xFF2A_1F4D,
+            0xFF0B_0A14,
+            0xFF3A_2E6E,
+            0xFFC0_6040,
+            0xFF14_1224,
+            false,
+        );
+        assert_eq!(spec.name, "Veridis Quo");
+        assert!(spec.id.starts_with("custom.album."));
+        let parse = |hex: &str| 0xFF00_0000 | u32::from_str_radix(&hex[1..], 16).unwrap();
+        let bg = parse(&spec.background_hex);
+        let card = parse(&spec.card_hex);
+        let accent = parse(&spec.accent_hex);
+        let text = parse(&spec.text_hex);
+        assert!(contrast_ratio(text, bg) >= 4.5);
+        assert!(contrast_ratio(accent, bg) >= ALBUM_THEME_ACCENT_MIN_CONTRAST);
+        assert!(contrast_ratio(accent, card) >= ALBUM_THEME_ACCENT_MIN_CONTRAST);
+
+        let unnamed = custom_theme_from_artwork(" ".into(), 0, 0, 0, 0, 0xFF14_1224, true);
+        assert_eq!(unnamed.name, "Albüm Teması");
+    }
 
     #[test]
     fn core_initialization_and_basic_flows() {

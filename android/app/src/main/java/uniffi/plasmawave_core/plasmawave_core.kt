@@ -1002,6 +1002,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1305,6 +1307,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_now_playing_glass_palette(`topArgb`: Int,`bottomArgb`: Int,`accentArgb`: Int,`secondaryArgb`: Int,`themeBgArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_custom_theme_from_artwork(`name`: RustBuffer.ByValue,`topArgb`: Int,`bottomArgb`: Int,`accentArgb`: Int,`secondaryArgb`: Int,`themeBgArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_derive_custom_theme_surfaces(`accentArgb`: Int,`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,`intensity`: Float,`depth`: Float,`contrast`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_extract_artwork_colors(`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`calmMode`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1432,6 +1436,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_func_compute_ambient_backdrop_styled(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_custom_theme_from_artwork(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_derive_custom_theme_surfaces(
     ): Short
@@ -1740,6 +1746,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette() != 20312.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_custom_theme_from_artwork() != 49085.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_derive_custom_theme_surfaces() != 15943.toShort()) {
@@ -8894,6 +8903,22 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_compute_now_playing_glass_palette(
         FfiConverterUInt.lower(`topArgb`),FfiConverterUInt.lower(`bottomArgb`),FfiConverterUInt.lower(`accentArgb`),FfiConverterUInt.lower(`secondaryArgb`),FfiConverterUInt.lower(`themeBgArgb`),FfiConverterBoolean.lower(`ambientEnabled`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Turns the Now Playing artwork palette into a saveable custom theme named
+         * `name`. Inputs are the same artwork colors the Now Playing screen uses, so
+         * the theme matches what the user sees: the veil-tinted backdrop becomes the
+         * background, the glass surface the card color, and accent/text are made
+         * readable on both.
+         */ fun `customThemeFromArtwork`(`name`: kotlin.String, `topArgb`: kotlin.UInt, `bottomArgb`: kotlin.UInt, `accentArgb`: kotlin.UInt, `secondaryArgb`: kotlin.UInt, `themeBgArgb`: kotlin.UInt, `ambientEnabled`: kotlin.Boolean): FfiCustomThemeSpec {
+            return FfiConverterTypeFfiCustomThemeSpec.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_custom_theme_from_artwork(
+        FfiConverterString.lower(`name`),FfiConverterUInt.lower(`topArgb`),FfiConverterUInt.lower(`bottomArgb`),FfiConverterUInt.lower(`accentArgb`),FfiConverterUInt.lower(`secondaryArgb`),FfiConverterUInt.lower(`themeBgArgb`),FfiConverterBoolean.lower(`ambientEnabled`),_status)
 }
     )
     }

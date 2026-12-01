@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,7 @@ import uniffi.plasmawave_core.FfiSettings
 import uniffi.plasmawave_core.FfiTheme
 import uniffi.plasmawave_core.FfiTrack
 import uniffi.plasmawave_core.FfiTrackListeningStat
+import uniffi.plasmawave_core.customThemeFromArtwork
 
 const val LOCAL_FAVORITES_ID = "local:favorite_tracks"
 const val DEEZER_FAVORITES_ID = "deezer:loved_tracks"
@@ -1681,6 +1683,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val selectedTrackForMenu: StateFlow<FfiTrack?> = _selectedTrackForMenu.asStateFlow()
     private val _trackMenuContext = MutableStateFlow<TrackMenuContext?>(null)
     val trackMenuContext: StateFlow<TrackMenuContext?> = _trackMenuContext.asStateFlow()
+    private val _trackMenuFromNowPlaying = MutableStateFlow(false)
+    /** True when the open track menu was launched from the Now Playing screen. */
+    val trackMenuFromNowPlaying: StateFlow<Boolean> = _trackMenuFromNowPlaying.asStateFlow()
     private val _playlistRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
     val playlistRevisions = _playlistRevisions.asStateFlow()
     private fun invalidatePlaylist(id: String) {
@@ -2888,14 +2893,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Long-press sheet triggers
-    fun openTrackMenu(track: FfiTrack, playlist: FfiPlaylist? = null, originalIndex: Int = 0) {
+    fun openTrackMenu(
+        track: FfiTrack,
+        playlist: FfiPlaylist? = null,
+        originalIndex: Int = 0,
+        fromNowPlaying: Boolean = false
+    ) {
         _trackMenuContext.value = playlist?.let { TrackMenuContext(it, originalIndex) }
+        _trackMenuFromNowPlaying.value = fromNowPlaying
         _selectedTrackForMenu.value = track
     }
 
     fun closeTrackMenu() {
         _selectedTrackForMenu.value = null
         _trackMenuContext.value = null
+        _trackMenuFromNowPlaying.value = false
+    }
+
+    /**
+     * Saves the Now Playing album palette of [track] as a custom theme named after the song.
+     * Colors come from the same artwork extraction Now Playing uses; the theme mapping is in Rust.
+     */
+    fun copyAlbumThemeAsCustomTheme(
+        track: FfiTrack,
+        calmMode: Boolean,
+        themeBackgroundArgb: Int,
+        ambientEnabled: Boolean
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val artworkUrl = track.artworkUrl
+                ?.takeUnless(org.kde.plasmawave.ui.components.ArtworkResolver::isPlaceholderOrBlank)
+                ?: org.kde.plasmawave.ui.components.ArtworkResolver.getCached(app, track.title, track.artist)
+                ?: org.kde.plasmawave.ui.components.ArtworkResolver.resolve(app, track.title, track.artist)
+            val colors = org.kde.plasmawave.theme.DynamicThemeHelper.extractColors(app, artworkUrl, calmMode)
+            if (colors == null) {
+                _statusMessage.value = "Albüm kapağının renkleri alınamadı"
+                return@launch
+            }
+            val spec = customThemeFromArtwork(
+                name = track.title,
+                topArgb = colors.backgroundTop.toArgb().toUInt(),
+                bottomArgb = colors.backgroundBottom.toArgb().toUInt(),
+                accentArgb = colors.accent.toArgb().toUInt(),
+                secondaryArgb = colors.secondary.toArgb().toUInt(),
+                themeBgArgb = themeBackgroundArgb.toUInt(),
+                ambientEnabled = ambientEnabled
+            ).toUi()
+            saveUserCustomTheme(spec)
+        }
     }
 
     fun isTrackFavorite(track: FfiTrack): Boolean =

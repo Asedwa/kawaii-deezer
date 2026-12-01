@@ -36,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -408,7 +409,7 @@ class MainActivity : ComponentActivity() {
                                 onDismiss = { fullPlayerController.close() },
                                 onAddToPlaylist = { trackForPlaylist = it },
                                 onOpenMenu = { track ->
-                                    viewModel.openTrackMenu(track)
+                                    viewModel.openTrackMenu(track, fromNowPlaying = true)
                                 },
                                 onShowSleepTimer = { showSleepTimerDialog = true },
                                 onArtistClick = { artistName ->
@@ -733,6 +734,10 @@ private fun SongMenuHost(
     val track = selectedTrack ?: return
 
     val menuContext by viewModel.trackMenuContext.collectAsState()
+    val fromNowPlaying by viewModel.trackMenuFromNowPlaying.collectAsState()
+    val ambientBackgroundEnabled by viewModel.ambientBackgroundEnabled.collectAsState()
+    val legacyUiMode = LocalPlasmaColors.current.legacyUiMode
+    val themeBackgroundArgb = MaterialTheme.colorScheme.background.toArgb()
     val customActions by viewModel.customTrackActions.collectAsState()
     val pins by viewModel.pins.collectAsState()
     val deezerUser by viewModel.deezerUser.collectAsState()
@@ -772,7 +777,17 @@ private fun SongMenuHost(
         sleepTimerSummary = sleepTimerState.summaryLabel(),
         onSleepTimer = onShowSleepTimer,
         customModActions = customActions,
-        onExecuteModAction = { mod, t -> viewModel.executeModAction(mod.id, t) }
+        onExecuteModAction = { mod, t -> viewModel.executeModAction(mod.id, t) },
+        onCopyAlbumTheme = if (fromNowPlaying) {
+            { t ->
+                viewModel.copyAlbumThemeAsCustomTheme(
+                    track = t,
+                    calmMode = !legacyUiMode,
+                    themeBackgroundArgb = themeBackgroundArgb,
+                    ambientEnabled = ambientBackgroundEnabled
+                )
+            }
+        } else null
     )
 }
 
