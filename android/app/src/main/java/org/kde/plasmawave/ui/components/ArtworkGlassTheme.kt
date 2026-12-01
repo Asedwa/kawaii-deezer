@@ -84,7 +84,7 @@ fun rememberArtworkGlassTheme(
     }
     val targetBottomColor = extracted?.backgroundBottom ?: bg
     val effectiveAccent = extracted?.accent ?: primary
-    val targetSecondaryColor = extracted?.dominant ?: secondary
+    val targetSecondaryColor = extracted?.secondary ?: secondary
 
     // Pure-Rust palette computation (invoked once per track/theme/setting change, zero per-frame FFI)
     val glassPalette = remember(

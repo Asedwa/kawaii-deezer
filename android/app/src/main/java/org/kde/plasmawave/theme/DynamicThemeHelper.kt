@@ -13,6 +13,7 @@ import uniffi.plasmawave_core.extractArtworkColors
 
 data class ExtractedArtworkColors(
     val dominant: Color,
+    val secondary: Color,
     val backgroundTop: Color,
     val backgroundBottom: Color,
     val accent: Color
@@ -22,7 +23,7 @@ object DynamicThemeHelper {
     private val cache = LruCache<String, ExtractedArtworkColors>(64)
 
     private fun cacheKey(url: String, calmMode: Boolean): String =
-        "$url|${if (calmMode) "calm" else "legacy"}|v2"
+        "$url|${if (calmMode) "calm" else "legacy"}|v3"
 
     fun getCachedColors(url: String?, calmMode: Boolean = true): ExtractedArtworkColors? {
         if (url.isNullOrBlank()) return null
@@ -61,6 +62,7 @@ object DynamicThemeHelper {
                 )
                 val extracted = ExtractedArtworkColors(
                     dominant = Color(rustColors.dominantArgb.toInt()),
+                    secondary = Color(rustColors.secondaryArgb.toInt()),
                     backgroundTop = Color(rustColors.backgroundTopArgb.toInt()),
                     backgroundBottom = Color(rustColors.backgroundBottomArgb.toInt()),
                     accent = Color(rustColors.accentArgb.toInt())

@@ -26,7 +26,7 @@ use core_storage::{
     StoredTrackListeningStat, StoredTrackRecord,
 };
 use core_themes::{
-    argb_to_hsl, blend_argb, hsl_to_argb, hue_distance, lerp_clamped, CustomThemeSpec,
+    argb_to_oklch, blend_argb, hue_distance, oklch_to_argb, CustomThemeSpec, Oklch,
     ThemeManifest, ThemeRegistry,
 };
 use provider_deezer::{DeezerAppConfig, DeezerProvider};
@@ -4044,6 +4044,7 @@ pub fn compute_adaptive_text_palette(
 pub struct FfiExtractedArtworkColors {
     pub dominant_argb: u32,
     pub accent_argb: u32,
+    pub secondary_argb: u32,
     pub background_top_argb: u32,
     pub background_bottom_argb: u32,
 }
@@ -4062,6 +4063,7 @@ pub fn extract_artwork_colors(
     FfiExtractedArtworkColors {
         dominant_argb: colors.dominant_argb,
         accent_argb: colors.accent_argb,
+        secondary_argb: colors.secondary_argb,
         background_top_argb: colors.background_top_argb,
         background_bottom_argb: colors.background_bottom_argb,
     }
@@ -4099,53 +4101,68 @@ pub fn compute_now_playing_glass_palette(
     theme_bg_argb: u32,
     ambient_enabled: bool,
 ) -> FfiNowPlayingGlassPalette {
-    let (top_h, top_s, top_l) = argb_to_hsl(top_argb);
-    let (acc_h, acc_s, acc_l) = argb_to_hsl(accent_argb);
-    let (sec_h, sec_s, sec_l) = argb_to_hsl(secondary_argb);
+    // Perceptual (OKLCH) mapping: chroma and lightness follow the artwork
+    // instead of being forced into a fixed saturated/dark band, so pale
+    // covers stay pastel and different covers keep distinct backdrops.
+    let top = argb_to_oklch(top_argb);
+    let acc = argb_to_oklch(accent_argb);
+    let sec = argb_to_oklch(secondary_argb);
+    const NEUTRAL: f32 = 0.025;
 
-    let base_hue = if top_s >= 0.08 { top_h } else { acc_h };
-    // Soft remaps (not hard clamps) so different artworks keep distinct
-    // saturation/lightness instead of collapsing onto the range limits.
-    let base_sat = if top_s >= 0.08 || acc_s >= 0.08 {
-        lerp_clamped(0.14, 0.52, top_s.max(acc_s * 0.65))
+    let base_l = if ambient_enabled {
+        (top.l * 0.85).clamp(0.17, 0.30)
     } else {
-        top_s.min(0.04)
+        (top.l * 0.92).clamp(0.19, 0.33)
     };
-    let top_light_t = ((top_l - 0.06) / 0.18).clamp(0.0, 1.0);
-    let base_light = if ambient_enabled {
-        lerp_clamped(0.05, 0.11, top_light_t)
-    } else {
-        lerp_clamped(0.07, 0.16, top_light_t)
-    };
-    let tuned_base = hsl_to_argb(base_hue, base_sat, base_light);
-    let base_backdrop_argb = blend_argb(tuned_base, theme_bg_argb, 0.22);
+    let tuned_base = oklch_to_argb(Oklch {
+        l: base_l,
+        c: top.c * 0.9,
+        h: top.h,
+    });
+    let base_backdrop_argb = blend_argb(tuned_base, theme_bg_argb, 0.12);
 
-    let is_monochrome = acc_s < 0.09 && top_s < 0.09 && sec_s < 0.09;
+    let is_monochrome = acc.c < NEUTRAL && top.c < NEUTRAL && sec.c < NEUTRAL;
     let (beam_primary_argb, beam_secondary_argb) = if is_monochrome {
-        (0xFFD8_E4F0, 0xFF8E_A4BE)
+        // Softly tinted silver light, following the artwork's faint hue.
+        (
+            oklch_to_argb(Oklch {
+                l: 0.86,
+                c: acc.c.min(0.015),
+                h: acc.h,
+            }),
+            oklch_to_argb(Oklch {
+                l: 0.64,
+                c: top.c.min(0.02),
+                h: top.h,
+            }),
+        )
     } else {
-        let p_hue = if acc_s >= 0.09 { acc_h } else { top_h };
-        let p_sat = lerp_clamped(0.50, 0.90, acc_s.max(top_s));
-        let p_light = lerp_clamped(0.52, 0.70, (acc_l - 0.45) / 0.35);
-        let primary_beam = hsl_to_argb(p_hue, p_sat, p_light);
-
-        let (s_hue, s_sat, s_light) = if sec_s >= 0.14 && hue_distance(p_hue, sec_h) >= 20.0 {
-            (
-                sec_h,
-                lerp_clamped(0.48, 0.86, sec_s),
-                lerp_clamped(0.50, 0.66, sec_l),
-            )
-        } else if top_s >= 0.14 && hue_distance(p_hue, top_h) >= 18.0 {
-            (top_h, top_s.clamp(0.58, 0.84), 0.58)
-        } else {
-            (
-                (p_hue + 38.0).rem_euclid(360.0),
-                (p_sat * 0.94).clamp(0.56, 0.84),
-                0.58,
-            )
+        let primary_src = if acc.c >= NEUTRAL { acc } else { top };
+        let primary = Oklch {
+            l: primary_src.l.clamp(0.66, 0.80),
+            c: primary_src.c.clamp(0.03, 0.17),
+            h: primary_src.h,
         };
-        let secondary_beam = hsl_to_argb(s_hue, s_sat, s_light);
-        (primary_beam, secondary_beam)
+        let secondary = if sec.c >= NEUTRAL && hue_distance(primary.h, sec.h) >= 25.0 {
+            Oklch {
+                l: sec.l.clamp(0.60, 0.72),
+                c: sec.c.clamp(0.03, 0.16),
+                h: sec.h,
+            }
+        } else if top.c >= NEUTRAL && hue_distance(primary.h, top.h) >= 20.0 {
+            Oklch {
+                l: 0.64,
+                c: (top.c * 1.6).clamp(0.03, 0.15),
+                h: top.h,
+            }
+        } else {
+            Oklch {
+                l: 0.64,
+                c: primary.c * 0.9,
+                h: (primary.h + 35.0).rem_euclid(360.0),
+            }
+        };
+        (oklch_to_argb(primary), oklch_to_argb(secondary))
     };
 
     let beam_intensity = if ambient_enabled { 1.55 } else { 0.0 };

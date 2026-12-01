@@ -5386,6 +5386,7 @@ public object FfiConverterTypeFfiDownloadTask: FfiConverterRustBuffer<FfiDownloa
 data class FfiExtractedArtworkColors (
     var `dominantArgb`: kotlin.UInt, 
     var `accentArgb`: kotlin.UInt, 
+    var `secondaryArgb`: kotlin.UInt, 
     var `backgroundTopArgb`: kotlin.UInt, 
     var `backgroundBottomArgb`: kotlin.UInt
 ) {
@@ -5403,12 +5404,14 @@ public object FfiConverterTypeFfiExtractedArtworkColors: FfiConverterRustBuffer<
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
         )
     }
 
     override fun allocationSize(value: FfiExtractedArtworkColors) = (
             FfiConverterUInt.allocationSize(value.`dominantArgb`) +
             FfiConverterUInt.allocationSize(value.`accentArgb`) +
+            FfiConverterUInt.allocationSize(value.`secondaryArgb`) +
             FfiConverterUInt.allocationSize(value.`backgroundTopArgb`) +
             FfiConverterUInt.allocationSize(value.`backgroundBottomArgb`)
     )
@@ -5416,6 +5419,7 @@ public object FfiConverterTypeFfiExtractedArtworkColors: FfiConverterRustBuffer<
     override fun write(value: FfiExtractedArtworkColors, buf: ByteBuffer) {
             FfiConverterUInt.write(value.`dominantArgb`, buf)
             FfiConverterUInt.write(value.`accentArgb`, buf)
+            FfiConverterUInt.write(value.`secondaryArgb`, buf)
             FfiConverterUInt.write(value.`backgroundTopArgb`, buf)
             FfiConverterUInt.write(value.`backgroundBottomArgb`, buf)
     }
