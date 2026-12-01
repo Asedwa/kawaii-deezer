@@ -12,8 +12,8 @@ android {
         applicationId = "org.kde.plasmawave"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.12.5"
+        versionCode = 31
+        versionName = "0.12.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
