@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::artwork_color::{argb_to_hsl, hue_distance, oklch_to_argb, Oklch};
 use crate::CustomThemeSpec;
 
 static ENTROPY_COUNTER: AtomicU64 = AtomicU64::new(0x9E37_79B9_7F4A_7C15);
@@ -42,42 +43,161 @@ impl Rng {
     }
 }
 
-fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
-    let h = ((h % 360.0) + 360.0) % 360.0;
-    let s = s.clamp(0.0, 1.0);
-    let v = v.clamp(0.0, 1.0);
+fn argb_to_hex(argb: u32) -> String {
+    format!("#{:06X}", argb & 0x00FF_FFFF)
+}
 
-    let c = v * s;
-    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-    let m = v - c;
-
-    let (r1, g1, b1) = if h < 60.0 {
-        (c, x, 0.0)
-    } else if h < 120.0 {
-        (x, c, 0.0)
-    } else if h < 180.0 {
-        (0.0, c, x)
-    } else if h < 240.0 {
-        (0.0, x, c)
-    } else if h < 300.0 {
-        (x, 0.0, c)
-    } else {
-        (c, 0.0, x)
+/// WCAG relative luminance of an opaque ARGB color.
+fn relative_luminance(argb: u32) -> f32 {
+    let channel = |shift: u32| {
+        let c = ((argb >> shift) & 0xFF) as f32 / 255.0;
+        if c <= 0.039_28 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
     };
-
-    let r = ((r1 + m) * 255.0).round().clamp(0.0, 255.0) as u8;
-    let g = ((g1 + m) * 255.0).round().clamp(0.0, 255.0) as u8;
-    let b = ((b1 + m) * 255.0).round().clamp(0.0, 255.0) as u8;
-    (r, g, b)
+    0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
 }
 
-fn rgb_to_hex(r: u8, g: u8, b: u8) -> String {
-    format!("#{r:02X}{g:02X}{b:02X}")
+fn contrast(a: u32, b: u32) -> f32 {
+    let (la, lb) = (relative_luminance(a), relative_luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-fn hsv_hex(h: f32, s: f32, v: f32) -> String {
-    let (r, g, b) = hsv_to_rgb(h, s, v);
-    rgb_to_hex(r, g, b)
+/// Inclusive OKLCH ranges describing one visual archetype.
+#[derive(Debug, Clone, Copy)]
+struct Style {
+    bg_l: (f32, f32),
+    bg_c: (f32, f32),
+    accent_l: (f32, f32),
+    accent_c: (f32, f32),
+    /// Card lightness offset from the background (negative = darker).
+    card_dl: (f32, f32),
+}
+
+/// Dark archetypes: near-black, deep jewel tones, pastel night, earthy,
+/// neon on black and monochrome tinted.
+const DARK_STYLES: [Style; 6] = [
+    // Midnight: almost neutral dark base, vivid accent.
+    Style {
+        bg_l: (0.16, 0.20),
+        bg_c: (0.008, 0.025),
+        accent_l: (0.70, 0.80),
+        accent_c: (0.14, 0.20),
+        card_dl: (0.05, 0.08),
+    },
+    // Jewel: strongly tinted deep background.
+    Style {
+        bg_l: (0.21, 0.28),
+        bg_c: (0.05, 0.09),
+        accent_l: (0.78, 0.86),
+        accent_c: (0.10, 0.16),
+        card_dl: (0.05, 0.08),
+    },
+    // Pastel night: soft dusk base, pastel accent.
+    Style {
+        bg_l: (0.24, 0.30),
+        bg_c: (0.02, 0.045),
+        accent_l: (0.82, 0.89),
+        accent_c: (0.06, 0.10),
+        card_dl: (0.05, 0.07),
+    },
+    // Earthy: muted base, muted accent.
+    Style {
+        bg_l: (0.20, 0.26),
+        bg_c: (0.02, 0.04),
+        accent_l: (0.70, 0.78),
+        accent_c: (0.07, 0.11),
+        card_dl: (0.05, 0.08),
+    },
+    // Neon: very dark base, electric accent.
+    Style {
+        bg_l: (0.09, 0.13),
+        bg_c: (0.0, 0.02),
+        accent_l: (0.80, 0.88),
+        accent_c: (0.18, 0.27),
+        card_dl: (0.06, 0.09),
+    },
+    // Monochrome tinted: accent shares the background hue.
+    Style {
+        bg_l: (0.19, 0.25),
+        bg_c: (0.03, 0.06),
+        accent_l: (0.80, 0.88),
+        accent_c: (0.05, 0.09),
+        card_dl: (0.05, 0.08),
+    },
+];
+
+/// Light archetypes: paper, pastel, crisp white and sand.
+const LIGHT_STYLES: [Style; 4] = [
+    // Paper: warm off-white, confident accent.
+    Style {
+        bg_l: (0.95, 0.975),
+        bg_c: (0.008, 0.02),
+        accent_l: (0.50, 0.60),
+        accent_c: (0.12, 0.18),
+        card_dl: (-0.05, -0.035),
+    },
+    // Pastel: tinted light base.
+    Style {
+        bg_l: (0.91, 0.95),
+        bg_c: (0.03, 0.055),
+        accent_l: (0.52, 0.60),
+        accent_c: (0.12, 0.17),
+        card_dl: (-0.06, -0.04),
+    },
+    // Crisp: near-white, vivid accent.
+    Style {
+        bg_l: (0.975, 0.99),
+        bg_c: (0.0, 0.008),
+        accent_l: (0.52, 0.60),
+        accent_c: (0.18, 0.24),
+        card_dl: (-0.045, -0.03),
+    },
+    // Sand: muted light base, muted accent.
+    Style {
+        bg_l: (0.88, 0.92),
+        bg_c: (0.02, 0.035),
+        accent_l: (0.46, 0.55),
+        accent_c: (0.06, 0.10),
+        card_dl: (-0.06, -0.04),
+    },
+];
+
+/// Index of the monochrome dark style (background hue = accent hue).
+const MONO_STYLE: usize = 5;
+
+/// Last style index (+1, 0 = none) and accent hue, to avoid near-repeats.
+static LAST_STYLE: AtomicU64 = AtomicU64::new(0);
+static LAST_HUE_BITS: AtomicU64 = AtomicU64::new(u64::MAX);
+
+fn pick_style(rng: &mut Rng, count: usize, offset: u64) -> usize {
+    let last = LAST_STYLE.load(Ordering::Relaxed);
+    let mut idx = rng.index(count);
+    if last == offset + idx as u64 + 1 {
+        idx = (idx + 1 + rng.index(count - 1)) % count;
+    }
+    LAST_STYLE.store(offset + idx as u64 + 1, Ordering::Relaxed);
+    idx
+}
+
+fn pick_accent_hue(rng: &mut Rng) -> f32 {
+    let last = LAST_HUE_BITS.load(Ordering::Relaxed);
+    let mut hue = rng.range_f32(0.0, 360.0);
+    if last != u64::MAX {
+        let last_hue = f32::from_bits(last as u32);
+        // Keep consecutive themes at least 60° apart.
+        if hue_distance(hue, last_hue) < 60.0 {
+            hue = (last_hue + rng.range_f32(60.0, 300.0)).rem_euclid(360.0);
+        }
+    }
+    LAST_HUE_BITS.store(u64::from(hue.to_bits()), Ordering::Relaxed);
+    hue
+}
+
+fn range(rng: &mut Rng, (lo, hi): (f32, f32)) -> f32 {
+    rng.range_f32(lo, hi)
 }
 
 fn pick_theme_name(rng: &mut Rng, accent_hue: f32, is_dark: bool) -> String {
@@ -93,7 +213,14 @@ fn pick_theme_name(rng: &mut Rng, accent_hue: f32, is_dark: bool) -> String {
     };
 
     let mood_word = if is_dark {
-        ["Gecesi", "Gölgesi", "Rüyası", "Vakti", "Derinliği", "Işıltısı"][rng.index(6)]
+        [
+            "Gecesi",
+            "Gölgesi",
+            "Rüyası",
+            "Vakti",
+            "Derinliği",
+            "Işıltısı",
+        ][rng.index(6)]
     } else {
         ["Sabahı", "Şafağı", "Esintisi", "Bulutu", "Işığı", "Sisi"][rng.index(6)]
     };
@@ -101,69 +228,93 @@ fn pick_theme_name(rng: &mut Rng, accent_hue: f32, is_dark: bool) -> String {
     format!("{hue_word} {mood_word}")
 }
 
-/// Generates a harmonious, high-contrast random custom theme using color-theory
-/// relationships (monochromatic, analogous, or soft split-complementary).
+/// Generates a varied, harmonious and readable random custom theme.
+///
+/// Each call picks a visual archetype (e.g. midnight, jewel, pastel, neon,
+/// paper) and a color-harmony scheme in perceptual OKLCH space, so themes
+/// differ in depth, tint and accent intensity rather than only in hue.
+/// Consecutive calls avoid repeating the same archetype or a similar hue.
 pub fn generate_random_custom_theme(prefer_dark: Option<bool>) -> CustomThemeSpec {
     let mut rng = Rng::from_entropy();
-    let is_dark = prefer_dark.unwrap_or_else(|| rng.next_f32() < 0.78);
+    let is_dark = prefer_dark.unwrap_or_else(|| rng.next_f32() < 0.7);
 
-    let accent_hue = rng.range_f32(0.0, 360.0);
-
-    // Choose background hue relationship:
-    // 0: tinted monochromatic, 1: analogous (+28..45°), 2: analogous (-28..45°), 3: soft complementary (+155..205°)
-    let bg_hue = match rng.index(4) {
-        0 => accent_hue,
-        1 => (accent_hue + rng.range_f32(25.0, 48.0)) % 360.0,
-        2 => (accent_hue - rng.range_f32(25.0, 48.0) + 360.0) % 360.0,
-        _ => (accent_hue + rng.range_f32(155.0, 205.0)) % 360.0,
-    };
-
-    let (bg_hex, card_hex, accent_hex, text_hex) = if is_dark {
-        let bg_sat = rng.range_f32(0.18, 0.44);
-        let bg_val = rng.range_f32(0.07, 0.13);
-        let card_sat = (bg_sat * rng.range_f32(0.85, 1.05)).clamp(0.12, 0.46);
-        let card_val = (bg_val + rng.range_f32(0.06, 0.10)).clamp(0.14, 0.24);
-
-        let accent_sat = rng.range_f32(0.60, 0.88);
-        let accent_val = rng.range_f32(0.80, 0.98);
-
-        let text_sat = rng.range_f32(0.02, 0.08);
-        let text_val = rng.range_f32(0.94, 0.99);
-
-        (
-            hsv_hex(bg_hue, bg_sat, bg_val),
-            hsv_hex(bg_hue, card_sat, card_val),
-            hsv_hex(accent_hue, accent_sat, accent_val),
-            hsv_hex(bg_hue, text_sat, text_val),
-        )
+    let (style_idx, style) = if is_dark {
+        let i = pick_style(&mut rng, DARK_STYLES.len(), 0);
+        (i, DARK_STYLES[i % DARK_STYLES.len()])
     } else {
-        let bg_sat = rng.range_f32(0.05, 0.13);
-        let bg_val = rng.range_f32(0.95, 0.99);
-        let card_sat = rng.range_f32(0.07, 0.16);
-        let card_val = rng.range_f32(0.89, 0.94);
-
-        let accent_sat = rng.range_f32(0.64, 0.90);
-        let accent_val = rng.range_f32(0.56, 0.78);
-
-        let text_sat = rng.range_f32(0.14, 0.28);
-        let text_val = rng.range_f32(0.10, 0.16);
-
-        (
-            hsv_hex(bg_hue, bg_sat, bg_val),
-            hsv_hex(bg_hue, card_sat, card_val),
-            hsv_hex(accent_hue, accent_sat, accent_val),
-            hsv_hex(bg_hue, text_sat, text_val),
-        )
+        let i = pick_style(&mut rng, LIGHT_STYLES.len(), 100);
+        (i + 100, LIGHT_STYLES[i % LIGHT_STYLES.len()])
     };
+
+    let accent_hue = pick_accent_hue(&mut rng);
+    let bg_hue = if style_idx == MONO_STYLE {
+        accent_hue
+    } else {
+        // Harmony: monochrome, analogous, complementary, split-complementary, triadic.
+        let offset = match rng.index(5) {
+            0 => 0.0,
+            1 => rng.range_f32(25.0, 50.0) * if rng.next_f32() < 0.5 { 1.0 } else { -1.0 },
+            2 => rng.range_f32(160.0, 200.0),
+            3 => rng.range_f32(140.0, 160.0) * if rng.next_f32() < 0.5 { 1.0 } else { -1.0 },
+            _ => 120.0 * if rng.next_f32() < 0.5 { 1.0 } else { -1.0 },
+        };
+        (accent_hue + offset).rem_euclid(360.0)
+    };
+
+    let bg = Oklch {
+        l: range(&mut rng, style.bg_l),
+        c: range(&mut rng, style.bg_c),
+        h: bg_hue,
+    };
+    let card = Oklch {
+        l: (bg.l + range(&mut rng, style.card_dl)).clamp(0.05, 0.99),
+        c: bg.c * rng.range_f32(1.0, 1.25),
+        h: bg_hue,
+    };
+    let mut accent = Oklch {
+        l: range(&mut rng, style.accent_l),
+        c: range(&mut rng, style.accent_c),
+        h: accent_hue,
+    };
+    let text = if is_dark {
+        Oklch {
+            l: rng.range_f32(0.93, 0.97),
+            c: rng.range_f32(0.0, 0.02),
+            h: bg_hue,
+        }
+    } else {
+        Oklch {
+            l: rng.range_f32(0.20, 0.26),
+            c: rng.range_f32(0.015, 0.04),
+            h: bg_hue,
+        }
+    };
+
+    let bg_argb = oklch_to_argb(bg);
+    let card_argb = oklch_to_argb(card);
+    // Readability: the accent must stand out from both background and cards.
+    let step = if is_dark { 0.02 } else { -0.02 };
+    let mut accent_argb = oklch_to_argb(accent);
+    for _ in 0..20 {
+        if contrast(accent_argb, bg_argb) >= 3.0 && contrast(accent_argb, card_argb) >= 2.4 {
+            break;
+        }
+        accent.l = (accent.l + step).clamp(0.0, 1.0);
+        accent_argb = oklch_to_argb(accent);
+    }
+    let mut text_argb = oklch_to_argb(text);
+    if contrast(text_argb, bg_argb) < 7.0 || contrast(text_argb, card_argb) < 4.5 {
+        text_argb = if is_dark { 0xFFF8_F8F8 } else { 0xFF14_1418 };
+    }
 
     let id_suffix = format!("{:08x}", (rng.next_u64() & 0xFFFF_FFFF) as u32);
     CustomThemeSpec {
         id: format!("custom.{id_suffix}"),
-        name: pick_theme_name(&mut rng, accent_hue, is_dark),
-        background_hex: bg_hex,
-        card_hex,
-        accent_hex,
-        text_hex,
+        name: pick_theme_name(&mut rng, argb_to_hsl(accent_argb).0, is_dark),
+        background_hex: argb_to_hex(bg_argb),
+        card_hex: argb_to_hex(card_argb),
+        accent_hex: argb_to_hex(accent_argb),
+        text_hex: argb_to_hex(text_argb),
     }
 }
 
@@ -191,6 +342,41 @@ mod tests {
             assert!(light.background_hex.starts_with('#') && light.background_hex.len() == 7);
             assert!(hex_luminance(&light.background_hex) > 0.75);
             assert!(hex_luminance(&light.text_hex) < 0.25);
+        }
+    }
+
+    #[test]
+    fn themes_vary_in_depth_not_only_hue() {
+        use crate::artwork_color::argb_to_oklch;
+        let parse =
+            |hex: &str| 0xFF00_0000 | u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap();
+        let bg_l: Vec<f32> = (0..40)
+            .map(|_| {
+                argb_to_oklch(parse(
+                    &generate_random_custom_theme(Some(true)).background_hex,
+                ))
+                .l
+            })
+            .collect();
+        let min = bg_l.iter().copied().fold(f32::MAX, f32::min);
+        let max = bg_l.iter().copied().fold(f32::MIN, f32::max);
+        assert!(
+            max - min > 0.10,
+            "dark background lightness spread {min}..{max}"
+        );
+    }
+
+    #[test]
+    fn accent_and_text_stay_readable() {
+        let parse =
+            |hex: &str| 0xFF00_0000 | u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap();
+        for dark in [true, false] {
+            for _ in 0..60 {
+                let t = generate_random_custom_theme(Some(dark));
+                let bg = parse(&t.background_hex);
+                assert!(contrast(parse(&t.text_hex), bg) >= 7.0, "{t:?}");
+                assert!(contrast(parse(&t.accent_hex), bg) >= 3.0, "{t:?}");
+            }
         }
     }
 
