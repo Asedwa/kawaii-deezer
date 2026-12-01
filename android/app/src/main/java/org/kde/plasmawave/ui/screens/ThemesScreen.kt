@@ -86,6 +86,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.util.UUID
@@ -148,7 +150,8 @@ fun ThemesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(bottom = bottomBarClearance())
         ) {
             item {
                 Spacer(modifier = Modifier.height(8.dp))

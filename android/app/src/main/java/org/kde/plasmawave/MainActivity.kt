@@ -7,6 +7,7 @@ import org.kde.plasmawave.ui.components.NavBarNowPlaying
 import org.kde.plasmawave.ui.components.DockBottomBar
 import org.kde.plasmawave.ui.components.PillBottomBar
 import org.kde.plasmawave.ui.components.CenterBottomBar
+import org.kde.plasmawave.ui.components.LocalBottomBarPadding
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -396,8 +398,25 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         ) { padding ->
-                            Box(Modifier.fillMaxSize().padding(padding)) {
-                                contentArea()
+                            if (navBarStyle == NavBarStyle.CLASSIC) {
+                                Box(Modifier.fillMaxSize().padding(padding)) {
+                                    contentArea()
+                                }
+                            } else {
+                                // Floating bars are translucent: let content run behind them and
+                                // hand their height to scroll containers as trailing padding.
+                                val layoutDirection = LocalLayoutDirection.current
+                                Box(
+                                    Modifier.fillMaxSize().padding(
+                                        start = padding.calculateStartPadding(layoutDirection),
+                                        top = padding.calculateTopPadding(),
+                                        end = padding.calculateEndPadding(layoutDirection)
+                                    )
+                                ) {
+                                    CompositionLocalProvider(LocalBottomBarPadding provides padding.calculateBottomPadding()) {
+                                        contentArea()
+                                    }
+                                }
                             }
                         }
                     }

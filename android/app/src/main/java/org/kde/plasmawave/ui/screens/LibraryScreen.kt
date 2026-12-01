@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
 import kotlinx.coroutines.CancellationException
 import org.kde.plasmawave.deezer.DeezerLoginDialog
 import org.kde.plasmawave.theme.LocalPlasmaColors
@@ -556,7 +557,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                 ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(if (!grid) 0.dp else if (isCompactHorizontal) 8.dp else 14.dp),
-            contentPadding = PaddingValues(bottom = 80.dp)
+            contentPadding = PaddingValues(bottom = bottomBarClearance(80.dp))
         ) {
             val fullSpan: (LazyGridItemSpanScope) -> GridItemSpan = { GridItemSpan(it.maxLineSpan) }
 

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.kde.plasmawave.theme.LocalPlasmaColors
 
@@ -59,6 +61,20 @@ enum class NavBarStyle(val id: String, val title: String, val subtitle: String) 
     }
 }
 
+/**
+ * Height a floating bottom bar covers at the bottom of the content. Content is drawn behind the
+ * floating styles so the backdrop shows around them; scroll containers add this to their bottom
+ * padding so the last items can still scroll above the bar.
+ */
+val LocalBottomBarPadding = compositionLocalOf { 0.dp }
+
+/** Trailing padding for a scroll container: [minimum], or enough to clear a floating bottom bar. */
+@Composable
+fun bottomBarClearance(minimum: Dp = 0.dp): Dp {
+    val bar = LocalBottomBarPadding.current
+    return if (bar > 0.dp) maxOf(minimum, bar + 12.dp) else minimum
+}
+
 /** One bottom-bar destination as drawn by the floating styles. */
 data class NavBarDestination(
     val label: String,
@@ -75,10 +91,13 @@ data class NavBarNowPlaying(
     val onOpen: () -> Unit
 )
 
+/** Translucent enough for the ambient backdrop and scrolled content to show through. */
+private const val FLOATING_BAR_ALPHA = 0.86f
+
 @Composable
 private fun floatingBarColor(): Color =
     if (LocalPlasmaColors.current.legacyUiMode) LocalPlasmaColors.current.card
-    else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+    else MaterialTheme.colorScheme.surface.copy(alpha = FLOATING_BAR_ALPHA)
 
 @Composable
 private fun floatingBarBorder(): BorderStroke = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
@@ -174,7 +193,8 @@ fun CenterBottomBar(
     val accent = MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = if (LocalPlasmaColors.current.legacyUiMode) LocalPlasmaColors.current.card else MaterialTheme.colorScheme.surface
+        color = floatingBarColor(),
+        border = floatingBarBorder()
     ) {
         Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
             Row(

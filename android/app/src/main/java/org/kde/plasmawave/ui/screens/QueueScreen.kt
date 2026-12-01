@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
+import androidx.compose.foundation.layout.PaddingValues
 import org.kde.plasmawave.player.PlaybackManager
 import org.kde.plasmawave.theme.LocalPlasmaColors
 import org.kde.plasmawave.ui.components.formatDuration
@@ -90,7 +92,10 @@ fun QueueScreen(
                 )
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomBarClearance())
+            ) {
                 itemsIndexed(entries, key = { _, e -> e.entryId.toLong() }) { index, entry ->
                     val isCurrent = index == currentIndex
 

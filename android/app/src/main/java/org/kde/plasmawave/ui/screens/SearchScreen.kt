@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
+import androidx.compose.foundation.layout.PaddingValues
 import kotlinx.coroutines.launch
 import org.kde.plasmawave.theme.LocalPlasmaColors
 import org.kde.plasmawave.ui.MainViewModel
@@ -234,7 +236,10 @@ fun SearchScreen(
                     if (trackResults.isEmpty()) {
                         EmptyResultBox(query, customColors)
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = bottomBarClearance())
+                        ) {
                             itemsIndexed(trackResults, key = { _, it -> it.id }) { index, track ->
                                 TrackListItem(
                                     track = track,
@@ -251,7 +256,10 @@ fun SearchScreen(
                     if (albumResults.isEmpty()) {
                         EmptyResultBox(query, customColors)
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = bottomBarClearance())
+                        ) {
                             items(albumResults, key = { it.id }) { album ->
                                 Card(
                                     modifier = Modifier
@@ -305,7 +313,10 @@ fun SearchScreen(
                     if (artistResults.isEmpty()) {
                         EmptyResultBox(query, customColors)
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = bottomBarClearance())
+                        ) {
                             items(artistResults, key = { it.id }) { artist ->
                                 Card(
                                     modifier = Modifier
@@ -354,7 +365,10 @@ fun SearchScreen(
                     if (playlistResults.isEmpty()) {
                         EmptyResultBox(query, customColors)
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = bottomBarClearance())
+                        ) {
                             items(playlistResults, key = { it.id }) { pl ->
                                 Card(
                                     modifier = Modifier

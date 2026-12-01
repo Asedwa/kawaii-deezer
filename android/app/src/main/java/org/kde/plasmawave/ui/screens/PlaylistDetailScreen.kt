@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
 import kotlinx.coroutines.CancellationException
 import org.kde.plasmawave.PlasmaWaveApp
 import org.kde.plasmawave.download.DownloadStorage
@@ -371,7 +372,11 @@ fun PlaylistDetailScreen(
     ) { padding ->
         val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(bottom = bottomBarClearance())
+        ) {
             item {
                 val count = if (state is PlaylistLoadState.Loaded) entries.size else playlist.trackCount.toInt()
                 val fallbackIcon = when (playlist.id) {

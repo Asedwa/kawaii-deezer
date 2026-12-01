@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import java.io.File
@@ -470,7 +471,7 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = 96.dp)
+            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = bottomBarClearance(96.dp))
         ) {
             // Item 0: Dedicated collapse range spacer so firstVisibleItemIndex stays 0 throughout 0..collapseRangeDp
             item(key = "header_collapse_spacer") {

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
 import org.kde.plasmawave.download.DownloadQuality
 import org.kde.plasmawave.download.SavedDownload
 import org.kde.plasmawave.theme.LocalPlasmaColors
@@ -59,7 +60,10 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
     val singlePending = remember(singleDownloads) { singleDownloads.filter { it.state == "running" || it.state == "queued" } }
     val singleFinished = remember(singleDownloads) { singleDownloads.filterNot { it.state == "running" || it.state == "queued" }.asReversed() }
 
-    LazyColumn(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = bottomBarClearance())
+    ) {
         item {
             Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }

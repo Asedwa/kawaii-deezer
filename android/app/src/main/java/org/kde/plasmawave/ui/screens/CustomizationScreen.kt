@@ -266,6 +266,7 @@ fun CustomizationScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(bottom = bottomBarClearance()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
@@ -354,7 +355,8 @@ fun CustomizationScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(bottom = bottomBarClearance())
                 ) {
                     if (category == CustomizationCategory.IDENTITY) {
                         // 0. TELEFON UYGULAMA İKONU (BAŞLATICI)

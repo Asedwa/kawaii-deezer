@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.bottomBarClearance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -178,7 +179,7 @@ fun StatsScreen(
             StatsTab.OVERVIEW -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 96.dp)
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
                 ) {
                     // Wrapped / Shareable Summary Card
                     item {
@@ -377,7 +378,7 @@ fun StatsScreen(
 
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(bottom = 96.dp)
+                        contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
                     ) {
                         itemsIndexed(filtered, key = { _, it -> it.track.id }) { idx, stat ->
                             Card(
@@ -433,7 +434,7 @@ fun StatsScreen(
             StatsTab.ARTISTS -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 96.dp)
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
                 ) {
                     itemsIndexed(data.topArtists, key = { _, it -> it.artist }) { idx, artist ->
                         Card(
@@ -470,7 +471,7 @@ fun StatsScreen(
             StatsTab.ALBUMS -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 96.dp)
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
                 ) {
                     itemsIndexed(data.topAlbums, key = { _, it -> "${it.album}::${it.artist}" }) { idx, album ->
                         Card(
@@ -510,7 +511,7 @@ fun StatsScreen(
             StatsTab.HISTORY -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(bottom = 96.dp)
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
                 ) {
                     itemsIndexed(recentTracks, key = { i, t -> "${t.id}_$i" }) { idx, track ->
                         Card(
@@ -573,7 +574,7 @@ fun StatsScreen(
                         }
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
-                            contentPadding = PaddingValues(bottom = 96.dp)
+                            contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
                         ) {
                             itemsIndexed(forgotten, key = { _, s -> s.track.id }) { idx, stat ->
                                 Card(
