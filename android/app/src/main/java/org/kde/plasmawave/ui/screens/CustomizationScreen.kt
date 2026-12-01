@@ -706,6 +706,35 @@ fun CustomizationScreen(
                     }
 
                     if (category == CustomizationCategory.HOME_AND_SHORTCUTS) {
+                        // KİTAPLIK GÖRÜNÜMÜ (Rust'ta saklanan mod, sütun, sıralama ve bölümler)
+                        item {
+                            val libraryViewPrefs by viewModel.libraryViewPrefs.collectAsState()
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = sectionHeading("KİTAPLIK GÖRÜNÜMÜ", colors.legacyUiMode),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textSecondary
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = colors.card),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                org.kde.plasmawave.ui.components.LibraryViewOptions(
+                                    prefs = libraryViewPrefs,
+                                    onChange = viewModel::updateLibraryViewPrefs,
+                                    sortDateAvailable = true,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                                TextButton(
+                                    onClick = viewModel::resetLibraryViewPrefs,
+                                    modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
+                                ) { Text("Varsayılana döndür") }
+                            }
+                        }
                         // HIZLI ERİŞİM & KİTAPLIK KART AYARLARI
                         item {
                             Spacer(modifier = Modifier.height(10.dp))

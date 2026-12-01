@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 pub mod home_layout;
 pub mod library_layout;
 pub mod library_playlist_appearance;
+pub mod library_view;
 pub use home_layout::{
     canonical_home_widget_kind, default_home_layout_from_settings, home_widget_catalog,
     HomeWidgetCatalogEntry, HomeWidgetItem, HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle,
@@ -23,6 +24,10 @@ pub use library_layout::{
 };
 pub use library_playlist_appearance::{
     PlaylistAppearance, PlaylistCardForm, LIBRARY_PLAYLIST_APPEARANCE_KEY, PLAYLIST_CARD_STYLES,
+};
+pub use library_view::{
+    LibrarySortOrder, LibraryViewMode, LibraryViewPrefs, LIBRARY_VIEW_KEY, MAX_GRID_COLUMNS,
+    MIN_GRID_COLUMNS,
 };
 
 pub trait KeyValueStore: Send + Sync {

@@ -70,7 +70,13 @@ import org.kde.plasmawave.ui.components.PlaylistAppearanceSheet
 import org.kde.plasmawave.ui.components.RecentPlaylistsWidget
 import org.kde.plasmawave.ui.components.defaultTitleForHomeKind
 import org.kde.plasmawave.ui.components.homeEditHoldTrigger
+import org.kde.plasmawave.ui.components.LibraryPlaylistActionsSheet
+import org.kde.plasmawave.ui.components.LibraryQuickAccessCard
+import org.kde.plasmawave.ui.components.LibraryViewSheet
+import org.kde.plasmawave.ui.components.label
 import uniffi.plasmawave_core.FfiHomeWidgetItem
+import uniffi.plasmawave_core.FfiLibrarySortOrder
+import uniffi.plasmawave_core.FfiLibraryViewMode
 import uniffi.plasmawave_core.FfiPlaylistCardForm
 import uniffi.plasmawave_core.FfiPlaylistAppearance
 import uniffi.plasmawave_core.FfiTrack
@@ -119,7 +125,6 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
     val effectiveLayout = if (librarySyncWithQuick) quickCardLayout else libraryCardLayout
     val effectiveContentMode = if (librarySyncWithQuick) quickCardContentMode else libraryCardContentMode
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("playlist_sort", Context.MODE_PRIVATE)
     var hasAudioPerm by remember { mutableStateOf(viewModel.hasLocalAudioPermission(context)) }
     val audioPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -144,9 +149,16 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
     }
     val colors = LocalPlasmaColors.current
     var filter by rememberSaveable { mutableStateOf(PlaylistFilter.ALL) }
-    var sort by rememberSaveable { mutableStateOf(runCatching { LibraryPlaylistSort.valueOf(prefs.getString("library", null) ?: "DEFAULT") }.getOrDefault(LibraryPlaylistSort.DEFAULT)) }
-    var grid by rememberSaveable { mutableStateOf(prefs.getBoolean("library_grid", true)) }
-    var showSort by remember { mutableStateOf(false) }
+    // Görünüm tercihleri (mod, sütun, sıralama, bölümler) Rust çekirdeğinde saklanır.
+    val viewPrefs by viewModel.libraryViewPrefs.collectAsState()
+    val viewMode = viewPrefs.mode
+    val grid = viewMode != FfiLibraryViewMode.LIST
+    val sort = remember(viewPrefs.sort) {
+        runCatching { LibraryPlaylistSort.valueOf(viewPrefs.sort.name) }.getOrDefault(LibraryPlaylistSort.DEFAULT)
+    }
+    var showViewSheet by remember { mutableStateOf(false) }
+    var actionsTargetId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewPrefs.showSourceChips) { if (!viewPrefs.showSourceChips) filter = PlaylistFilter.ALL }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var showCreate by remember { mutableStateOf(false) }
@@ -280,6 +292,22 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
     val enabledLayout = remember(displayedLayout) { displayedLayout.filter { it.enabled } }
     val showExtraWidgets = filter == PlaylistFilter.ALL && query.isBlank()
     val allFavorites = remember(favorites, deezerFavorites) { (deezerFavorites + favorites).distinctBy { it.id } }
+
+    // Hızlı erişim satırı: favoriler, Flow ve İndirilenler ızgaradan çıkarılıp üstte büyük kart olur.
+    val quickAccessActive = viewPrefs.showQuickAccess && filter == PlaylistFilter.ALL && query.isBlank() && !isEditMode
+    val quickFlow = quickAccessActive && showFlow && enabledLayout.any { it.kind == "lib_flow" }
+    val quickDownloads = quickAccessActive && showDownloadsCard && enabledLayout.any { it.kind == "lib_downloads" }
+    val quickFavorites = if (quickAccessActive && enabledLayout.any { it.kind == "lib_playlists" }) listOfNotNull(deezerLiked, liked) else emptyList()
+    val quickIds = remember(quickFavorites) { quickFavorites.map { it.id }.toSet() }
+    val pinnedSectionActive = viewPrefs.showPinnedSection && filter == PlaylistFilter.ALL && query.isBlank()
+    val pinnedVisible = remember(visible, pinnedIds, quickIds, pinnedSectionActive) {
+        if (!pinnedSectionActive) emptyList()
+        else visible.filter { "playlist:${it.playlist.id}" in pinnedIds && it.playlist.id !in quickIds }
+    }
+    val restVisible = remember(visible, pinnedVisible, quickIds) {
+        val pinnedSet = pinnedVisible.map { it.playlist.id }.toSet()
+        visible.filter { it.playlist.id !in quickIds && it.playlist.id !in pinnedSet }
+    }
     if (enabledLayout.any { it.kind == "lib_summary" }) {
         LaunchedEffect(Unit) { viewModel.refreshStorageBreakdown() }
     }
@@ -315,6 +343,26 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                 Button(onClick = { viewModel.resetLibraryLayout(); showResetConfirm = false }) { Text("Sıfırla") }
             },
             dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("İptal") } }
+        )
+    }
+    if (showViewSheet) {
+        LibraryViewSheet(
+            prefs = viewPrefs,
+            onChange = viewModel::updateLibraryViewPrefs,
+            onReset = viewModel::resetLibraryViewPrefs,
+            sortDateAvailable = entries.any { it.addedAt != null },
+            onDismiss = { showViewSheet = false }
+        )
+    }
+    val actionsTarget = actionsTargetId?.let { id -> entriesById[id]?.playlist }
+    if (actionsTarget != null) {
+        LibraryPlaylistActionsSheet(
+            title = actionsTarget.name,
+            pinned = "playlist:${actionsTarget.id}" in pinnedIds,
+            onOpen = { onPlaylistClick(actionsTarget) },
+            onEditAppearance = { appearanceTargetId = actionsTarget.id },
+            onTogglePin = { viewModel.togglePinnedPlaylist(actionsTarget) },
+            onDismiss = { actionsTargetId = null }
         )
     }
     val appearanceTarget = appearanceTargetId?.let { id -> entriesById[id]?.playlist }
@@ -357,23 +405,32 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
         )
     }
 
-    val isCompactHorizontal = grid && effectiveLayout == QuickCardLayout.COMPACT_HORIZONTAL &&
+    val isCompactHorizontal = viewMode == FfiLibraryViewMode.COMPACT &&
         effectiveContentMode != QuickCardContentMode.IMAGE_ONLY
-    val gridColumns = if (!grid) 1 else if (isCompactHorizontal) {
-        when {
-            effectiveCardScale <= 0.78f -> 3
-            effectiveCardScale >= 1.18f -> 1
-            else -> 2
-        }
-    } else {
-        when {
-            effectiveCardScale <= 0.65f -> 5
-            effectiveCardScale <= 0.82f -> 4
-            effectiveCardScale >= 1.18f -> 2
-            else -> 3
+    val gridColumns = when (viewMode) {
+        FfiLibraryViewMode.LIST -> 1
+        FfiLibraryViewMode.GRID -> viewPrefs.gridColumns.toInt().coerceIn(2, 4)
+        FfiLibraryViewMode.COMPACT -> if (isCompactHorizontal) {
+            when {
+                effectiveCardScale <= 0.78f -> 3
+                effectiveCardScale >= 1.18f -> 1
+                else -> 2
+            }
+        } else {
+            when {
+                effectiveCardScale <= 0.65f -> 5
+                effectiveCardScale <= 0.82f -> 4
+                effectiveCardScale >= 1.18f -> 2
+                else -> 3
+            }
         }
     }
-    val nothingVisible = visible.isEmpty() && !showFlow && !showDownloadsCard && !showDeviceMusicCard &&
+    // Hızlı erişim satırı veriler yüklendikten sonra eklenince ızgara onun altına kaymasın.
+    val quickRowVisible = quickFavorites.isNotEmpty() || quickFlow || quickDownloads
+    LaunchedEffect(quickRowVisible) {
+        if (quickRowVisible && gridState.firstVisibleItemIndex <= 1) gridState.scrollToItem(0)
+    }
+    val nothingVisible = visible.isEmpty() && quickFavorites.isEmpty() && !showFlow && !showDownloadsCard && !showDeviceMusicCard &&
         (filter != PlaylistFilter.LOCAL || filteredDownloadedTracks.isEmpty())
 
     Box(modifier.fillMaxSize()) {
@@ -413,26 +470,20 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
         }
         if (showSearch) OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, placeholder = { Text("Kitaplığında ara") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            items(PlaylistFilter.entries) { option -> FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option.label) }) }
+        if (viewPrefs.showSourceChips) {
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                items(PlaylistFilter.entries) { option -> FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option.label) }) }
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                TextButton(onClick = { showSort = true }) {
+                TextButton(onClick = { showViewSheet = true }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("  ${if (sort == LibraryPlaylistSort.DEFAULT) "Liste sırası" else sort.label}", maxLines = 1)
-                }
-                DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
-                    LibraryPlaylistSort.entries.forEach { option ->
-                        val needsDate = option == LibraryPlaylistSort.ADDED_NEWEST || option == LibraryPlaylistSort.ADDED_OLDEST
-                        DropdownMenuItem(text = { Text(option.label) }, enabled = !needsDate || entries.any { it.addedAt != null },
-                            leadingIcon = { if (sort == option) Icon(Icons.Default.Check, contentDescription = null) },
-                            onClick = { sort = option; prefs.edit().putString("library", option.name).apply(); showSort = false })
-                    }
+                    Text("  ${if (viewPrefs.sort == FfiLibrarySortOrder.DEFAULT) "Sıralama: Varsayılan" else viewPrefs.sort.label()}", maxLines = 1)
                 }
             }
-            IconButton(onClick = { grid = !grid; prefs.edit().putBoolean("library_grid", grid).apply() }) {
-                Icon(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = if (grid) "Liste görünümü" else "Izgara görünümü")
+            IconButton(onClick = { showViewSheet = true }) {
+                Icon(Icons.Default.Tune, contentDescription = "Görünümü özelleştir")
             }
         }
         if (filter == PlaylistFilter.LOCAL) {
@@ -500,8 +551,8 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                     enabled = !isEditMode,
                     holdDurationMs = holdSeconds * 1_000L,
                     // A card long-press opens its edit sheet; don't also start edit mode then.
-                    onHoldProgress = { holdProgress = it?.takeIf { appearanceTargetId == null } },
-                    onTriggered = { if (appearanceTargetId == null) enterEditMode() }
+                    onHoldProgress = { holdProgress = it?.takeIf { appearanceTargetId == null && actionsTargetId == null } },
+                    onTriggered = { if (appearanceTargetId == null && actionsTargetId == null) enterEditMode() }
                 ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(if (!grid) 0.dp else if (isCompactHorizontal) 8.dp else 14.dp),
@@ -509,9 +560,9 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
         ) {
             val fullSpan: (LazyGridItemSpanScope) -> GridItemSpan = { GridItemSpan(it.maxLineSpan) }
 
-            fun LazyGridScope.playlistItems(editMode: Boolean) {
+            fun LazyGridScope.playlistItems(editMode: Boolean, list: List<LibraryPlaylistEntry> = visible) {
                 items(
-                    visible,
+                    list,
                     key = { it.playlist.id },
                     span = { entry ->
                         when (appearances[entry.playlist.id]?.form) {
@@ -538,7 +589,12 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                         appearance = appearances[entry.playlist.id],
                         customCoverUrl = coverUrlFor(entry.playlist.id),
                         editMode = editMode,
-                        onEditAppearance = { appearanceTargetId = entry.playlist.id }
+                        onEditAppearance = { appearanceTargetId = entry.playlist.id },
+                        showMenuButton = editMode || viewMode == FfiLibraryViewMode.COMPACT,
+                        showSubtitle = viewPrefs.showSubtitles,
+                        onLongPress = if (!editMode && viewMode != FfiLibraryViewMode.COMPACT) {
+                            { actionsTargetId = entry.playlist.id }
+                        } else null
                     )
                 }
             }
@@ -658,6 +714,36 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                     }
                 }
             } else {
+                if (quickRowVisible) {
+                    item(key = "library_quick_access", span = fullSpan) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            quickFavorites.forEach { fav ->
+                                LibraryQuickAccessCard(
+                                    title = if (fav.id == DEEZER_FAVORITES_ID) "Sevdiğim Şarkılar" else fav.name,
+                                    icon = Icons.Default.Favorite,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onPlaylistClick(fav) }
+                                )
+                            }
+                            if (quickFlow) LibraryQuickAccessCard(
+                                title = "Deezer Flow",
+                                icon = Icons.Default.AllInclusive,
+                                modifier = Modifier.weight(1f),
+                                loading = flowLoading,
+                                onClick = { viewModel.startFlow() }
+                            )
+                            if (quickDownloads) LibraryQuickAccessCard(
+                                title = "İndirilenler",
+                                icon = Icons.Default.DownloadDone,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onPlaylistClick(downloadedPlaylist) }
+                            )
+                        }
+                    }
+                }
                 if (enabledLayout.isEmpty()) {
                     item(key = "library_empty_recovery", span = fullSpan) {
                         Card(
@@ -676,7 +762,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                 }
                 enabledLayout.forEach { widget ->
                     when (widget.kind) {
-                        "lib_flow" -> if (showFlow) item(key = "flow:deezer") {
+                        "lib_flow" -> if (showFlow && !quickFlow) item(key = "flow:deezer") {
                             if (grid) FlowGridCell(
                                 viewModel = viewModel,
                                 isQuickAccessPinned = flowQuickAccessPinned,
@@ -698,7 +784,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                                 iconScale = effectiveIconScale
                             )
                         }
-                        "lib_downloads" -> if (showDownloadsCard) item(key = "downloads:local") {
+                        "lib_downloads" -> if (showDownloadsCard && !quickDownloads) item(key = "downloads:local") {
                             if (grid) DownloadsGridCell(
                                 playlist = downloadedPlaylist,
                                 downloadedTracks = downloadedTracks,
@@ -756,7 +842,14 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                                     }
                                 }
                             }
-                            playlistItems(editMode = false)
+                            if (pinnedVisible.isNotEmpty()) {
+                                item(key = "library_pinned_header", span = fullSpan) { LibrarySectionHeader("Sabitlenenler") }
+                                playlistItems(editMode = false, list = pinnedVisible)
+                                if (restVisible.isNotEmpty()) {
+                                    item(key = "library_all_header", span = fullSpan) { LibrarySectionHeader("Tüm listeler") }
+                                }
+                            }
+                            playlistItems(editMode = false, list = restVisible)
                             if (filter == PlaylistFilter.LOCAL && filteredDownloadedTracks.isNotEmpty()) {
                                 item(key = "local_downloaded_tracks_header", span = fullSpan) {
                                     DownloadedTracksSectionHeader(
@@ -806,6 +899,16 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
         } },
         confirmButton = { Button(onClick = { viewModel.createPlaylist(newName.trim(), createOnDeezer); newName = ""; showCreate = false }, enabled = newName.isNotBlank()) { Text("Oluştur") } },
         dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Vazgeç") } })
+}
+
+@Composable
+private fun LibrarySectionHeader(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+    )
 }
 
 @Composable
@@ -897,7 +1000,10 @@ private fun PlaylistCell(
     appearance: FfiPlaylistAppearance? = null,
     customCoverUrl: String? = null,
     editMode: Boolean = false,
-    onEditAppearance: (() -> Unit)? = null
+    onEditAppearance: (() -> Unit)? = null,
+    showMenuButton: Boolean = true,
+    showSubtitle: Boolean = true,
+    onLongPress: (() -> Unit)? = null
 ) {
     // Per-playlist form (Rust-validated) overrides the global Library card layout.
     val form = appearance?.form ?: FfiPlaylistCardForm.DEFAULT
@@ -909,7 +1015,7 @@ private fun PlaylistCell(
     val isBanner = form == FfiPlaylistCardForm.BANNER
     val editHandler = onEditAppearance?.takeIf { editMode }
     val handleClick: (FfiPlaylist) -> Unit = { p -> if (editHandler != null) editHandler() else onClick(p) }
-    val handleLongClick: () -> Unit = { onEditAppearance?.invoke() }
+    val handleLongClick: () -> Unit = { (onLongPress ?: onEditAppearance)?.invoke() }
     val colors = LocalPlasmaColors.current
     val downloadStatus = LocalDownloadStatus.current
     val isPlaylistDownloaded = playlist.id in downloadStatus.downloadedPlaylistIds
@@ -954,6 +1060,7 @@ private fun PlaylistCell(
             }
             return
         }
+        if (!showMenuButton) return
         Box {
             IconButton(onClick = { showMenu = true }, modifier = Modifier.size(if (compactHorizontal) 28.dp else 32.dp)) {
                 Icon(Icons.Default.MoreVert, contentDescription = "Liste seçenekleri", modifier = Modifier.size(if (compactHorizontal) 16.dp else 20.dp), tint = colors.textSecondary)
@@ -1057,6 +1164,14 @@ private fun PlaylistCell(
                         )
                         if (!legacyUi) Menu()
                     }
+                    if (!legacyUi && showSubtitle) {
+                        Text(
+                            if (playlist.isLocal) "Bu cihaz" else "Deezer",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            maxLines = 1
+                        )
+                    }
                     if (legacyUi) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (pinned) Icon(Icons.Default.PushPin, contentDescription = "Sabitlendi", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
@@ -1085,7 +1200,7 @@ private fun PlaylistCell(
             if (contentMode != QuickCardContentMode.IMAGE_ONLY) {
                 Column(Modifier.weight(1f)) {
                     Text(playlist.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showSubtitle) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isPlaylistDownloaded) {
                             Icon(
                                 Icons.Default.DownloadDone,

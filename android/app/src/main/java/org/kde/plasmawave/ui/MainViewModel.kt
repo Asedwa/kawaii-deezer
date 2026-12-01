@@ -73,6 +73,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import uniffi.plasmawave_core.FfiAlbum
+import uniffi.plasmawave_core.FfiLibrarySortOrder
+import uniffi.plasmawave_core.FfiLibraryViewMode
+import uniffi.plasmawave_core.FfiLibraryViewPrefs
 import uniffi.plasmawave_core.FfiArtist
 import uniffi.plasmawave_core.FfiCustomThemeSpec
 import uniffi.plasmawave_core.FfiDeezerUser
@@ -1143,6 +1146,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         runCatching { core.getPlaylistAppearances().associateBy { it.playlistId } }.getOrDefault(emptyMap())
     )
     val playlistAppearances: StateFlow<Map<String, FfiPlaylistAppearance>> = _playlistAppearances.asStateFlow()
+
+    // Kitaplık görünüm tercihleri (mod, sütun, sıralama, bölümler) Rust'ta saklanır.
+    // Eski "playlist_sort" SharedPreferences değerleri yalnızca ilk açılışta tohum olarak kullanılır.
+    private val _libraryViewPrefs = MutableStateFlow(
+        runCatching {
+            val legacy = application.getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE)
+            core.getLibraryViewPrefs(legacy.getBoolean("library_grid", true), legacy.getString("library", null) ?: "DEFAULT")
+        }.getOrElse {
+            Log.e("MainViewModel", "Library view prefs load failed", it)
+            FfiLibraryViewPrefs(
+                mode = FfiLibraryViewMode.GRID, gridColumns = 3u.toUByte(), sort = FfiLibrarySortOrder.DEFAULT,
+                showQuickAccess = true, showPinnedSection = true, showSourceChips = true, showSubtitles = true
+            )
+        }
+    )
+    val libraryViewPrefs: StateFlow<FfiLibraryViewPrefs> = _libraryViewPrefs.asStateFlow()
+    private val libraryViewMutex = Mutex()
+
+    fun updateLibraryViewPrefs(transform: (FfiLibraryViewPrefs) -> FfiLibraryViewPrefs) {
+        val before = _libraryViewPrefs.value
+        val next = transform(before)
+        if (next == before) return
+        _libraryViewPrefs.value = next
+        viewModelScope.launch(Dispatchers.IO) {
+            libraryViewMutex.withLock {
+                try {
+                    _libraryViewPrefs.value = core.setLibraryViewPrefs(_libraryViewPrefs.value)
+                } catch (e: Exception) {
+                    Log.e("MainViewModel", "Library view prefs save failed", e)
+                    _libraryViewPrefs.value = before
+                    _statusMessage.value = "Kitaplık görünümü kaydedilemedi"
+                }
+            }
+        }
+    }
+
+    fun resetLibraryViewPrefs() {
+        viewModelScope.launch(Dispatchers.IO) {
+            libraryViewMutex.withLock {
+                try {
+                    _libraryViewPrefs.value = core.resetLibraryViewPrefs()
+                } catch (e: Exception) {
+                    Log.e("MainViewModel", "Library view prefs reset failed", e)
+                }
+            }
+        }
+    }
 
     private val _playlistCoverVersion = MutableStateFlow(0L)
     /** Bumped whenever a custom cover file is written or removed, to bust image caches. */

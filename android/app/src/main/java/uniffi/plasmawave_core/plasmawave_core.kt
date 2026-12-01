@@ -1038,6 +1038,12 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1162,6 +1168,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_widget_catalog(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_layout(`ptr`: Pointer,`flowPinned`: Byte,`downloadsPinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_view_prefs(`ptr`: Pointer,`legacyGrid`: Byte,`legacySort`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_widget_catalog(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1299,6 +1307,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_reset_library_layout(`ptr`: Pointer,`flowPinned`: Byte,`downloadsPinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_reset_library_view_prefs(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_resolve_artwork(`ptr`: Pointer,`title`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_restore_home_layout(`ptr`: Pointer,`items`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1332,6 +1342,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_deezer_user_id(`ptr`: Pointer,`userInput`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_home_widget_kind_enabled(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_library_view_prefs(`ptr`: Pointer,`prefs`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_local_tz_offset_ms(`ptr`: Pointer,`offsetMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1615,6 +1627,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_view_prefs(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_widget_catalog(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_listening_analytics(
@@ -1751,6 +1765,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_library_layout(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_library_view_prefs(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_artwork(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_home_layout(
@@ -1784,6 +1800,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_deezer_user_id(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_home_widget_kind_enabled(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_library_view_prefs(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_local_tz_offset_ms(
     ): Short
@@ -2015,6 +2033,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout() != 58094.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_view_prefs() != 29582.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_widget_catalog() != 4116.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2219,6 +2240,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_library_layout() != 19466.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_reset_library_view_prefs() != 26720.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_artwork() != 28474.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2268,6 +2292,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_home_widget_kind_enabled() != 28331.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_library_view_prefs() != 40325.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_local_tz_offset_ms() != 20662.toShort()) {
@@ -2830,6 +2857,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `getLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem>
     
+    fun `getLibraryViewPrefs`(`legacyGrid`: kotlin.Boolean, `legacySort`: kotlin.String): FfiLibraryViewPrefs
+    
     fun `getLibraryWidgetCatalog`(): List<FfiHomeWidgetCatalogEntry>
     
     fun `getListeningAnalytics`(`periodId`: kotlin.String, `sortBy`: kotlin.String, `nowMs`: kotlin.ULong): FfiListeningAnalytics
@@ -2969,6 +2998,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `resetLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem>
     
+    fun `resetLibraryViewPrefs`(): FfiLibraryViewPrefs
+    
     fun `resolveArtwork`(`title`: kotlin.String, `artist`: kotlin.String?): kotlin.String?
     
     fun `restoreHomeLayout`(`items`: List<FfiHomeWidgetItem>): List<FfiHomeWidgetItem>
@@ -3002,6 +3033,8 @@ public interface PlasmaWaveCoreInterface {
     fun `setDeezerUserId`(`userInput`: kotlin.String): FfiDeezerUser
     
     fun `setHomeWidgetKindEnabled`(`kind`: kotlin.String, `enabled`: kotlin.Boolean): List<FfiHomeWidgetItem>
+    
+    fun `setLibraryViewPrefs`(`prefs`: FfiLibraryViewPrefs): FfiLibraryViewPrefs
     
     fun `setLocalTzOffsetMs`(`offsetMs`: kotlin.Long)
     
@@ -3754,6 +3787,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_layout(
         it, FfiConverterBoolean.lower(`flowPinned`),FfiConverterBoolean.lower(`downloadsPinned`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `getLibraryViewPrefs`(`legacyGrid`: kotlin.Boolean, `legacySort`: kotlin.String): FfiLibraryViewPrefs {
+            return FfiConverterTypeFfiLibraryViewPrefs.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_view_prefs(
+        it, FfiConverterBoolean.lower(`legacyGrid`),FfiConverterString.lower(`legacySort`),_status)
 }
     }
     )
@@ -4620,6 +4666,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `resetLibraryViewPrefs`(): FfiLibraryViewPrefs {
+            return FfiConverterTypeFfiLibraryViewPrefs.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_reset_library_view_prefs(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `resolveArtwork`(`title`: kotlin.String, `artist`: kotlin.String?): kotlin.String? {
             return FfiConverterOptionalString.lift(
     callWithPointer {
@@ -4832,6 +4891,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_set_home_widget_kind_enabled(
         it, FfiConverterString.lower(`kind`),FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `setLibraryViewPrefs`(`prefs`: FfiLibraryViewPrefs): FfiLibraryViewPrefs {
+            return FfiConverterTypeFfiLibraryViewPrefs.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_set_library_view_prefs(
+        it, FfiConverterTypeFfiLibraryViewPrefs.lower(`prefs`),_status)
 }
     }
     )
@@ -6164,6 +6236,58 @@ public object FfiConverterTypeFfiLibraryPlaylistEntry: FfiConverterRustBuffer<Ff
     override fun write(value: FfiLibraryPlaylistEntry, buf: ByteBuffer) {
             FfiConverterTypeFfiPlaylist.write(value.`playlist`, buf)
             FfiConverterBoolean.write(value.`isPinned`, buf)
+    }
+}
+
+
+
+data class FfiLibraryViewPrefs (
+    var `mode`: FfiLibraryViewMode, 
+    var `gridColumns`: kotlin.UByte, 
+    var `sort`: FfiLibrarySortOrder, 
+    var `showQuickAccess`: kotlin.Boolean, 
+    var `showPinnedSection`: kotlin.Boolean, 
+    var `showSourceChips`: kotlin.Boolean, 
+    var `showSubtitles`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiLibraryViewPrefs: FfiConverterRustBuffer<FfiLibraryViewPrefs> {
+    override fun read(buf: ByteBuffer): FfiLibraryViewPrefs {
+        return FfiLibraryViewPrefs(
+            FfiConverterTypeFfiLibraryViewMode.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterTypeFfiLibrarySortOrder.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiLibraryViewPrefs) = (
+            FfiConverterTypeFfiLibraryViewMode.allocationSize(value.`mode`) +
+            FfiConverterUByte.allocationSize(value.`gridColumns`) +
+            FfiConverterTypeFfiLibrarySortOrder.allocationSize(value.`sort`) +
+            FfiConverterBoolean.allocationSize(value.`showQuickAccess`) +
+            FfiConverterBoolean.allocationSize(value.`showPinnedSection`) +
+            FfiConverterBoolean.allocationSize(value.`showSourceChips`) +
+            FfiConverterBoolean.allocationSize(value.`showSubtitles`)
+    )
+
+    override fun write(value: FfiLibraryViewPrefs, buf: ByteBuffer) {
+            FfiConverterTypeFfiLibraryViewMode.write(value.`mode`, buf)
+            FfiConverterUByte.write(value.`gridColumns`, buf)
+            FfiConverterTypeFfiLibrarySortOrder.write(value.`sort`, buf)
+            FfiConverterBoolean.write(value.`showQuickAccess`, buf)
+            FfiConverterBoolean.write(value.`showPinnedSection`, buf)
+            FfiConverterBoolean.write(value.`showSourceChips`, buf)
+            FfiConverterBoolean.write(value.`showSubtitles`, buf)
     }
 }
 
@@ -7714,6 +7838,71 @@ public object FfiConverterTypeFfiLibraryPlaylistSort: FfiConverterRustBuffer<Ffi
     override fun allocationSize(value: FfiLibraryPlaylistSort) = 4UL
 
     override fun write(value: FfiLibraryPlaylistSort, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiLibrarySortOrder {
+    
+    DEFAULT,
+    ADDED_NEWEST,
+    ADDED_OLDEST,
+    NAME_ASC,
+    NAME_DESC,
+    MOST_TRACKS;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiLibrarySortOrder: FfiConverterRustBuffer<FfiLibrarySortOrder> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiLibrarySortOrder.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiLibrarySortOrder) = 4UL
+
+    override fun write(value: FfiLibrarySortOrder, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiLibraryViewMode {
+    
+    LIST,
+    GRID,
+    COMPACT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiLibraryViewMode: FfiConverterRustBuffer<FfiLibraryViewMode> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiLibraryViewMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiLibraryViewMode) = 4UL
+
+    override fun write(value: FfiLibraryViewMode, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

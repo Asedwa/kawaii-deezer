@@ -17,8 +17,8 @@ use core_providers::{AuthorizedDownload, MusicProvider};
 use core_queue::{AdvanceReason, PreviousOutcome, Queue, RepeatMode};
 use core_settings::{
     home_widget_catalog, library_widget_catalog, HomeWidgetCatalogEntry, HomeWidgetItem,
-    HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle, Language, PlaylistAppearance,
-    PlaylistCardForm, Settings, SettingsService,
+    HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle, Language, LibrarySortOrder, LibraryViewMode,
+    LibraryViewPrefs, PlaylistAppearance, PlaylistCardForm, Settings, SettingsService,
 };
 use core_storage::{
     now_epoch_ms, AlbumStatSummary, ArtistStatSummary, DailyListeningPoint, Database,
@@ -607,6 +607,108 @@ impl From<FfiPlaylistAppearance> for PlaylistAppearance {
             form: a.form.into(),
             style: a.style,
             custom_cover_file: a.custom_cover_file,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiLibraryViewMode {
+    List,
+    Grid,
+    Compact,
+}
+
+impl From<LibraryViewMode> for FfiLibraryViewMode {
+    fn from(v: LibraryViewMode) -> Self {
+        match v {
+            LibraryViewMode::List => Self::List,
+            LibraryViewMode::Grid => Self::Grid,
+            LibraryViewMode::Compact => Self::Compact,
+        }
+    }
+}
+
+impl From<FfiLibraryViewMode> for LibraryViewMode {
+    fn from(v: FfiLibraryViewMode) -> Self {
+        match v {
+            FfiLibraryViewMode::List => Self::List,
+            FfiLibraryViewMode::Grid => Self::Grid,
+            FfiLibraryViewMode::Compact => Self::Compact,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiLibrarySortOrder {
+    Default,
+    AddedNewest,
+    AddedOldest,
+    NameAsc,
+    NameDesc,
+    MostTracks,
+}
+
+impl From<LibrarySortOrder> for FfiLibrarySortOrder {
+    fn from(v: LibrarySortOrder) -> Self {
+        match v {
+            LibrarySortOrder::Default => Self::Default,
+            LibrarySortOrder::AddedNewest => Self::AddedNewest,
+            LibrarySortOrder::AddedOldest => Self::AddedOldest,
+            LibrarySortOrder::NameAsc => Self::NameAsc,
+            LibrarySortOrder::NameDesc => Self::NameDesc,
+            LibrarySortOrder::MostTracks => Self::MostTracks,
+        }
+    }
+}
+
+impl From<FfiLibrarySortOrder> for LibrarySortOrder {
+    fn from(v: FfiLibrarySortOrder) -> Self {
+        match v {
+            FfiLibrarySortOrder::Default => Self::Default,
+            FfiLibrarySortOrder::AddedNewest => Self::AddedNewest,
+            FfiLibrarySortOrder::AddedOldest => Self::AddedOldest,
+            FfiLibrarySortOrder::NameAsc => Self::NameAsc,
+            FfiLibrarySortOrder::NameDesc => Self::NameDesc,
+            FfiLibrarySortOrder::MostTracks => Self::MostTracks,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiLibraryViewPrefs {
+    pub mode: FfiLibraryViewMode,
+    pub grid_columns: u8,
+    pub sort: FfiLibrarySortOrder,
+    pub show_quick_access: bool,
+    pub show_pinned_section: bool,
+    pub show_source_chips: bool,
+    pub show_subtitles: bool,
+}
+
+impl From<LibraryViewPrefs> for FfiLibraryViewPrefs {
+    fn from(p: LibraryViewPrefs) -> Self {
+        Self {
+            mode: p.mode.into(),
+            grid_columns: p.grid_columns,
+            sort: p.sort.into(),
+            show_quick_access: p.show_quick_access,
+            show_pinned_section: p.show_pinned_section,
+            show_source_chips: p.show_source_chips,
+            show_subtitles: p.show_subtitles,
+        }
+    }
+}
+
+impl From<FfiLibraryViewPrefs> for LibraryViewPrefs {
+    fn from(p: FfiLibraryViewPrefs) -> Self {
+        Self {
+            mode: p.mode.into(),
+            grid_columns: p.grid_columns,
+            sort: p.sort.into(),
+            show_quick_access: p.show_quick_access,
+            show_pinned_section: p.show_pinned_section,
+            show_source_chips: p.show_source_chips,
+            show_subtitles: p.show_subtitles,
         }
     }
 }
@@ -2844,6 +2946,31 @@ impl PlasmaWaveCore {
             self.settings_service
                 .reset_library_layout(flow_pinned, downloads_pinned)?,
         ))
+    }
+
+    pub fn get_library_view_prefs(
+        &self,
+        legacy_grid: bool,
+        legacy_sort: String,
+    ) -> FfiResult<FfiLibraryViewPrefs> {
+        Ok(self
+            .settings_service
+            .load_library_view_prefs(legacy_grid, &legacy_sort)?
+            .into())
+    }
+
+    pub fn set_library_view_prefs(
+        &self,
+        prefs: FfiLibraryViewPrefs,
+    ) -> FfiResult<FfiLibraryViewPrefs> {
+        Ok(self
+            .settings_service
+            .save_library_view_prefs(prefs.into())?
+            .into())
+    }
+
+    pub fn reset_library_view_prefs(&self) -> FfiResult<FfiLibraryViewPrefs> {
+        Ok(self.settings_service.reset_library_view_prefs()?.into())
     }
 
     pub fn get_playlist_appearances(&self) -> FfiResult<Vec<FfiPlaylistAppearance>> {
