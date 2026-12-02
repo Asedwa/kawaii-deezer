@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -896,12 +897,13 @@ fun SettingsScreen(
                         PickerHint("Ekranlar arasında geçerken kullanılan animasyonu seçin:")
                         Column(Modifier.selectableGroup()) {
                             ScreenTransition.entries.forEach { transition ->
+                                val isSelected = transition == screenTransition
                                 PreviewOptionCard(
                                     title = transition.title,
                                     subtitle = transition.subtitle,
-                                    selected = transition == screenTransition,
+                                    selected = isSelected,
                                     onClick = { viewModel.setScreenTransition(transition) }
-                                ) { accent -> ScreenTransitionPreview(transition, accent) }
+                                ) { accent -> ScreenTransitionPreview(transition, accent, animate = isSelected) }
                             }
                         }
                     }
@@ -1862,27 +1864,39 @@ private fun NavBarStylePreview(style: NavBarStyle, accent: Color) {
 
 /**
  * Looping miniature of a screen change: a list screen opens a detail screen using the given
- * transition. Only runs while the card is on screen.
+ * transition. Only the selected card animates, and progress is read inside `graphicsLayer`
+ * so animations stay in the draw/layer phase with zero per-frame recompositions.
  */
 @Composable
-private fun ScreenTransitionPreview(transition: ScreenTransition, accent: Color) {
+private fun ScreenTransitionPreview(
+    transition: ScreenTransition,
+    accent: Color,
+    animate: Boolean
+) {
     val colors = LocalPlasmaColors.current
-    val loop = rememberInfiniteTransition(label = "transition_preview")
-    val raw by loop.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = 2800
-                0f at 0
-                0f at 800 using FastOutSlowInEasing
-                1f at 1500
-                1f at 2800
-            }
-        ),
-        label = "transition_progress"
-    )
-    val p = if (transition == ScreenTransition.NONE) (if (raw >= 0.5f) 1f else 0f) else raw
+    val rawState = if (animate) {
+        val loop = rememberInfiniteTransition(label = "transition_preview")
+        loop.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = keyframes {
+                    durationMillis = 2800
+                    0f at 0
+                    0f at 800 using FastOutSlowInEasing
+                    1f at 1500
+                    1f at 2800
+                }
+            ),
+            label = "transition_progress"
+        )
+    } else {
+        remember { mutableStateOf(0.55f) }
+    }
+    fun progress(): Float {
+        val raw = rawState.value
+        return if (transition == ScreenTransition.NONE) (if (raw >= 0.5f) 1f else 0f) else raw
+    }
 
     val frameWidth = 150.dp
     val frameHeight = 68.dp
@@ -1892,6 +1906,12 @@ private fun ScreenTransitionPreview(transition: ScreenTransition, accent: Color)
     val coverSize = 30.dp
     val coverX = (frameWidth - coverSize) / 2
     val coverY = 6.dp
+    val density = LocalDensity.current
+    val tileStartPx = with(density) { tileStart.toPx() }
+    val rowSourceTopPx = with(density) { rowTops[1].toPx() }
+    val coverXPx = with(density) { coverX.toPx() }
+    val coverYPx = with(density) { coverY.toPx() }
+    val minCoverScale = with(density) { tileSize.toPx() / coverSize.toPx() }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
@@ -1906,23 +1926,25 @@ private fun ScreenTransitionPreview(transition: ScreenTransition, accent: Color)
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        if (transition == ScreenTransition.SLIDE) translationX = -p * size.width * 0.3f
+                        if (transition == ScreenTransition.SLIDE) {
+                            translationX = -progress() * size.width * 0.3f
+                        }
                     }
             ) {
                 rowTops.forEachIndexed { index, top ->
                     val isSource = index == 1
-                    val hideForFlight = isSource && transition == ScreenTransition.SHARED && p > 0f
                     Box(
                         Modifier
                             .offset(tileStart, top)
                             .size(tileSize)
+                            .graphicsLayer {
+                                if (isSource && transition == ScreenTransition.SHARED) {
+                                    alpha = if (progress() > 0f) 0f else 1f
+                                }
+                            }
                             .clip(RoundedCornerShape(3.dp))
                             .background(
-                                when {
-                                    hideForFlight -> Color.Transparent
-                                    isSource -> accent
-                                    else -> colors.textSecondary.copy(alpha = 0.35f)
-                                }
+                                if (isSource) accent else colors.textSecondary.copy(alpha = 0.35f)
                             )
                     )
                     Column(
@@ -1940,6 +1962,7 @@ private fun ScreenTransitionPreview(transition: ScreenTransition, accent: Color)
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val p = progress()
                         when (transition) {
                             ScreenTransition.SLIDE -> translationX = (1f - p) * size.width
                             ScreenTransition.ZOOM -> {
@@ -1975,13 +1998,22 @@ private fun ScreenTransitionPreview(transition: ScreenTransition, accent: Color)
                 }
             }
 
-            // Kapak uçuşu: kapak listedeki yerinden başlığa uçar ve büyür
-            if (transition == ScreenTransition.SHARED && p > 0f) {
+            // Kapak uçuşu: kapak listedeki yerinden başlığa uçar ve büyür (graphicsLayer ile 0 recomposition)
+            if (transition == ScreenTransition.SHARED) {
                 Box(
                     Modifier
-                        .offset(lerp(tileStart, coverX, p), lerp(rowTops[1], coverY, p))
-                        .size(lerp(tileSize, coverSize, p))
-                        .clip(RoundedCornerShape(lerp(3.dp, 5.dp, p)))
+                        .size(coverSize)
+                        .graphicsLayer {
+                            val p = progress()
+                            alpha = if (p > 0f) 1f else 0f
+                            val scale = minCoverScale + (1f - minCoverScale) * p
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            translationX = tileStartPx + (coverXPx - tileStartPx) * p
+                            translationY = rowSourceTopPx + (coverYPx - rowSourceTopPx) * p
+                        }
+                        .clip(RoundedCornerShape(5.dp))
                         .background(accent)
                 )
             }

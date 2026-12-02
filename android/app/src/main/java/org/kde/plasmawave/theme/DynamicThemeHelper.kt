@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uniffi.plasmawave_core.extractArtworkColors
@@ -70,6 +71,8 @@ object DynamicThemeHelper {
                 cache.put(cacheKey, extracted)
                 extracted
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }

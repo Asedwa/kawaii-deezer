@@ -1025,14 +1025,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // 3b. Kitaplık Düzeni, Liste Görünümü ve Son Açılan Listeler (Rust Çekirdekli)
     private val libraryLayoutMutex = Mutex()
-    val libraryWidgetCatalog: List<FfiHomeWidgetCatalogEntry> =
+    val libraryWidgetCatalog: List<FfiHomeWidgetCatalogEntry> by lazy {
         runCatching { core.getLibraryWidgetCatalog() }.getOrDefault(emptyList())
+    }
 
-    private val _libraryLayout = MutableStateFlow<List<FfiHomeWidgetItem>>(
-        runCatching {
-            core.getLibraryLayout(initialCoreSettings.flowLibraryPinned, initialCoreSettings.downloadsLibraryPinned)
-        }.getOrDefault(emptyList())
-    )
+    private val _libraryLayout = MutableStateFlow<List<FfiHomeWidgetItem>>(emptyList())
     val libraryLayout: StateFlow<List<FfiHomeWidgetItem>> = _libraryLayout.asStateFlow()
 
     private var previousLibraryLayoutSnapshot: List<FfiHomeWidgetItem>? = null
@@ -1143,24 +1140,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutateLibraryLayoutInRust { core.resetLibraryLayout(true, true) }
     }
 
-    private val _playlistAppearances = MutableStateFlow<Map<String, FfiPlaylistAppearance>>(
-        runCatching { core.getPlaylistAppearances().associateBy { it.playlistId } }.getOrDefault(emptyMap())
-    )
+    private val _playlistAppearances = MutableStateFlow<Map<String, FfiPlaylistAppearance>>(emptyMap())
     val playlistAppearances: StateFlow<Map<String, FfiPlaylistAppearance>> = _playlistAppearances.asStateFlow()
 
     // Kitaplık görünüm tercihleri (mod, sütun, sıralama, bölümler) Rust'ta saklanır.
     // Eski "playlist_sort" SharedPreferences değerleri yalnızca ilk açılışta tohum olarak kullanılır.
     private val _libraryViewPrefs = MutableStateFlow(
-        runCatching {
-            val legacy = application.getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE)
-            core.getLibraryViewPrefs(legacy.getBoolean("library_grid", true), legacy.getString("library", null) ?: "DEFAULT")
-        }.getOrElse {
-            Log.e("MainViewModel", "Library view prefs load failed", it)
-            FfiLibraryViewPrefs(
-                mode = FfiLibraryViewMode.GRID, gridColumns = 3u.toUByte(), sort = FfiLibrarySortOrder.DEFAULT,
-                showQuickAccess = true, showPinnedSection = true, showSourceChips = true, showSubtitles = true
-            )
-        }
+        FfiLibraryViewPrefs(
+            mode = FfiLibraryViewMode.GRID, gridColumns = 3u.toUByte(), sort = FfiLibrarySortOrder.DEFAULT,
+            showQuickAccess = true, showPinnedSection = true, showSourceChips = true, showSubtitles = true
+        )
     )
     val libraryViewPrefs: StateFlow<FfiLibraryViewPrefs> = _libraryViewPrefs.asStateFlow()
     private val libraryViewMutex = Mutex()
@@ -1297,10 +1286,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val _recentPlaylists = MutableStateFlow<List<FfiRecentPlaylist>>(
-        runCatching { core.getRecentPlaylists(20u) }.getOrDefault(emptyList())
-    )
+    private val _recentPlaylists = MutableStateFlow<List<FfiRecentPlaylist>>(emptyList())
     val recentPlaylists: StateFlow<List<FfiRecentPlaylist>> = _recentPlaylists.asStateFlow()
+
+    private fun loadLibraryStateAsync() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                core.getLibraryLayout(
+                    initialCoreSettings.flowLibraryPinned,
+                    initialCoreSettings.downloadsLibraryPinned
+                )
+            }.onSuccess { loaded ->
+                libraryLayoutMutex.withLock {
+                    if (_libraryLayout.value.isEmpty()) {
+                        _libraryLayout.value = loaded
+                    }
+                }
+            }
+            runCatching { core.getPlaylistAppearances().associateBy { it.playlistId } }
+                .onSuccess { loaded ->
+                    if (_playlistAppearances.value.isEmpty()) {
+                        _playlistAppearances.value = loaded
+                    }
+                }
+            runCatching {
+                val legacy = getApplication<Application>()
+                    .getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE)
+                core.getLibraryViewPrefs(
+                    legacy.getBoolean("library_grid", true),
+                    legacy.getString("library", null) ?: "DEFAULT"
+                )
+            }.onSuccess { loaded ->
+                libraryViewMutex.withLock {
+                    _libraryViewPrefs.value = loaded
+                }
+            }.onFailure {
+                Log.e("MainViewModel", "Library view prefs load failed", it)
+            }
+            refreshRecentPlaylists()
+        }
+    }
 
     private fun refreshRecentPlaylists() {
         runCatching { core.getRecentPlaylists(20u) }.onSuccess { _recentPlaylists.value = it }
@@ -2055,6 +2080,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
     init {
+        loadLibraryStateAsync()
         viewModelScope.launch(Dispatchers.IO) {
             val tzOffset = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
             runCatching { core.setLocalTzOffsetMs(tzOffset) }
