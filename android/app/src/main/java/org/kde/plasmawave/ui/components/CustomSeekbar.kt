@@ -5,8 +5,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -30,11 +31,39 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import org.kde.plasmawave.theme.LocalPlasmaColors
 import kotlin.math.PI
 import kotlin.math.sin
+
+private val SEEKBAR_BAR_PATTERN = floatArrayOf(
+    0.35f, 0.55f, 0.85f, 0.65f, 0.95f, 0.75f, 0.45f, 0.60f,
+    0.80f, 1.00f, 0.70f, 0.40f, 0.50f, 0.85f, 0.90f, 0.60f,
+    0.45f, 0.75f, 0.95f, 0.80f, 0.55f, 0.35f, 0.65f, 0.90f,
+    0.75f, 0.50f, 0.80f, 1.00f, 0.65f, 0.45f, 0.70f, 0.85f,
+    0.50f, 0.40f, 0.60f, 0.35f
+)
+
+private val NYAN_STAR_POSITIONS = floatArrayOf(0.12f, 0.28f, 0.44f, 0.62f, 0.78f, 0.92f)
+
+private val NYAN_RAINBOW_COLORS = arrayOf(
+    Color(0xFFFF0000), // Red
+    Color(0xFFFF9900), // Orange
+    Color(0xFFFFFF00), // Yellow
+    Color(0xFF33FF00), // Green
+    Color(0xFF0099FF), // Cyan/Blue
+    Color(0xFF6633FF)  // Purple
+)
+
+private val NYAN_SPRINKLES = arrayOf(
+    Offset(0.25f, 0.30f),
+    Offset(0.50f, 0.35f),
+    Offset(0.70f, 0.28f),
+    Offset(0.35f, 0.65f),
+    Offset(0.65f, 0.70f)
+)
 
 @Composable
 fun CustomSeekbar(
@@ -65,32 +94,28 @@ fun CustomSeekbar(
         positionMs
     }.coerceIn(0L, totalDuration)
 
-    // Only animated styles request frames, and only while playing; otherwise phase stays at 0
-    // and no frame callbacks are scheduled.
+    val currentOnSeekTo by rememberUpdatedState(onSeekTo)
+
+    // Only animated styles request frames, and only while playing. Leaving phaseAnim at its
+    // current value on pause avoids a visible jump, and reading phaseAnim.value inside Canvas
+    // keeps 60/120fps updates in the draw phase without recomposing CustomSeekbar.
+    val twoPi = 2f * PI.toFloat()
     val animatePhase = isPlaying && (style == SeekbarStyle.WAVY || style == SeekbarStyle.NYAN_CAT)
     val phaseAnim = remember { Animatable(0f) }
     LaunchedEffect(animatePhase) {
-        phaseAnim.snapTo(0f)
         if (animatePhase) {
+            val start = phaseAnim.value % twoPi
+            phaseAnim.snapTo(start)
             phaseAnim.animateTo(
-                targetValue = 2f * PI.toFloat(),
+                targetValue = start + twoPi,
                 animationSpec = infiniteRepeatable(
                     animation = tween(durationMillis = 2000, easing = LinearEasing)
                 )
             )
         }
     }
-    val phase by phaseAnim.asState()
 
-    val barPattern = remember {
-        floatArrayOf(
-            0.35f, 0.55f, 0.85f, 0.65f, 0.95f, 0.75f, 0.45f, 0.60f,
-            0.80f, 1.00f, 0.70f, 0.40f, 0.50f, 0.85f, 0.90f, 0.60f,
-            0.45f, 0.75f, 0.95f, 0.80f, 0.55f, 0.35f, 0.65f, 0.90f,
-            0.75f, 0.50f, 0.80f, 1.00f, 0.65f, 0.45f, 0.70f, 0.85f,
-            0.50f, 0.40f, 0.60f, 0.35f
-        )
-    }
+    val reusablePath = remember { Path() }
 
     Column(modifier = modifier) {
         val barHeight = when (style) {
@@ -107,37 +132,39 @@ fun CustomSeekbar(
                 .fillMaxWidth()
                 .height(barHeight)
                 .pointerInput(totalDuration) {
-                    detectTapGestures(
-                        onPress = { offset ->
-                            isDragging = true
-                            dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                            val released = tryAwaitRelease()
-                            if (released) {
-                                onSeekTo((dragFraction * totalDuration).toLong())
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        isDragging = true
+                        val widthPx = size.width.toFloat().coerceAtLeast(1f)
+                        dragFraction = (down.position.x / widthPx).coerceIn(0f, 1f)
+                        var pointerId = down.id
+                        var cancelled = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == pointerId }
+                                ?: event.changes.firstOrNull()
+                                ?: break
+                            pointerId = change.id
+                            if (change.changedToUpIgnoreConsumed()) {
+                                change.consume()
+                                break
                             }
-                            isDragging = false
+                            if (!change.pressed) {
+                                cancelled = true
+                                break
+                            }
+                            change.consume()
+                            dragFraction = (change.position.x / widthPx).coerceIn(0f, 1f)
                         }
-                    )
-                }
-                .pointerInput(totalDuration) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            isDragging = true
-                            dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        },
-                        onDragEnd = {
-                            onSeekTo((dragFraction * totalDuration).toLong())
-                            isDragging = false
-                        },
-                        onDragCancel = {
-                            isDragging = false
-                        },
-                        onHorizontalDrag = { _, dragAmount ->
-                            dragFraction = (dragFraction + dragAmount / size.width).coerceIn(0f, 1f)
+                        if (!cancelled) {
+                            currentOnSeekTo((dragFraction * totalDuration).toLong())
                         }
-                    )
+                        isDragging = false
+                    }
                 }
         ) {
+            val phase = phaseAnim.value
             val width = size.width
             val height = size.height
             val centerY = height / 2f
@@ -196,17 +223,17 @@ fun CustomSeekbar(
 
                     // Played wavy sine wave
                     if (progressX > 0f) {
-                        val path = Path()
-                        path.moveTo(0f, centerY)
+                        reusablePath.reset()
+                        reusablePath.moveTo(0f, centerY)
                         var x = 0f
                         val step = 2f
                         while (x <= progressX) {
-                            val waveY = centerY + sin((x / wavelength) * (2 * PI.toFloat()) - phase) * amplitude
-                            path.lineTo(x, waveY)
+                            val waveY = centerY + sin((x / wavelength) * twoPi - phase) * amplitude
+                            reusablePath.lineTo(x, waveY)
                             x += step
                         }
                         drawPath(
-                            path = path,
+                            path = reusablePath,
                             color = primaryColor,
                             style = Stroke(width = waveThickness, cap = StrokeCap.Round)
                         )
@@ -311,7 +338,7 @@ fun CustomSeekbar(
 
                     for (i in 0 until barCount) {
                         val bx = i * (barWidth + gap)
-                        val frac = barPattern[i % barPattern.size]
+                        val frac = SEEKBAR_BAR_PATTERN[i % SEEKBAR_BAR_PATTERN.size]
                         val h = minBarHeight + (maxBarHeight - minBarHeight) * frac
                         val by = centerY - h / 2f
                         val isPassed = (bx + barWidth / 2f) <= progressX
@@ -340,9 +367,8 @@ fun CustomSeekbar(
                     )
 
                     // Twinkling Space Stars across the remaining track
-                    val starPositions = floatArrayOf(0.12f, 0.28f, 0.44f, 0.62f, 0.78f, 0.92f)
-                    for (i in starPositions.indices) {
-                        val sx = width * starPositions[i]
+                    for (i in NYAN_STAR_POSITIONS.indices) {
+                        val sx = width * NYAN_STAR_POSITIONS[i]
                         val sy = centerY + if (i % 2 == 0) -3.dp.toPx() else 3.dp.toPx()
                         val starAlpha = (0.4f + 0.6f * sin(phase * 3f + i.toFloat() * 1.5f)).coerceIn(0.2f, 1f)
                         val starColor = Color(0xFFE0F7FA).copy(alpha = starAlpha)
@@ -354,39 +380,31 @@ fun CustomSeekbar(
 
                     // 2. Rainbow Trail behind Nyan Cat
                     if (progressX > 0f) {
-                        val rainbow = listOf(
-                            Color(0xFFFF0000), // Red
-                            Color(0xFFFF9900), // Orange
-                            Color(0xFFFFFF00), // Yellow
-                            Color(0xFF33FF00), // Green
-                            Color(0xFF0099FF), // Cyan/Blue
-                            Color(0xFF6633FF)  // Purple
-                        )
-                        val bandH = trackHeight / rainbow.size
+                        val bandH = trackHeight / NYAN_RAINBOW_COLORS.size
 
-                        for (b in rainbow.indices) {
+                        for (b in NYAN_RAINBOW_COLORS.indices) {
                             val by = top + b * bandH
-                            val color = rainbow[b]
+                            val color = NYAN_RAINBOW_COLORS[b]
 
-                            val path = Path()
-                            path.moveTo(0f, by)
+                            reusablePath.reset()
+                            reusablePath.moveTo(0f, by)
 
                             var x = 0f
                             val step = 8f
                             while (x <= progressX) {
                                 val wave = if (isPlaying) sin(phase * 4f + x * 0.08f) * 1.5.dp.toPx() else 0f
-                                path.lineTo(x, by + wave)
+                                reusablePath.lineTo(x, by + wave)
                                 x += step
                             }
-                            path.lineTo(progressX, by + bandH)
+                            reusablePath.lineTo(progressX, by + bandH)
                             x = progressX
                             while (x >= 0f) {
                                 val wave = if (isPlaying) sin(phase * 4f + x * 0.08f) * 1.5.dp.toPx() else 0f
-                                path.lineTo(x, by + bandH + wave)
+                                reusablePath.lineTo(x, by + bandH + wave)
                                 x -= step
                             }
-                            path.close()
-                            drawPath(path, color)
+                            reusablePath.close()
+                            drawPath(reusablePath, color)
                         }
                     }
 
@@ -418,14 +436,7 @@ fun CustomSeekbar(
 
                     // Magenta Sprinkles
                     val sprinkleColor = Color(0xFFFF3399)
-                    val sprinkles = listOf(
-                        Offset(0.25f, 0.30f),
-                        Offset(0.50f, 0.35f),
-                        Offset(0.70f, 0.28f),
-                        Offset(0.35f, 0.65f),
-                        Offset(0.65f, 0.70f)
-                    )
-                    for (sp in sprinkles) {
+                    for (sp in NYAN_SPRINKLES) {
                         drawCircle(
                             color = sprinkleColor,
                             radius = 1.2.dp.toPx(),
@@ -435,12 +446,12 @@ fun CustomSeekbar(
 
                     // Gray Cat Tail (bobbing on left)
                     val tailBob = if (isPlaying) sin(phase * 8f) * 2.dp.toPx() else 0f
-                    val tailPath = Path()
-                    tailPath.moveTo(catLeft, catTop + pastryH * 0.5f)
-                    tailPath.lineTo(catLeft - 6.dp.toPx(), catTop + pastryH * 0.3f + tailBob)
-                    tailPath.lineTo(catLeft - 4.dp.toPx(), catTop + pastryH * 0.7f + tailBob)
-                    tailPath.close()
-                    drawPath(tailPath, Color(0xFF9E9E9E))
+                    reusablePath.reset()
+                    reusablePath.moveTo(catLeft, catTop + pastryH * 0.5f)
+                    reusablePath.lineTo(catLeft - 6.dp.toPx(), catTop + pastryH * 0.3f + tailBob)
+                    reusablePath.lineTo(catLeft - 4.dp.toPx(), catTop + pastryH * 0.7f + tailBob)
+                    reusablePath.close()
+                    drawPath(reusablePath, Color(0xFF9E9E9E))
 
                     // Cat Feet
                     val footBob = if (isPlaying) sin(phase * 8f) * 1.5.dp.toPx() else 0f
@@ -455,14 +466,14 @@ fun CustomSeekbar(
 
                     // Ears
                     val earColor = Color(0xFF9E9E9E)
-                    val earPath = Path()
-                    earPath.moveTo(headLeft + 2.dp.toPx(), headTop)
-                    earPath.lineTo(headLeft + 6.dp.toPx(), headTop - 5.dp.toPx())
-                    earPath.lineTo(headLeft + 10.dp.toPx(), headTop)
-                    earPath.moveTo(headLeft + headW - 10.dp.toPx(), headTop)
-                    earPath.lineTo(headLeft + headW - 6.dp.toPx(), headTop - 5.dp.toPx())
-                    earPath.lineTo(headLeft + headW - 2.dp.toPx(), headTop)
-                    drawPath(earPath, earColor)
+                    reusablePath.reset()
+                    reusablePath.moveTo(headLeft + 2.dp.toPx(), headTop)
+                    reusablePath.lineTo(headLeft + 6.dp.toPx(), headTop - 5.dp.toPx())
+                    reusablePath.lineTo(headLeft + 10.dp.toPx(), headTop)
+                    reusablePath.moveTo(headLeft + headW - 10.dp.toPx(), headTop)
+                    reusablePath.lineTo(headLeft + headW - 6.dp.toPx(), headTop - 5.dp.toPx())
+                    reusablePath.lineTo(headLeft + headW - 2.dp.toPx(), headTop)
+                    drawPath(reusablePath, earColor)
 
                     // Head Base
                     drawRoundRect(
