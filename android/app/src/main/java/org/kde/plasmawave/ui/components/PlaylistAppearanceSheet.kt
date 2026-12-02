@@ -103,10 +103,16 @@ fun PlaylistAppearanceSheet(
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
@@ -251,7 +257,16 @@ fun PlaylistAppearanceSheet(
                     Spacer(Modifier.width(6.dp))
                     Text("Sıfırla")
                 }
-                Button(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                Button(
+                    onClick = {
+                        if (canEditDetails && name.isNotBlank() && name.trim() != playlist.name) {
+                            onRename(name)
+                        }
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
                     Text("Bitti", fontWeight = FontWeight.Bold)
                 }
             }

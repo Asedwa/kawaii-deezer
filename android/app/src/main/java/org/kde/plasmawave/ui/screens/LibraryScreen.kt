@@ -707,7 +707,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                             }
                         }
                     }
-                    if (widget.kind == "lib_playlists") playlistItems(editMode = true)
+                    if (widget.kind == "lib_playlists" && draggingId == null) playlistItems(editMode = true)
                 }
                 item(key = "library_edit_add", span = fullSpan) {
                     OutlinedButton(
@@ -723,31 +723,61 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
             } else {
                 if (quickRowVisible) {
                     item(key = "library_quick_access", span = fullSpan) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        val quickEntries = buildList<@Composable (Modifier) -> Unit> {
                             quickFavorites.forEach { fav ->
-                                LibraryQuickAccessCard(
-                                    title = if (fav.id == DEEZER_FAVORITES_ID) "Sevdiğim Şarkılar" else fav.name,
-                                    icon = Icons.Default.Favorite,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onPlaylistClick(fav) }
-                                )
+                                add { mod ->
+                                    LibraryQuickAccessCard(
+                                        title = if (fav.id == DEEZER_FAVORITES_ID) "Sevdiğim Şarkılar" else fav.name,
+                                        icon = Icons.Default.Favorite,
+                                        modifier = mod,
+                                        onClick = { onPlaylistClick(fav) }
+                                    )
+                                }
                             }
-                            if (quickFlow) LibraryQuickAccessCard(
-                                title = "Deezer Flow",
-                                icon = Icons.Default.AllInclusive,
-                                modifier = Modifier.weight(1f),
-                                loading = flowLoading,
-                                onClick = { viewModel.startFlow() }
-                            )
-                            if (quickDownloads) LibraryQuickAccessCard(
-                                title = "İndirilenler",
-                                icon = Icons.Default.DownloadDone,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onPlaylistClick(downloadedPlaylist) }
-                            )
+                            if (quickFlow) {
+                                add { mod ->
+                                    LibraryQuickAccessCard(
+                                        title = "Deezer Flow",
+                                        icon = Icons.Default.AllInclusive,
+                                        modifier = mod,
+                                        loading = flowLoading,
+                                        onClick = { viewModel.startFlow() }
+                                    )
+                                }
+                            }
+                            if (quickDownloads) {
+                                add { mod ->
+                                    LibraryQuickAccessCard(
+                                        title = "İndirilenler",
+                                        icon = Icons.Default.DownloadDone,
+                                        modifier = mod,
+                                        onClick = { onPlaylistClick(downloadedPlaylist) }
+                                    )
+                                }
+                            }
+                        }
+                        if (quickEntries.size <= 3) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                quickEntries.forEach { render -> render(Modifier.weight(1f)) }
+                            }
+                        } else {
+                            Column(
+                                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                quickEntries.chunked(2).forEach { rowItems ->
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rowItems.forEach { render -> render(Modifier.weight(1f)) }
+                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
