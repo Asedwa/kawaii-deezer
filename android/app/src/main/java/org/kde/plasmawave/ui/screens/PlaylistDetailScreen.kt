@@ -247,8 +247,13 @@ fun PlaylistDetailScreen(
 
     // Same artwork-tinted glass as Now Playing. The glass base is always dark, so text colors
     // come from the Rust palette instead of the (possibly light) app theme.
+    val appearances by viewModel.playlistAppearances.collectAsState()
+    val coverVersion by viewModel.playlistCoverVersion.collectAsState()
+    // A custom cover set from the library wins over the service/track artwork, same as the library card.
+    val coverUrl = viewModel.playlistCoverUrl(appearances[playlist.id], coverVersion)
+        ?: playlist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl
     val glass = rememberArtworkGlassTheme(
-        artworkUrl = playlist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl,
+        artworkUrl = coverUrl,
         dynamicColorEnabled = dynamicColorEnabled,
         ambientBackgroundEnabled = ambientBackgroundEnabled
     )
@@ -391,7 +396,7 @@ fun PlaylistDetailScreen(
                     // Cover on the left, identity and download progress on the right.
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         ArtworkImage(
-                            url = playlist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl,
+                            url = coverUrl,
                             modifier = Modifier.playlistCoverSharedElement(playlist.id).size(if (isLandscape) 104.dp else 136.dp),
                             fallback = fallbackIcon,
                             shape = RoundedCornerShape(14.dp),

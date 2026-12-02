@@ -288,7 +288,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
         if (uri != null && coverTargetId != null) cropUri = uri else coverTargetId = null
     }
     fun coverUrlFor(playlistId: String): String? =
-        viewModel.playlistCoverFile(appearances[playlistId])?.let { "${Uri.fromFile(it)}?v=$coverVersion" }
+        viewModel.playlistCoverUrl(appearances[playlistId], coverVersion)
     val entriesById = remember(entries) { entries.associateBy { it.playlist.id } }
     val enabledLayout = remember(displayedLayout) { displayedLayout.filter { it.enabled } }
     val showExtraWidgets = filter == PlaylistFilter.ALL && query.isBlank()

@@ -1209,6 +1209,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun playlistCoverFile(appearance: FfiPlaylistAppearance?): File? =
         appearance?.customCoverFile?.let { File(playlistCoverDir(), it) }
 
+    /** Cache-busted image URL of a playlist's custom cover, or null when it has none. */
+    fun playlistCoverUrl(appearance: FfiPlaylistAppearance?, version: Long): String? =
+        playlistCoverFile(appearance)?.let { "${android.net.Uri.fromFile(it)}?v=$version" }
+
     fun ensurePlaylistCoverDir() {
         viewModelScope.launch(Dispatchers.IO) { runCatching { playlistCoverDir().mkdirs() } }
     }
