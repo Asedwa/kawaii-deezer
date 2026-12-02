@@ -1,6 +1,15 @@
 package org.kde.plasmawave.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -172,7 +182,9 @@ fun PillBottomBar(
             border = floatingBarBorder()
         ) {
             Row(
-                modifier = Modifier.height(60.dp).padding(horizontal = 8.dp).animateContentSize(),
+                // No animateContentSize here: each item animates its own width, so the pill
+                // follows them frame by frame without a second, lagging size animation.
+                modifier = Modifier.height(60.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -296,29 +308,59 @@ private fun LabeledNavItem(destination: NavBarDestination, modifier: Modifier = 
 private fun PillNavItem(destination: NavBarDestination) {
     val accent = MaterialTheme.colorScheme.primary
     val onAccent = MaterialTheme.colorScheme.onPrimary
+    val selected = destination.selected
+    val background by animateColorAsState(
+        targetValue = if (selected) accent else Color.Transparent,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "pillItemBackground"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) onAccent else LocalPlasmaColors.current.textSecondary,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "pillItemIconTint"
+    )
+    val horizontalPadding by animateDpAsState(
+        targetValue = if (selected) 14.dp else 11.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "pillItemPadding"
+    )
     Row(
         modifier = Modifier
             .height(44.dp)
             .clip(CircleShape)
-            .background(if (destination.selected) accent else Color.Transparent)
+            .background(background)
             .clickable(role = Role.Tab, onClick = destination.onClick)
             .semantics {
-                selected = destination.selected
+                this.selected = selected
                 contentDescription = destination.label
             }
-            .padding(horizontal = if (destination.selected) 14.dp else 11.dp),
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             destination.icon,
             contentDescription = null,
-            tint = if (destination.selected) onAccent else LocalPlasmaColors.current.textSecondary,
+            tint = iconTint,
             modifier = Modifier.size(22.dp)
         )
-        if (destination.selected) {
-            Spacer(Modifier.width(8.dp))
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                expandFrom = Alignment.Start
+            ) + fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
+            exit = shrinkHorizontally(
+                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                shrinkTowards = Alignment.Start
+            ) + fadeOut(spring(stiffness = Spring.StiffnessMedium)),
+            label = "pillItemLabel"
+        ) {
             Text(
                 destination.label,
+                modifier = Modifier.padding(start = 8.dp),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = onAccent,
                 maxLines = 1
