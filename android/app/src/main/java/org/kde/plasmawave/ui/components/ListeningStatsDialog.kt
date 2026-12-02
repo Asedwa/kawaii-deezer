@@ -49,16 +49,16 @@ fun ListeningStatsDialog(
     var showClearConfirm by remember { mutableStateOf(false) }
 
     val exportScope = rememberCoroutineScope()
+    val appContext = context.applicationContext
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
-            exportScope.launch {
-                val error = viewModel.writeUserDataExport(uri)
+            viewModel.exportUserDataToUri(uri) { error ->
                 if (error == null) {
-                    Toast.makeText(context, "Verileriniz başarıyla kaydedildi!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(appContext, "Verileriniz başarıyla kaydedildi!", Toast.LENGTH_LONG).show()
                 } else {
-                    Toast.makeText(context, "Kayıt hatası: $error", Toast.LENGTH_LONG).show()
+                    Toast.makeText(appContext, "Kayıt hatası: $error", Toast.LENGTH_LONG).show()
                 }
             }
         }

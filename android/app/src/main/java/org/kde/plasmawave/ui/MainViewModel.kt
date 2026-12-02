@@ -1032,7 +1032,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _libraryLayout = MutableStateFlow<List<FfiHomeWidgetItem>>(emptyList())
     val libraryLayout: StateFlow<List<FfiHomeWidgetItem>> = _libraryLayout.asStateFlow()
 
-    private var previousLibraryLayoutSnapshot: List<FfiHomeWidgetItem>? = null
+    @Volatile private var previousLibraryLayoutSnapshot: List<FfiHomeWidgetItem>? = null
     private val _canUndoLibraryLayout = MutableStateFlow(false)
     val canUndoLibraryLayout: StateFlow<Boolean> = _canUndoLibraryLayout.asStateFlow()
 
@@ -1055,18 +1055,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         optimistic: ((List<FfiHomeWidgetItem>) -> List<FfiHomeWidgetItem>)? = null,
         rustCall: () -> List<FfiHomeWidgetItem>
     ) {
-        val before = _libraryLayout.value
         if (optimistic != null) {
-            applyLibraryLayoutSnapshot(optimistic(before), recordUndoFrom = if (recordUndo) before else null)
+            val current = _libraryLayout.value
+            applyLibraryLayoutSnapshot(optimistic(current), recordUndoFrom = if (recordUndo) current else null)
         }
         viewModelScope.launch(Dispatchers.IO) {
             libraryLayoutMutex.withLock {
+                val lockedBefore = _libraryLayout.value
                 try {
                     val updated = rustCall()
-                    applyLibraryLayoutSnapshot(updated, recordUndoFrom = if (recordUndo && optimistic == null) before else null)
+                    applyLibraryLayoutSnapshot(updated, recordUndoFrom = if (recordUndo && optimistic == null) lockedBefore else null)
                 } catch (e: Exception) {
                     Log.e("MainViewModel", "Library layout Rust mutation failed", e)
-                    applyLibraryLayoutSnapshot(before, recordUndoFrom = null)
+                    val authoritative = runCatching {
+                        core.getLibraryLayout(
+                            initialCoreSettings.flowLibraryPinned,
+                            initialCoreSettings.downloadsLibraryPinned
+                        )
+                    }.getOrDefault(lockedBefore)
+                    applyLibraryLayoutSnapshot(authoritative, recordUndoFrom = null)
                     _statusMessage.value = "Kitaplık düzeni kaydedilemedi"
                 }
             }
@@ -1155,9 +1162,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val libraryViewMutex = Mutex()
 
     fun updateLibraryViewPrefs(transform: (FfiLibraryViewPrefs) -> FfiLibraryViewPrefs) {
-        val before = _libraryViewPrefs.value
-        val next = transform(before)
-        if (next == before) return
+        val prev = _libraryViewPrefs.value
+        val next = transform(prev)
+        if (next == prev) return
         _libraryViewPrefs.value = next
         viewModelScope.launch(Dispatchers.IO) {
             libraryViewMutex.withLock {
@@ -1165,7 +1172,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _libraryViewPrefs.value = core.setLibraryViewPrefs(_libraryViewPrefs.value)
                 } catch (e: Exception) {
                     Log.e("MainViewModel", "Library view prefs save failed", e)
-                    _libraryViewPrefs.value = before
+                    _libraryViewPrefs.value = runCatching {
+                        core.getLibraryViewPrefs(true, "DEFAULT")
+                    }.getOrDefault(prev)
                     _statusMessage.value = "Kitaplık görünümü kaydedilemedi"
                 }
             }
@@ -1206,13 +1215,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) { runCatching { playlistCoverDir().mkdirs() } }
     }
 
+    private val playlistAppearanceMutex = Mutex()
+
     fun setPlaylistAppearance(appearance: FfiPlaylistAppearance) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                _playlistAppearances.value = core.setPlaylistAppearance(appearance).associateBy { it.playlistId }
-            } catch (e: Exception) {
-                Log.e("MainViewModel", "Playlist appearance save failed", e)
-                _statusMessage.value = "Liste görünümü kaydedilemedi"
+            playlistAppearanceMutex.withLock {
+                try {
+                    _playlistAppearances.value = core.setPlaylistAppearance(appearance).associateBy { it.playlistId }
+                } catch (e: Exception) {
+                    Log.e("MainViewModel", "Playlist appearance save failed", e)
+                    _statusMessage.value = "Liste görünümü kaydedilemedi"
+                }
             }
         }
     }
@@ -1224,28 +1237,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Called after [org.kde.plasmawave.ui.components.ImageCropperDialog] wrote the cover file. */
     fun onPlaylistCoverSaved(playlistId: String) {
-        val current = _playlistAppearances.value[playlistId] ?: emptyAppearance(playlistId)
-        _playlistCoverVersion.value = System.currentTimeMillis()
-        setPlaylistAppearance(current.copy(customCoverFile = playlistCoverFileName(playlistId)))
+        viewModelScope.launch(Dispatchers.IO) {
+            playlistAppearanceMutex.withLock {
+                try {
+                    val current = _playlistAppearances.value[playlistId] ?: emptyAppearance(playlistId)
+                    _playlistCoverVersion.value = System.currentTimeMillis()
+                    _playlistAppearances.value = core
+                        .setPlaylistAppearance(current.copy(customCoverFile = playlistCoverFileName(playlistId)))
+                        .associateBy { it.playlistId }
+                } catch (e: Exception) {
+                    Log.e("MainViewModel", "Playlist cover save failed", e)
+                    _statusMessage.value = "Liste kapağı kaydedilemedi"
+                }
+            }
+        }
     }
 
     fun removePlaylistCover(playlistId: String) {
-        val current = _playlistAppearances.value[playlistId] ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { File(playlistCoverDir(), playlistCoverFileName(playlistId)).delete() }
-            _playlistCoverVersion.value = System.currentTimeMillis()
+            playlistAppearanceMutex.withLock {
+                try {
+                    val current = _playlistAppearances.value[playlistId] ?: return@withLock
+                    runCatching { File(playlistCoverDir(), playlistCoverFileName(playlistId)).delete() }
+                    _playlistCoverVersion.value = System.currentTimeMillis()
+                    _playlistAppearances.value = core
+                        .setPlaylistAppearance(current.copy(customCoverFile = null))
+                        .associateBy { it.playlistId }
+                } catch (e: Exception) {
+                    Log.e("MainViewModel", "Playlist cover remove failed", e)
+                    _statusMessage.value = "Liste kapağı kaldırılamadı"
+                }
+            }
         }
-        setPlaylistAppearance(current.copy(customCoverFile = null))
     }
 
     fun resetPlaylistAppearance(playlistId: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                runCatching { File(playlistCoverDir(), playlistCoverFileName(playlistId)).delete() }
-                _playlistCoverVersion.value = System.currentTimeMillis()
-                _playlistAppearances.value = core.clearPlaylistAppearance(playlistId).associateBy { it.playlistId }
-            } catch (e: Exception) {
-                Log.e("MainViewModel", "Playlist appearance reset failed", e)
+            playlistAppearanceMutex.withLock {
+                try {
+                    runCatching { File(playlistCoverDir(), playlistCoverFileName(playlistId)).delete() }
+                    _playlistCoverVersion.value = System.currentTimeMillis()
+                    _playlistAppearances.value = core.clearPlaylistAppearance(playlistId).associateBy { it.playlistId }
+                } catch (e: Exception) {
+                    Log.e("MainViewModel", "Playlist appearance reset failed", e)
+                }
             }
         }
     }
@@ -1761,12 +1796,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun writeUserDataExport(uri: android.net.Uri): String? = withContext(Dispatchers.IO) {
         try {
             val json = buildUserDataExportJson()
-            getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(json.toByteArray(Charsets.UTF_8))
-            }
+            val out = getApplication<Application>().contentResolver.openOutputStream(uri)
+                ?: return@withContext "Dosya yazma akışı açılamadı"
+            out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
             null
         } catch (e: Exception) {
             e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    /** Launches export in [viewModelScope] so dismissing a dialog never cancels an in-flight write. */
+    fun exportUserDataToUri(uri: android.net.Uri, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val error = writeUserDataExport(uri)
+            onResult(error)
         }
     }
 

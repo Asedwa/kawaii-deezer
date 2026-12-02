@@ -1105,6 +1105,12 @@ fun SettingsScreen(
                                                         "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
                                                         Toast.LENGTH_LONG
                                                     ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Veriler dışa aktarılamadı; depolama iznini kontrol edin.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
                                                 }
                                             }
                                         },
@@ -1196,6 +1202,12 @@ fun SettingsScreen(
                                             Toast.makeText(
                                                 context,
                                                 "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Veriler dışa aktarılamadı; depolama iznini kontrol edin.",
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         }
