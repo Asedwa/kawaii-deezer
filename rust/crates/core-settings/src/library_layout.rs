@@ -193,20 +193,37 @@ impl SettingsService {
         flow_pinned: bool,
         downloads_pinned: bool,
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        self.load_library_layout_locked(flow_pinned, downloads_pinned)
+    }
+
+    fn load_library_layout_locked(
+        &self,
+        flow_pinned: bool,
+        downloads_pinned: bool,
+    ) -> DomainResult<Vec<LibraryWidgetItem>> {
         if let Some(raw) = self.store.get(LIBRARY_LAYOUT_KEY)? {
             if let Ok(parsed) = serde_json::from_str::<Vec<LibraryWidgetItem>>(&raw) {
                 return Ok(normalize_layout_items(parsed, find_library_catalog));
             }
         }
-        self.save_library_layout(default_library_layout(flow_pinned, downloads_pinned))
+        self.save_library_layout_locked(default_library_layout(flow_pinned, downloads_pinned))
     }
 
-    fn stored_library_layout(&self) -> DomainResult<Vec<LibraryWidgetItem>> {
-        self.load_library_layout(true, true)
+    fn stored_library_layout_locked(&self) -> DomainResult<Vec<LibraryWidgetItem>> {
+        self.load_library_layout_locked(true, true)
     }
 
     /// Validates, normalizes and persists the Library layout.
     pub fn save_library_layout(
+        &self,
+        items: Vec<LibraryWidgetItem>,
+    ) -> DomainResult<Vec<LibraryWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        self.save_library_layout_locked(items)
+    }
+
+    fn save_library_layout_locked(
         &self,
         items: Vec<LibraryWidgetItem>,
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
@@ -222,21 +239,23 @@ impl SettingsService {
         kind: &str,
         insert_at: Option<u32>,
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let entry = find_library_catalog(kind)
             .ok_or_else(|| DomainError::InvalidInput(format!("unknown widget kind: {kind}")))?;
-        let mut layout = self.stored_library_layout()?;
+        let mut layout = self.stored_library_layout_locked()?;
         let default_pos = layout
             .iter()
             .position(|i| i.kind == "lib_playlists")
             .unwrap_or(layout.len());
         insert_layout_widget(&mut layout, &entry, insert_at, default_pos);
-        self.save_library_layout(layout)
+        self.save_library_layout_locked(layout)
     }
 
     pub fn remove_library_widget(&self, instance_id: &str) -> DomainResult<Vec<LibraryWidgetItem>> {
-        let mut layout = self.stored_library_layout()?;
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        let mut layout = self.stored_library_layout_locked()?;
         remove_layout_widget(&mut layout, instance_id)?;
-        self.save_library_layout(layout)
+        self.save_library_layout_locked(layout)
     }
 
     pub fn move_library_widget(
@@ -244,17 +263,19 @@ impl SettingsService {
         instance_id: &str,
         to_index: u32,
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
-        let mut layout = self.stored_library_layout()?;
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        let mut layout = self.stored_library_layout_locked()?;
         move_layout_widget(&mut layout, instance_id, to_index)?;
-        self.save_library_layout(layout)
+        self.save_library_layout_locked(layout)
     }
 
     pub fn reorder_library_widgets(
         &self,
         ordered_instance_ids: Vec<String>,
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
-        let layout = self.stored_library_layout()?;
-        self.save_library_layout(reorder_layout_widgets(layout, ordered_instance_ids))
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        let layout = self.stored_library_layout_locked()?;
+        self.save_library_layout_locked(reorder_layout_widgets(layout, ordered_instance_ids))
     }
 
     pub fn customize_library_widget(
@@ -262,9 +283,10 @@ impl SettingsService {
         instance_id: &str,
         patch: LibraryWidgetPatch,
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
-        let mut layout = self.stored_library_layout()?;
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        let mut layout = self.stored_library_layout_locked()?;
         apply_layout_patch(&mut layout, instance_id, patch, find_library_catalog)?;
-        self.save_library_layout(layout)
+        self.save_library_layout_locked(layout)
     }
 
     pub fn reset_library_layout(
@@ -272,7 +294,8 @@ impl SettingsService {
         flow_pinned: bool,
         downloads_pinned: bool,
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
-        self.save_library_layout(default_library_layout(flow_pinned, downloads_pinned))
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        self.save_library_layout_locked(default_library_layout(flow_pinned, downloads_pinned))
     }
 }
 

@@ -3,7 +3,7 @@ use rusqlite::Connection;
 use std::path::Path;
 use std::sync::Mutex;
 
-pub const _CURRENT_SCHEMA_VERSION: i32 = 7;
+pub const _CURRENT_SCHEMA_VERSION: i32 = 8;
 
 pub struct Database {
     conn: Mutex<Connection>,

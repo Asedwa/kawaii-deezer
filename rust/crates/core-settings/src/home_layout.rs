@@ -562,6 +562,14 @@ impl SettingsService {
 
     /// Validates, normalizes, persists, and syncs Home layout with legacy Settings fields.
     pub fn save_home_layout(&self, items: Vec<HomeWidgetItem>) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        self.save_home_layout_locked(items)
+    }
+
+    fn save_home_layout_locked(
+        &self,
+        items: Vec<HomeWidgetItem>,
+    ) -> DomainResult<Vec<HomeWidgetItem>> {
         let normalized = normalize_items(items);
         let serialized = serde_json::to_string(&normalized)
             .map_err(|e| DomainError::Internal(format!("home layout serialize error: {e}")))?;
@@ -604,6 +612,7 @@ impl SettingsService {
         kind: &str,
         insert_at: Option<u32>,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let entry = find_catalog(kind)
             .ok_or_else(|| DomainError::InvalidInput(format!("unknown widget kind: {kind}")))?;
         let mut layout = self.load_home_layout()?;
@@ -612,13 +621,14 @@ impl SettingsService {
             .position(|i| i.kind == "block_feed")
             .unwrap_or(layout.len());
         insert_layout_widget(&mut layout, &entry, insert_at, default_pos);
-        self.save_home_layout(layout)
+        self.save_home_layout_locked(layout)
     }
 
     pub fn remove_home_widget(&self, instance_id: &str) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let mut layout = self.load_home_layout()?;
         remove_layout_widget(&mut layout, instance_id)?;
-        self.save_home_layout(layout)
+        self.save_home_layout_locked(layout)
     }
 
     pub fn move_home_widget(
@@ -626,17 +636,19 @@ impl SettingsService {
         instance_id: &str,
         to_index: u32,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let mut layout = self.load_home_layout()?;
         move_layout_widget(&mut layout, instance_id, to_index)?;
-        self.save_home_layout(layout)
+        self.save_home_layout_locked(layout)
     }
 
     pub fn reorder_home_widgets(
         &self,
         ordered_instance_ids: Vec<String>,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let layout = self.load_home_layout()?;
-        self.save_home_layout(reorder_layout_widgets(layout, ordered_instance_ids))
+        self.save_home_layout_locked(reorder_layout_widgets(layout, ordered_instance_ids))
     }
 
     pub fn customize_home_widget(
@@ -644,9 +656,10 @@ impl SettingsService {
         instance_id: &str,
         patch: HomeWidgetPatch,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let mut layout = self.load_home_layout()?;
         apply_layout_patch(&mut layout, instance_id, patch, find_catalog)?;
-        self.save_home_layout(layout)
+        self.save_home_layout_locked(layout)
     }
 
     pub fn set_home_widget_kind_enabled(
@@ -654,29 +667,39 @@ impl SettingsService {
         kind: &str,
         enabled: bool,
     ) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let canonical = canonical_home_widget_kind(kind)
             .ok_or_else(|| DomainError::InvalidInput(format!("unknown widget kind: {kind}")))?;
         let mut layout = self.load_home_layout()?;
         if enabled {
             if let Some(existing) = layout.iter_mut().find(|i| i.kind == canonical) {
                 existing.enabled = true;
-                self.save_home_layout(layout)
+                self.save_home_layout_locked(layout)
             } else {
-                self.add_home_widget(canonical, None)
+                let entry = find_catalog(canonical).ok_or_else(|| {
+                    DomainError::InvalidInput(format!("unknown widget kind: {kind}"))
+                })?;
+                let default_pos = layout
+                    .iter()
+                    .position(|i| i.kind == "block_feed")
+                    .unwrap_or(layout.len());
+                insert_layout_widget(&mut layout, &entry, None, default_pos);
+                self.save_home_layout_locked(layout)
             }
         } else {
             layout.retain(|i| i.kind != canonical);
             for (idx, item) in layout.iter_mut().enumerate() {
                 item.order = idx as u32;
             }
-            self.save_home_layout(layout)
+            self.save_home_layout_locked(layout)
         }
     }
 
     pub fn reset_home_layout(&self) -> DomainResult<Vec<HomeWidgetItem>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         self.store.remove(HOME_LAYOUT_KEY)?;
         let defaults = default_home_layout_from_settings(&Settings::default());
-        self.save_home_layout(defaults)
+        self.save_home_layout_locked(defaults)
     }
 }
 

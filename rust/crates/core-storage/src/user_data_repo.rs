@@ -581,10 +581,14 @@ impl Database {
     }
 
     pub fn forget_playlist_open(&self, playlist_id: &str) -> DomainResult<()> {
+        let id = playlist_id.trim();
+        if id.is_empty() {
+            return Ok(());
+        }
         let conn = self.lock()?;
         conn.execute(
             "DELETE FROM playlist_open_history WHERE playlist_id = ?1;",
-            params![playlist_id],
+            params![id],
         )
         .map_err(|e| DomainError::Storage(format!("forget_playlist_open: {e}")))?;
         Ok(())
@@ -721,24 +725,77 @@ impl Database {
         Ok(())
     }
 
+    fn read_pinned_items_in_tx(tx: &rusqlite::Transaction<'_>) -> DomainResult<Vec<StoredPinnedItem>> {
+        let mut stmt = tx
+            .prepare_cached(
+                "SELECT payload_json FROM pinned_items
+                 ORDER BY position ASC;",
+            )
+            .map_err(|e| DomainError::Storage(format!("prepare get_pinned_items: {e}")))?;
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(|e| DomainError::Storage(format!("query get_pinned_items: {e}")))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let raw = r.map_err(|e| DomainError::Storage(format!("row get_pinned_items: {e}")))?;
+            if let Ok(item) = serde_json::from_str::<StoredPinnedItem>(&raw) {
+                out.push(item);
+            }
+        }
+        Ok(out)
+    }
+
+    fn write_pinned_items_in_tx(
+        tx: &rusqlite::Transaction<'_>,
+        items: &[StoredPinnedItem],
+    ) -> DomainResult<()> {
+        tx.execute("DELETE FROM pinned_items;", [])
+            .map_err(|e| DomainError::Storage(format!("clear pinned_items: {e}")))?;
+        let mut stmt = tx
+            .prepare_cached(
+                "INSERT INTO pinned_items (pin_id, pin_type, payload_json, position)
+                 VALUES (?1, ?2, ?3, ?4);",
+            )
+            .map_err(|e| DomainError::Storage(format!("prepare insert pinned_items: {e}")))?;
+        for (idx, item) in items.iter().enumerate() {
+            if let Ok(payload) = serde_json::to_string(item) {
+                stmt.execute(params![item.pin_id, item.pin_type, payload, idx as i64])
+                    .map_err(|e| DomainError::Storage(format!("exec insert pinned_items: {e}")))?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn toggle_pinned_item(
         &self,
         item: StoredPinnedItem,
     ) -> DomainResult<Vec<StoredPinnedItem>> {
-        let mut current = self.get_pinned_items()?;
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| DomainError::Storage(format!("tx toggle_pinned_item: {e}")))?;
+        let mut current = Self::read_pinned_items_in_tx(&tx)?;
         if let Some(pos) = current.iter().position(|x| x.pin_id == item.pin_id) {
             current.remove(pos);
         } else {
             current.push(item);
         }
-        self.set_pinned_items(&current)?;
+        Self::write_pinned_items_in_tx(&tx, &current)?;
+        tx.commit()
+            .map_err(|e| DomainError::Storage(format!("commit toggle_pinned_item: {e}")))?;
         Ok(current)
     }
 
     pub fn remove_pinned_item(&self, pin_id: &str) -> DomainResult<Vec<StoredPinnedItem>> {
-        let mut current = self.get_pinned_items()?;
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| DomainError::Storage(format!("tx remove_pinned_item: {e}")))?;
+        let mut current = Self::read_pinned_items_in_tx(&tx)?;
         current.retain(|x| x.pin_id != pin_id);
-        self.set_pinned_items(&current)?;
+        Self::write_pinned_items_in_tx(&tx, &current)?;
+        tx.commit()
+            .map_err(|e| DomainError::Storage(format!("commit remove_pinned_item: {e}")))?;
         Ok(current)
     }
 

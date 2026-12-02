@@ -366,7 +366,10 @@ impl SettingsService {
         let save_resume = s.save_resume_position.to_string();
         let widgets_json =
             serde_json::to_string(&s.enabled_home_widgets).unwrap_or_else(|_| "[]".into());
-        let hold_secs = s.home_edit_hold_seconds.clamp(3, 10).to_string();
+        let norm_nav = normalize_nav_bar_style(&s.nav_bar_style);
+        let norm_transition = normalize_screen_transition(Some(&s.screen_transition));
+        let clamped_hold = s.home_edit_hold_seconds.clamp(3, 10);
+        let hold_secs = clamped_hold.to_string();
         let local_filter_short = s.local_filter_short_tracks.to_string();
 
         let entries: [(&str, Option<&str>); 30] = [
@@ -383,14 +386,8 @@ impl SettingsService {
             (keys::DYNAMIC_COLOR_ENABLED, Some(&dynamic_color)),
             (keys::SWIPE_TO_SKIP, Some(&swipe_to_skip)),
             (keys::SEEKBAR_STYLE, Some(&s.seekbar_style)),
-            (
-                keys::NAV_BAR_STYLE,
-                Some(normalize_nav_bar_style(&s.nav_bar_style)),
-            ),
-            (
-                keys::SCREEN_TRANSITION,
-                Some(normalize_screen_transition(Some(&s.screen_transition))),
-            ),
+            (keys::NAV_BAR_STYLE, Some(norm_nav)),
+            (keys::SCREEN_TRANSITION, Some(norm_transition)),
             (keys::ALBUM_FRAME, Some(&s.album_frame)),
             (keys::HEADER_LOGO_STYLE, Some(&s.header_logo_style)),
             (keys::HOME_FEED_TYPE, Some(&s.home_feed_type)),
@@ -410,7 +407,11 @@ impl SettingsService {
 
         self.store.set_batch(&entries)?;
         if let Ok(mut guard) = self.cache.write() {
-            *guard = Some(s.clone());
+            let mut cached = s.clone();
+            cached.nav_bar_style = norm_nav.to_string();
+            cached.screen_transition = norm_transition.to_string();
+            cached.home_edit_hold_seconds = clamped_hold;
+            *guard = Some(cached);
         }
         Ok(())
     }
@@ -435,7 +436,6 @@ impl SettingsService {
     }
 }
 
-/// Validates `#RRGGBB` hex color strings.
 /// Bottom navigation layouts the app can draw. `CLASSIC` is the original bar + mini player.
 pub const NAV_BAR_STYLES: [&str; 4] = ["CLASSIC", "DOCK", "PILL", "CENTER"];
 
@@ -519,7 +519,7 @@ impl KeyValueStore for MemoryStore {
     }
 }
 
-fn poisoned<T>(_: T) -> DomainError {
+pub(crate) fn poisoned<T>(_: T) -> DomainError {
     DomainError::Internal("settings lock poisoned".into())
 }
 

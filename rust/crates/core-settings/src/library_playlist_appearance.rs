@@ -127,6 +127,7 @@ impl SettingsService {
         &self,
         appearance: PlaylistAppearance,
     ) -> DomainResult<Vec<PlaylistAppearance>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let id = appearance.playlist_id.trim().to_string();
         if id.is_empty() {
             return Err(DomainError::InvalidInput("playlist id is empty".into()));
@@ -141,8 +142,10 @@ impl SettingsService {
         &self,
         playlist_id: &str,
     ) -> DomainResult<Vec<PlaylistAppearance>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
+        let id = playlist_id.trim();
         let mut items = self.playlist_appearances()?;
-        items.retain(|i| i.playlist_id != playlist_id);
+        items.retain(|i| i.playlist_id != id);
         self.save_playlist_appearances(items)
     }
 
@@ -151,11 +154,14 @@ impl SettingsService {
         &self,
         existing_ids: &[String],
     ) -> DomainResult<Vec<PlaylistAppearance>> {
+        let _guard = self.write_lock.lock().map_err(crate::poisoned)?;
         let items = self.playlist_appearances()?;
         let before = items.len();
+        let existing: std::collections::HashSet<&str> =
+            existing_ids.iter().map(String::as_str).collect();
         let kept: Vec<PlaylistAppearance> = items
             .into_iter()
-            .filter(|i| existing_ids.contains(&i.playlist_id))
+            .filter(|i| existing.contains(i.playlist_id.as_str()))
             .collect();
         if kept.len() == before {
             return Ok(kept);
