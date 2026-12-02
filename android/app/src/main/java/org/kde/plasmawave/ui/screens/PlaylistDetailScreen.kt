@@ -617,7 +617,7 @@ fun PlaylistDetailScreen(
                     }
                 }
             }
-            item { Spacer(modifier = Modifier.height(100.dp)) }
+            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
     }

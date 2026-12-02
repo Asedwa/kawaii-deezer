@@ -382,7 +382,7 @@ fun SettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = bottomBarClearance())
+                    .padding(bottom = bottomBarClearance(24.dp))
             ) {
                 Spacer(Modifier.height(16.dp))
                 Text(
@@ -419,7 +419,7 @@ fun SettingsScreen(
                 val searching = query.isNotBlank()
 
                 // Deezer Hesap Kartı (Telefon Ayarları Üst Profil Kartı gibi)
-                if (!searching || "hesap deezer giriş çıkış arl senkronize profil".contains(query.trim(), ignoreCase = true)) {
+                if (!searching || foldForSearch("hesap deezer giriş çıkış arl senkronize profil").contains(foldForSearch(query))) {
                 PhoneSettingsGroupLabel("HESAP")
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colors.card),
@@ -657,7 +657,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                     )
                 }
-                Spacer(Modifier.height(96.dp))
+                Spacer(Modifier.height(16.dp))
             }
         } else {
             // ALT KATEGORİ SAYFASI
@@ -666,7 +666,7 @@ fun SettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = bottomBarClearance())
+                    .padding(bottom = bottomBarClearance(24.dp))
             ) {
                 Spacer(Modifier.height(14.dp))
                 Row(
@@ -1144,18 +1144,21 @@ fun SettingsScreen(
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val remainingMs = if (privateSession.active && privateSession.untilEpochMs > 0uL) {
+                                    (privateSession.untilEpochMs.toLong() - System.currentTimeMillis()).coerceAtLeast(0L)
+                                } else 0L
                                 FilterChip(
                                     selected = privateSession.active && privateSession.untilEpochMs == 0uL,
                                     onClick = { viewModel.setPrivateSession(true, 0L) },
                                     label = { Text("Kapatana kadar") }
                                 )
                                 FilterChip(
-                                    selected = privateSession.active && privateSession.untilEpochMs > 0uL,
+                                    selected = privateSession.active && privateSession.untilEpochMs > 0uL && remainingMs <= 90 * 60_000L,
                                     onClick = { viewModel.setPrivateSession(true, 3_600_000L) },
                                     label = { Text("1 Saat") }
                                 )
                                 FilterChip(
-                                    selected = false,
+                                    selected = privateSession.active && privateSession.untilEpochMs > 0uL && remainingMs > 90 * 60_000L,
                                     onClick = { viewModel.setPrivateSession(true, 3 * 3_600_000L) },
                                     label = { Text("3 Saat") }
                                 )
@@ -1366,7 +1369,7 @@ fun SettingsScreen(
                     }
                 }
 
-                Spacer(Modifier.height(96.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

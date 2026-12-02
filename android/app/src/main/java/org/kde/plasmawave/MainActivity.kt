@@ -398,24 +398,22 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         ) { padding ->
-                            if (navBarStyle == NavBarStyle.CLASSIC) {
-                                Box(Modifier.fillMaxSize().padding(padding)) {
-                                    contentArea()
-                                }
-                            } else {
-                                // Floating bars are translucent: let content run behind them and
-                                // hand their height to scroll containers as trailing padding.
-                                val layoutDirection = LocalLayoutDirection.current
-                                Box(
-                                    Modifier.fillMaxSize().padding(
-                                        start = padding.calculateStartPadding(layoutDirection),
-                                        top = padding.calculateTopPadding(),
-                                        end = padding.calculateEndPadding(layoutDirection)
-                                    )
+                            val isClassic = navBarStyle == NavBarStyle.CLASSIC
+                            val layoutDirection = LocalLayoutDirection.current
+                            // Single Box across both Classic and Floating styles so toggling
+                            // navBarStyle never destroys/recreates ScreenTransitionHost or sub-screen state.
+                            Box(
+                                Modifier.fillMaxSize().padding(
+                                    start = padding.calculateStartPadding(layoutDirection),
+                                    top = padding.calculateTopPadding(),
+                                    end = padding.calculateEndPadding(layoutDirection),
+                                    bottom = if (isClassic) padding.calculateBottomPadding() else 0.dp
+                                )
+                            ) {
+                                CompositionLocalProvider(
+                                    LocalBottomBarPadding provides if (isClassic) 0.dp else padding.calculateBottomPadding()
                                 ) {
-                                    CompositionLocalProvider(LocalBottomBarPadding provides padding.calculateBottomPadding()) {
-                                        contentArea()
-                                    }
+                                    contentArea()
                                 }
                             }
                         }
