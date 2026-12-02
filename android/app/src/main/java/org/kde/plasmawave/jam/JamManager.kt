@@ -305,7 +305,7 @@ class JamManager(
 
                 _state.value = _state.value.copy(hostAddress = address)
 
-                registerNsdService(code, port)
+                registerNsdService(cleanHostName, port)
 
                 while (isActive && !socket.isClosed) {
                     val client = try {
@@ -797,7 +797,7 @@ class JamManager(
             }
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 if (!serviceInfo.serviceType.contains("plasmawave-jam")) return
-                if (_state.value.mode == JamMode.HOST && serviceInfo.serviceName.endsWith(_state.value.jamCode)) return
+                if (_state.value.mode == JamMode.HOST && serviceInfo.serviceName == registeredNsdServiceName) return
                 @Suppress("DEPRECATION")
                 nsd.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) = Unit
@@ -805,12 +805,12 @@ class JamManager(
                         @Suppress("DEPRECATION")
                         val host = info.host?.hostAddress ?: return
                         val port = info.port
-                        val code = info.serviceName.substringAfterLast("-", "")
+                        // Jam codes are never broadcast over mDNS; LAN guests enter the code manually.
                         val item = DiscoveredJam(
                             serviceName = info.serviceName,
                             host = host,
                             port = port,
-                            jamCode = code
+                            jamCode = ""
                         )
                         val existing = _state.value.discoveredJams.filterNot { it.address == item.address }
                         _state.value = _state.value.copy(discoveredJams = existing + item)
@@ -1012,7 +1012,6 @@ class JamManager(
                     val params = parseQueryParams(query)
                     val code = params["code"]?.trim()?.uppercase().orEmpty()
                     val guest = params["name"].orEmpty()
-                    val current = _state.value
                     if (!checkLanJamCode(remote, code)) {
                         Triple(403, "application/json", JSONObject().put("error", "Jam kodu hatalı").toString())
                     } else {
@@ -1258,11 +1257,11 @@ class JamManager(
         return query.split("&").mapNotNull { pair ->
             val idx = pair.indexOf('=')
             if (idx <= 0) null
-            else {
+            else runCatching {
                 val k = java.net.URLDecoder.decode(pair.substring(0, idx), "UTF-8")
                 val v = java.net.URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
                 k to v
-            }
+            }.getOrNull()
         }.toMap()
     }
 
@@ -1288,16 +1287,26 @@ class JamManager(
         }
     }
 
-    private fun registerNsdService(jamCode: String, port: Int) {
+    @Volatile private var registeredNsdServiceName: String? = null
+
+    private fun registerNsdService(hostLabel: String, port: Int) {
         val nsd = nsdManager ?: return
         unregisterNsdService()
+        val safeLabel = hostLabel
+            .replace(Regex("[^A-Za-z0-9 _-]"), "")
+            .trim()
+            .take(24)
+            .ifEmpty { "Oturum" }
+        val advertisedName = "PlasmaWave-$safeLabel"
         val info = NsdServiceInfo().apply {
-            serviceName = "PlasmaWave-$jamCode"
+            serviceName = advertisedName
             serviceType = SERVICE_TYPE
             setPort(port)
         }
         val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
+            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                registeredNsdServiceName = serviceInfo.serviceName
+            }
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
             override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
             override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
@@ -1311,6 +1320,7 @@ class JamManager(
             runCatching { nsdManager?.unregisterService(listener) }
         }
         registrationListener = null
+        registeredNsdServiceName = null
     }
 
     private fun findLocalIpv4Address(): String? {

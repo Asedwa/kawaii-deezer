@@ -325,8 +325,11 @@ fun JamSheet(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
+                                                    val displayLabel = jam.serviceName
+                                                        .removePrefix("PlasmaWave-")
+                                                        .ifBlank { "PlasmaWave Jam" }
                                                     Text(
-                                                        "Jam #${jam.jamCode}",
+                                                        displayLabel,
                                                         fontWeight = FontWeight.Bold,
                                                         style = MaterialTheme.typography.bodyMedium
                                                     )
@@ -337,10 +340,22 @@ fun JamSheet(
                                                     )
                                                 }
                                                 Button(
-                                                    onClick = { onJoinJam(jam.address, jam.jamCode, guestNameInput) },
+                                                    onClick = {
+                                                        if (jam.jamCode.isNotBlank()) {
+                                                            onJoinJam(jam.address, jam.jamCode, guestNameInput)
+                                                        } else {
+                                                            manualAddrInput = jam.address
+                                                            showManualLan = true
+                                                            Toast.makeText(
+                                                                context,
+                                                                "Adres dolduruldu; katılmak için Jam kodunu girin.",
+                                                                Toast.LENGTH_SHORT
+                                                            ).show()
+                                                        }
+                                                    },
                                                     shape = RoundedCornerShape(10.dp)
                                                 ) {
-                                                    Text("Katıl")
+                                                    Text(if (jam.jamCode.isNotBlank()) "Katıl" else "Seç")
                                                 }
                                             }
                                         }
