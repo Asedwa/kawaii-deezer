@@ -19,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -232,7 +233,7 @@ fun FullPlayerSheet(
             LyricsRepository.getCached(entry.track.title, entry.track.artist) ?: LyricsState.Idle
         )
     }
-    var lyricsRetryTick by remember { mutableIntStateOf(0) }
+    var lyricsRetryTick by remember(entry.track.id) { mutableIntStateOf(0) }
 
     LaunchedEffect(entry.track.id, showLyrics, lyricsRetryTick) {
         if (showLyrics && (lyricsState is LyricsState.Idle || lyricsState is LyricsState.Error || lyricsRetryTick > 0)) {
@@ -365,7 +366,13 @@ fun FullPlayerSheet(
                 clip = true
             }
             .semantics { isTraversalGroup = true }
-            .then(if (sheetController.isOpen) Modifier.pointerInput(Unit) {} else Modifier)
+            .then(
+                if (sheetController.isOpen) {
+                    Modifier.pointerInput(Unit) { detectTapGestures { } }
+                } else {
+                    Modifier
+                }
+            )
             .nestedScroll(nestedScrollConnection)
             .draggable(
                 state = draggableState,
@@ -431,6 +438,7 @@ fun FullPlayerSheet(
                                     dragOffset = dragOffset,
                                     swipeToSkipEnabled = swipeToSkipEnabled,
                                     entry = entry,
+                                    artworkUrl = resolvedArtworkUrl,
                                     albumFrame = albumFrame,
                                     effectiveAccent = effectiveAccent,
                                     isPlaying = playerState.isPlaying,
@@ -583,6 +591,7 @@ fun FullPlayerSheet(
                                 dragOffset = dragOffset,
                                 swipeToSkipEnabled = swipeToSkipEnabled,
                                 entry = entry,
+                                artworkUrl = resolvedArtworkUrl,
                                 albumFrame = albumFrame,
                                 effectiveAccent = effectiveAccent,
                                 isPlaying = playerState.isPlaying,
@@ -1041,6 +1050,7 @@ private fun PlayerArtwork(
     dragOffset: Animatable<Float, *>,
     swipeToSkipEnabled: Boolean,
     entry: uniffi.plasmawave_core.FfiQueueEntry,
+    artworkUrl: String?,
     albumFrame: AlbumCoverFrame,
     effectiveAccent: Color,
     isPlaying: Boolean,
@@ -1094,9 +1104,7 @@ private fun PlayerArtwork(
             },
         contentAlignment = Alignment.Center
     ) {
-        val rawArtworkUrl = entry.track.artworkUrl?.takeUnless(ArtworkResolver::isPlaceholderOrBlank)
-            ?: ArtworkResolver.getCached(androidx.compose.ui.platform.LocalContext.current, entry.track.title, entry.track.artist)
-        val highResArtworkUrl = remember(rawArtworkUrl) { ArtworkResolver.highResUrl(rawArtworkUrl) }
+        val highResArtworkUrl = remember(artworkUrl) { ArtworkResolver.highResUrl(artworkUrl) }
         ArtworkFramedView(
             artworkUrl = highResArtworkUrl,
             frame = albumFrame,

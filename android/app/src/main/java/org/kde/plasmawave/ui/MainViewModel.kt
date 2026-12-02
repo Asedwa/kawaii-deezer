@@ -2089,7 +2089,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         registerNetworkRecoveryCallback()
         playbackManager.bindFavoriteHandler { track -> toggleFavorite(track) }
         viewModelScope.launch {
-            combine(playbackManager.currentTrackId, _favorites, _deezerFavorites) { _, _, _ ->
+            combine(playbackManager.currentTrackId, _favorites, _deezerFavorites, _deezerUser) { _, _, _, _ ->
                 playbackManager.uiState.value.currentEntry?.track?.let(::isTrackFavorite)
             }.distinctUntilChanged().collect(playbackManager::publishCurrentTrackFavorite)
         }
