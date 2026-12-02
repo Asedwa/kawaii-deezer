@@ -43,6 +43,7 @@ import org.kde.plasmawave.ui.components.bottomBarClearance
 import kotlinx.coroutines.CancellationException
 import org.kde.plasmawave.deezer.DeezerLoginDialog
 import org.kde.plasmawave.theme.LocalPlasmaColors
+import org.kde.plasmawave.theme.DynamicThemeHelper
 import org.kde.plasmawave.ui.*
 import org.kde.plasmawave.ui.components.ArtworkImage
 import org.kde.plasmawave.ui.components.LocalDownloadStatus
@@ -1056,6 +1057,15 @@ private fun PlaylistCell(
     LaunchedEffect(playlist.id, playlist.artworkUrl, playlist.trackCount, customCoverUrl) {
         if (customCoverUrl == null && artwork.isNullOrBlank() && playlist.isLocal && playlist.trackCount > 0u && playlist.id != LOCAL_FAVORITES_ID) {
             artwork = viewModel.getCachedLocalPlaylistArtwork(playlist.id)
+        }
+    }
+    // Warm the playlist screen's artwork-tinted glass colors while the card is on screen, so
+    // opening the playlist reads them from cache on the first frame instead of fading them in.
+    val context = LocalContext.current
+    val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
+    LaunchedEffect(artwork, dynamicColorEnabled, colors.legacyUiMode) {
+        if (dynamicColorEnabled) {
+            DynamicThemeHelper.extractColors(context, artwork, calmMode = !colors.legacyUiMode)
         }
     }
     val primary = MaterialTheme.colorScheme.primary
