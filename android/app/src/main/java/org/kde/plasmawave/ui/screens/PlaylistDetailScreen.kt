@@ -15,10 +15,12 @@ import androidx.compose.ui.graphics.luminance
 import org.kde.plasmawave.ui.components.AmbientBackdropStyle
 import org.kde.plasmawave.ui.components.ArtworkGlassBackdrop
 import org.kde.plasmawave.ui.components.rememberArtworkGlassTheme
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -309,7 +311,16 @@ fun PlaylistDetailScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .onGloballyPositioned { screenTopPx = it.positionInWindow().y.roundToInt() }
+            .onGloballyPositioned { coords ->
+                // Ignore mid-transition scaled frames (e.g., ScreenTransition.ZOOM) so the
+                // backdrop does not re-measure on every animation frame.
+                if (abs(coords.boundsInWindow().height - coords.size.height) < 1f) {
+                    val top = coords.positionInWindow().y.roundToInt().coerceIn(0, statusBarTopPx)
+                    if (top != screenTopPx) {
+                        screenTopPx = top
+                    }
+                }
+            }
     ) {
     ArtworkGlassBackdrop(
         theme = glass,

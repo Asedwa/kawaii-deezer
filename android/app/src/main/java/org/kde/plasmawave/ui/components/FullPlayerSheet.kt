@@ -265,15 +265,11 @@ fun FullPlayerSheet(
         ambientBackgroundEnabled = ambientBackgroundEnabled
     )
     val effectiveAccent = glassTheme.accent
-    val animBaseBackdrop = glassTheme.baseBackdrop
-    val animBeamPrimary = glassTheme.beamPrimary
-    val animBeamSecondary = glassTheme.beamSecondary
     val glassSurfaceColor = glassTheme.glassSurface
     val glassSurfaceActiveColor = glassTheme.glassSurfaceActive
     val glassBorderColor = glassTheme.glassBorder
     val textPrimaryColor = glassTheme.textPrimary
     val textSecondaryColor = glassTheme.textSecondary
-    val screenBrush = glassTheme.veilBrush
 
     val totalTracks = playerState.queueSnapshot?.entries?.size ?: 1
     val currentTrackIndex = (playerState.queueSnapshot?.currentIndex?.toInt() ?: 0) + 1
@@ -379,28 +375,22 @@ fun FullPlayerSheet(
                     sheetController.settleDrag(velocityY, dismissVelocityPxPerSec)
                 }
             )
-            .background(animBaseBackdrop)
     ) {
-        if (ambientBackgroundEnabled && glassTheme.beamIntensity > 0f) {
-            AmbientBackdropLayer(
-                style = ambientBackdropStyle,
-                paused = !sheetController.isActive,
-                primaryOverride = animBeamPrimary,
-                secondaryOverride = animBeamSecondary,
-                backgroundOverride = animBaseBackdrop,
-                intensityMultiplier = glassTheme.beamIntensity,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        translationY = -(1f - sheetController.expandFraction) * size.height
-                    }
-            )
-        }
+        ArtworkGlassBackdrop(
+            theme = glassTheme,
+            ambientBackgroundEnabled = ambientBackgroundEnabled,
+            ambientBackdropStyle = ambientBackdropStyle,
+            paused = !sheetController.isActive,
+            pauseDuringScroll = false,
+            modifier = Modifier.matchParentSize(),
+            beamModifier = Modifier.graphicsLayer {
+                translationY = -(1f - sheetController.expandFraction) * size.height
+            }
+        )
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(screenBrush)
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {

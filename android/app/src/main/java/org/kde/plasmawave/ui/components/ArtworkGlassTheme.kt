@@ -2,7 +2,6 @@ package org.kde.plasmawave.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -30,7 +30,9 @@ data class ArtworkGlassTheme(
     val beamPrimary: Color,
     val beamSecondary: Color,
     val beamIntensity: Float,
-    val veilBrush: Brush,
+    val veilTop: Color,
+    val veilMid: Color,
+    val veilBottom: Color,
     val glassSurface: Color,
     val glassSurfaceActive: Color,
     val glassBorder: Color,
@@ -105,61 +107,30 @@ fun rememberArtworkGlassTheme(
         )
     }
 
-    val animBaseBackdrop by animateColorAsState(
-        targetValue = Color(glassPalette.baseBackdropArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animBaseBackdrop"
-    )
-    val animBeamPrimary by animateColorAsState(
-        targetValue = Color(glassPalette.beamPrimaryArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animBeamPrimary"
-    )
-    val animBeamSecondary by animateColorAsState(
-        targetValue = Color(glassPalette.beamSecondaryArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animBeamSecondary"
-    )
-    val animVeilTop by animateColorAsState(
-        targetValue = Color(glassPalette.veilTopArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animVeilTop"
-    )
-    val animVeilMid by animateColorAsState(
-        targetValue = Color(glassPalette.veilMidArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animVeilMid"
-    )
-    val animVeilBottom by animateColorAsState(
-        targetValue = Color(glassPalette.veilBottomArgb.toInt()),
-        animationSpec = tween(500),
-        label = "animVeilBottom"
-    )
-
-    val veilBrush = remember(animVeilTop, animVeilMid, animVeilBottom) {
-        Brush.verticalGradient(
-            0.0f to animVeilTop,
-            0.52f to animVeilMid,
-            1.0f to animVeilBottom
+    return remember(effectiveAccent, glassPalette) {
+        ArtworkGlassTheme(
+            accent = effectiveAccent,
+            baseBackdrop = Color(glassPalette.baseBackdropArgb.toInt()),
+            beamPrimary = Color(glassPalette.beamPrimaryArgb.toInt()),
+            beamSecondary = Color(glassPalette.beamSecondaryArgb.toInt()),
+            beamIntensity = glassPalette.beamIntensity,
+            veilTop = Color(glassPalette.veilTopArgb.toInt()),
+            veilMid = Color(glassPalette.veilMidArgb.toInt()),
+            veilBottom = Color(glassPalette.veilBottomArgb.toInt()),
+            glassSurface = Color(glassPalette.glassSurfaceArgb.toInt()),
+            glassSurfaceActive = Color(glassPalette.glassSurfaceActiveArgb.toInt()),
+            glassBorder = Color(glassPalette.glassBorderArgb.toInt()),
+            textPrimary = Color(glassPalette.textPrimaryArgb.toInt()),
+            textSecondary = Color(glassPalette.textSecondaryArgb.toInt())
         )
     }
-
-    return ArtworkGlassTheme(
-        accent = effectiveAccent,
-        baseBackdrop = animBaseBackdrop,
-        beamPrimary = animBeamPrimary,
-        beamSecondary = animBeamSecondary,
-        beamIntensity = glassPalette.beamIntensity,
-        veilBrush = veilBrush,
-        glassSurface = Color(glassPalette.glassSurfaceArgb.toInt()),
-        glassSurfaceActive = Color(glassPalette.glassSurfaceActiveArgb.toInt()),
-        glassBorder = Color(glassPalette.glassBorderArgb.toInt()),
-        textPrimary = Color(glassPalette.textPrimaryArgb.toInt()),
-        textSecondary = Color(glassPalette.textSecondaryArgb.toInt())
-    )
 }
 
-/** Base color, moving light beams and translucent veil drawn behind glass content. */
+/**
+ * Base color, moving light beams and translucent veil drawn behind glass content.
+ * Color transitions (500 ms) are isolated inside this leaf composable so parent screens
+ * (Now Playing and PlaylistDetailScreen) do not recompose on every animation frame.
+ */
 @Composable
 fun ArtworkGlassBackdrop(
     theme: ArtworkGlassTheme,
@@ -167,21 +138,69 @@ fun ArtworkGlassBackdrop(
     ambientBackdropStyle: AmbientBackdropStyle,
     paused: Boolean,
     pauseDuringScroll: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    beamModifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier.background(theme.baseBackdrop)) {
+    val animBaseBackdrop = animateColorAsState(
+        targetValue = theme.baseBackdrop,
+        animationSpec = tween(500),
+        label = "animBaseBackdrop"
+    )
+    val animBeamPrimary = animateColorAsState(
+        targetValue = theme.beamPrimary,
+        animationSpec = tween(500),
+        label = "animBeamPrimary"
+    )
+    val animBeamSecondary = animateColorAsState(
+        targetValue = theme.beamSecondary,
+        animationSpec = tween(500),
+        label = "animBeamSecondary"
+    )
+    val animVeilTop = animateColorAsState(
+        targetValue = theme.veilTop,
+        animationSpec = tween(500),
+        label = "animVeilTop"
+    )
+    val animVeilMid = animateColorAsState(
+        targetValue = theme.veilMid,
+        animationSpec = tween(500),
+        label = "animVeilMid"
+    )
+    val animVeilBottom = animateColorAsState(
+        targetValue = theme.veilBottom,
+        animationSpec = tween(500),
+        label = "animVeilBottom"
+    )
+
+    Box(
+        modifier = modifier.drawBehind {
+            drawRect(animBaseBackdrop.value)
+        }
+    ) {
         if (ambientBackgroundEnabled && theme.beamIntensity > 0f) {
             AmbientBackdropLayer(
                 style = ambientBackdropStyle,
                 paused = paused,
                 pauseDuringScroll = pauseDuringScroll,
-                primaryOverride = theme.beamPrimary,
-                secondaryOverride = theme.beamSecondary,
-                backgroundOverride = theme.baseBackdrop,
+                primaryOverride = animBeamPrimary.value,
+                secondaryOverride = animBeamSecondary.value,
+                backgroundOverride = animBaseBackdrop.value,
                 intensityMultiplier = theme.beamIntensity,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().then(beamModifier)
             )
         }
-        Box(modifier = Modifier.fillMaxSize().background(theme.veilBrush))
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0.0f to animVeilTop.value,
+                            0.52f to animVeilMid.value,
+                            1.0f to animVeilBottom.value
+                        )
+                    )
+                }
+        )
     }
 }

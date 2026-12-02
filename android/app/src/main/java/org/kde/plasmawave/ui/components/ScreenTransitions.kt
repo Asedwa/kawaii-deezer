@@ -22,10 +22,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
@@ -89,50 +88,66 @@ fun <T> ScreenTransitionHost(
     content: @Composable (T) -> Unit
 ) {
     // Remember where the last touch landed so "Büyüyerek açılma" grows from the tapped card.
-    var lastTouch by remember { mutableStateOf<Offset?>(null) }
-    var hostSize by remember { mutableStateOf(IntSize.Zero) }
+    // Plain holders (not Compose state) because these are only read inside transitionSpec,
+    // avoiding snapshot state writes on every screen press.
+    val lastTouch = remember { arrayOf<Offset?>(null) }
+    val hostSize = remember { arrayOf(IntSize.Zero) }
     // Origin used when the screen opened, so closing shrinks back into the same card.
     val openOrigin = remember { arrayOf(TransformOrigin.Center) }
+    val currentContent = rememberUpdatedState(content)
+    val movableBody = remember {
+        movableContentOf<T> { state -> currentContent.value(state) }
+    }
+
+    val animatedHost: @Composable (SharedTransitionScope?) -> Unit = { sharedScope ->
+        AnimatedContent(
+            targetState = target,
+            contentKey = contentKey,
+            transitionSpec = {
+                val forward = isForward(initialState, targetState)
+                val origin = if (forward) {
+                    val size = hostSize[0]
+                    (lastTouch[0]
+                        ?.takeIf { size.width > 0 && size.height > 0 }
+                        ?.let { TransformOrigin(it.x / size.width, it.y / size.height) }
+                        ?: TransformOrigin.Center).also { openOrigin[0] = it }
+                } else {
+                    openOrigin[0]
+                }
+                transitionSpecFor(transition, forward, origin)
+            },
+            label = "screenTransition"
+        ) { state ->
+            CompositionLocalProvider(
+                LocalSharedTransitionScope provides sharedScope,
+                LocalScreenAnimatedScope provides (if (sharedScope != null) this else null)
+            ) {
+                movableBody(state)
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .onSizeChanged { hostSize = it }
+            .onSizeChanged { hostSize[0] = it }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            lastTouch = event.changes.firstOrNull()?.position
+                            lastTouch[0] = event.changes.firstOrNull()?.position
                         }
                     }
                 }
             }
     ) {
-        SharedTransitionLayout {
-            AnimatedContent(
-                targetState = target,
-                contentKey = contentKey,
-                transitionSpec = {
-                    val forward = isForward(initialState, targetState)
-                    val origin = if (forward) {
-                        (lastTouch
-                            ?.takeIf { hostSize.width > 0 && hostSize.height > 0 }
-                            ?.let { TransformOrigin(it.x / hostSize.width, it.y / hostSize.height) }
-                            ?: TransformOrigin.Center).also { openOrigin[0] = it }
-                    } else {
-                        openOrigin[0]
-                    }
-                    transitionSpecFor(transition, forward, origin)
-                },
-                label = "screenTransition"
-            ) { state ->
-                CompositionLocalProvider(
-                    LocalSharedTransitionScope provides (if (transition == ScreenTransition.SHARED) this@SharedTransitionLayout else null),
-                    LocalScreenAnimatedScope provides (if (transition == ScreenTransition.SHARED) this else null)
-                ) {
-                    content(state)
-                }
+        if (transition == ScreenTransition.SHARED) {
+            SharedTransitionLayout {
+                animatedHost(this)
             }
+        } else {
+            animatedHost(null)
         }
     }
 }
