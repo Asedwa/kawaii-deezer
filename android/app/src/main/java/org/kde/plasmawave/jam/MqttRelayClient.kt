@@ -20,6 +20,7 @@ import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
@@ -33,6 +34,11 @@ import javax.net.ssl.SSLSocketFactory
  * split, the client keeps a connection to every reachable broker at the same time: subscriptions
  * and publishes go to all live connections and duplicate deliveries are dropped before
  * [onMessage] is invoked.
+ *
+ * Each broker is supervised independently: when its connection drops (network switch, NAT
+ * timeout, broker restart) it is re-opened with a bounded backoff until [disconnect] is called.
+ * The connect callback fires every time the client goes from zero to at least one live broker,
+ * so callers can re-announce themselves after an outage.
  */
 class MqttRelayClient(
     private val onMessage: (topic: String, payload: String) -> Unit,
@@ -42,6 +48,8 @@ class MqttRelayClient(
         private const val TAG = "MqttRelayClient"
         internal const val MAX_PACKET_BYTES = 512 * 1024
         private const val DEDUP_WINDOW = 128
+        private val RECONNECT_BACKOFF_MS = longArrayOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L)
+        private const val STABLE_CONNECTION_MS = 30_000L
         private val BROKERS = listOf(
             "broker.emqx.io" to 8883,
             "broker.hivemq.com" to 8883
@@ -92,7 +100,10 @@ class MqttRelayClient(
     private val connections = CopyOnWriteArrayList<BrokerConnection>()
     private val subscriptions = CopyOnWriteArrayList<String>()
     private val closed = AtomicBoolean(false)
-    private val announcedConnected = AtomicBoolean(false)
+    private val everConnected = AtomicBoolean(false)
+    // Guards connection-set transitions so online/offline callbacks fire exactly once per edge.
+    private val connectionStateLock = Any()
+    @Volatile private var onConnectedCallback: (() -> Unit)? = null
     // Recently delivered (topic, payload) hashes; the same publish arrives once per broker.
     private val recentDeliveries = object : LinkedHashMap<Long, Unit>(DEDUP_WINDOW, 0.75f, false) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Unit>?): Boolean =
@@ -102,44 +113,86 @@ class MqttRelayClient(
     val isConnected: Boolean
         get() = !closed.get() && connections.any { it.alive }
 
+    /**
+     * Starts one supervised connection per broker.
+     *
+     * [onConnected] runs whenever the client goes from no live broker to at least one (the first
+     * connection and every recovery after an outage). [onError] runs once, only if no broker could
+     * be reached in the first round of attempts; retries continue until [disconnect].
+     */
     fun connect(
         clientId: String,
         onConnected: () -> Unit,
         onError: (String) -> Unit
     ) {
-        val pending = AtomicInteger(BROKERS.size)
-        val lastErr = arrayOfNulls<String>(1)
+        onConnectedCallback = onConnected
+        val firstRoundPending = AtomicInteger(BROKERS.size)
+        val lastErr = AtomicReference<String?>(null)
         for ((host, port) in BROKERS) {
             scope.launch {
-                val result = runCatching { openBroker(host, port, clientId) }
-                result.onFailure {
-                    synchronized(lastErr) { lastErr[0] = it.message }
-                    Log.w(TAG, "Broker $host:$port failed: ${it.message}")
-                }
-                val opened = result.getOrNull()
-                if (opened != null) {
-                    val (conn, inp) = opened
-                    if (closed.get()) {
-                        runCatching { conn.socket.close() }
-                    } else {
-                        connections.add(conn)
-                        // Topics subscribed before this broker came up are replayed to it.
-                        for (topic in subscriptions) {
-                            conn.writeQueue.trySend(WriteOp.Subscribe(topic))
+                var failures = 0
+                var firstRound = true
+                while (isActive && !closed.get()) {
+                    val opened = runCatching { openBroker(host, port, clientId) }
+                        .onFailure {
+                            lastErr.set(it.message)
+                            Log.w(TAG, "Broker $host:$port failed: ${it.message}")
                         }
-                        startLoops(conn, inp)
-                        Log.i(TAG, "Relay connected via $host")
-                        if (announcedConnected.compareAndSet(false, true)) {
-                            runCatching { onConnected() }
-                                .onFailure { Log.e(TAG, "onConnected callback failed", it) }
+                        .getOrNull()
+                    var readerJob: Job? = null
+                    if (opened != null) {
+                        val (conn, inp) = opened
+                        if (closed.get()) {
+                            runCatching { conn.socket.close() }
+                            break
+                        }
+                        readerJob = attachConnection(conn, inp)
+                    }
+                    val connectedAtMs = System.currentTimeMillis()
+                    if (firstRound) {
+                        firstRound = false
+                        if (firstRoundPending.decrementAndGet() == 0 && !everConnected.get() && !closed.get()) {
+                            runCatching { onError(lastErr.get() ?: "Jam sunucusuna bağlanılamadı") }
+                                .onFailure { Log.e(TAG, "onError callback failed", it) }
                         }
                     }
-                }
-                if (pending.decrementAndGet() == 0 && !announcedConnected.get() && !closed.get()) {
-                    onError(synchronized(lastErr) { lastErr[0] } ?: "Jam sunucusuna bağlanılamadı")
+                    // Stay here while this broker is live; fall through to reconnect once it drops.
+                    readerJob?.join()
+                    if (closed.get()) break
+                    // Only a link that stayed up for a while resets the backoff, so a broker that
+                    // accepts and immediately drops us cannot cause a tight reconnect loop.
+                    if (readerJob != null && System.currentTimeMillis() - connectedAtMs >= STABLE_CONNECTION_MS) {
+                        failures = 0
+                    }
+                    val waitMs = RECONNECT_BACKOFF_MS[failures.coerceAtMost(RECONNECT_BACKOFF_MS.lastIndex)]
+                    failures++
+                    delay(waitMs)
                 }
             }
         }
+    }
+
+    /** Registers a freshly opened broker connection and returns its reader job. */
+    private fun attachConnection(conn: BrokerConnection, inp: DataInputStream): Job {
+        val cameOnline: Boolean
+        synchronized(connectionStateLock) {
+            cameOnline = connections.none { it.alive }
+            connections.add(conn)
+        }
+        // Topics subscribed before this broker came up are replayed to it.
+        for (topic in subscriptions) {
+            conn.writeQueue.trySend(WriteOp.Subscribe(topic))
+        }
+        val readerJob = startLoops(conn, inp)
+        Log.i(TAG, "Relay connected via ${conn.host}")
+        if (cameOnline && !closed.get()) {
+            everConnected.set(true)
+            onConnectedCallback?.let { callback ->
+                runCatching { callback() }
+                    .onFailure { Log.e(TAG, "onConnected callback failed", it) }
+            }
+        }
+        return readerJob
     }
 
     private fun openBroker(host: String, port: Int, clientId: String): Pair<BrokerConnection, DataInputStream> {
@@ -250,8 +303,12 @@ class MqttRelayClient(
         finalRetain: Boolean = false
     ) {
         if (!closed.compareAndSet(false, true)) return
-        val oldConnections = connections.toList()
-        connections.clear()
+        onConnectedCallback = null
+        val oldConnections: List<BrokerConnection>
+        synchronized(connectionStateLock) {
+            oldConnections = connections.toList()
+            connections.clear()
+        }
         for (conn in oldConnections) {
             conn.alive = false
             conn.jobs.forEach { it.cancel() }
@@ -288,19 +345,25 @@ class MqttRelayClient(
     }
 
     private fun handleConnectionLost(conn: BrokerConnection, err: String?) {
-        if (!conn.alive) return
-        conn.alive = false
+        val wentOffline: Boolean
+        synchronized(connectionStateLock) {
+            if (!conn.alive) return
+            conn.alive = false
+            connections.remove(conn)
+            wentOffline = connections.none { it.alive }
+        }
         conn.jobs.forEach { it.cancel() }
         conn.writeQueue.close()
         runCatching { conn.socket.close() }
-        connections.remove(conn)
         Log.w(TAG, "Relay connection to ${conn.host} lost: $err")
-        if (!closed.get() && connections.none { it.alive }) {
-            onDisconnected(err)
+        if (wentOffline && !closed.get()) {
+            runCatching { onDisconnected(err) }
+                .onFailure { Log.e(TAG, "onDisconnected callback failed", it) }
         }
     }
 
-    private fun startLoops(conn: BrokerConnection, inp: DataInputStream) {
+    /** Starts writer, keep-alive and reader loops; returns the reader job, which ends when the link drops. */
+    private fun startLoops(conn: BrokerConnection, inp: DataInputStream): Job {
         val writerJob = scope.launch {
             for (op in conn.writeQueue) {
                 try {
@@ -309,7 +372,9 @@ class MqttRelayClient(
                         is WriteOp.Publish -> writePublishPacket(conn, op.topic, op.payload, op.retain)
                     }
                 } catch (e: Exception) {
-                    Log.w(TAG, "Write op failed on ${conn.host}: ${e.message}")
+                    // A failed write means the socket is unusable; drop it so the supervisor reconnects.
+                    handleConnectionLost(conn, e.message)
+                    break
                 }
             }
         }
@@ -323,7 +388,8 @@ class MqttRelayClient(
                         conn.output.write(0x00)
                         conn.output.flush()
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    handleConnectionLost(conn, e.message)
                     break
                 }
             }
@@ -358,6 +424,7 @@ class MqttRelayClient(
             }
         }
         conn.jobs = listOf(writerJob, pingJob, readerJob)
+        return readerJob
     }
 
     private fun sendConnectPacket(out: OutputStream, clientId: String) {

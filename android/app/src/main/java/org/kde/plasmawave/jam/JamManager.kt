@@ -8,11 +8,13 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -189,6 +191,8 @@ class JamManager(
         private const val SYNC_DRIFT_THRESHOLD_MS = 2800L
         private const val MAX_PARTICIPANTS = 64
         private const val MAX_REMOTE_QUEUE_SIZE = 200
+        // Already-played tracks kept before the current one in the shared queue window.
+        private const val HOST_QUEUE_HISTORY = 10
         private const val MAX_HTTP_BODY_BYTES = 256 * 1024
         // Relay commands older than this (or replayed) are dropped; tolerates modest clock skew.
         private const val RELAY_CMD_MAX_AGE_MS = 5 * 60_000L
@@ -211,8 +215,11 @@ class JamManager(
     private var guestPollJob: Job? = null
     private var relayPublishJob: Job? = null
     private var guestHeartbeatJob: Job? = null
-    private var mqttClient: MqttRelayClient? = null
-    private var isRelayGuest: Boolean = false
+    private var guestStateJob: Job? = null
+    // Host clock of the newest relay state applied; older packets (other broker, retained copy) are dropped.
+    @Volatile private var lastAppliedHostStateMs: Long = 0L
+    @Volatile private var mqttClient: MqttRelayClient? = null
+    @Volatile private var isRelayGuest: Boolean = false
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
 
@@ -371,7 +378,9 @@ class JamManager(
         client.connect(
             clientId = randomRelayClientId(),
             onConnected = {
-                _state.value = _state.value.copy(isRelayConnected = true)
+                // Runs on first connect and after every relay outage; re-announce state each time.
+                if (mqttClient !== client || _state.value.mode != JamMode.HOST) return@connect
+                _state.update { it.copy(isRelayConnected = true) }
                 client.subscribe(cmdTopic)
                 publishHostState()
 
@@ -408,8 +417,11 @@ class JamManager(
                 }
             },
             onError = { err ->
+                // The client keeps retrying in the background; LAN stays active meanwhile.
                 Log.w(TAG, "Relay unavailable (LAN still active): $err")
-                _state.value = _state.value.copy(isRelayConnected = false)
+                if (mqttClient === client) {
+                    _state.update { it.copy(isRelayConnected = false) }
+                }
             }
         )
     }
@@ -517,7 +529,21 @@ class JamManager(
 
     private fun connectGuestRelay(cipher: JamRelayCipher, cleanCode: String, cleanGuest: String) {
         val stateTopic = cipher.topic(JamRelayChannel.STATE)
-        var receivedFirstState = false
+        val receivedFirstState = java.util.concurrent.atomic.AtomicBoolean(false)
+        var clientRef: MqttRelayClient? = null
+        // Only the newest host state matters: apply packets one at a time, in arrival order,
+        // and let a newer packet replace one that is still waiting.
+        val stateInbox = Channel<JSONObject>(Channel.CONFLATED)
+        guestStateJob?.cancel()
+        guestStateJob = scope.launch {
+            for (json in stateInbox) {
+                val sentAt = json.optLong("updatedAtMs", 0L)
+                if (sentAt in 1 until lastAppliedHostStateMs) continue
+                if (sentAt > 0L) lastAppliedHostStateMs = sentAt
+                runCatching { applyRemoteState(json) }
+                    .onFailure { Log.w(TAG, "Remote Jam state could not be applied", it) }
+            }
+        }
         val client = MqttRelayClient(
             onMessage = { topic, payload ->
                 if (topic == stateTopic) {
@@ -530,24 +556,34 @@ class JamManager(
                         }
                         return@MqttRelayClient
                     }
-                    receivedFirstState = true
-                    scope.launch { applyRemoteState(json) }
+                    receivedFirstState.set(true)
+                    stateInbox.trySend(json)
                 }
             },
             onDisconnected = { err ->
-                if (_state.value.mode == JamMode.GUEST && isRelayGuest) {
-                    _state.value = _state.value.copy(
-                        isRelayConnected = false,
-                        errorMessage = err ?: "Jam bağlantısı koptu"
-                    )
+                Log.w(TAG, "Guest relay disconnected: $err")
+                if (mqttClient === clientRef && _state.value.mode == JamMode.GUEST && isRelayGuest) {
+                    // The relay client reconnects by itself; keep the session and tell the user.
+                    _state.update {
+                        it.copy(
+                            isRelayConnected = false,
+                            statusMessage = "Jam bağlantısı koptu, yeniden bağlanılıyor..."
+                        )
+                    }
                 }
             }
         )
+        clientRef = client
         mqttClient = client
         client.connect(
             clientId = randomRelayClientId(),
             onConnected = {
-                _state.value = _state.value.copy(isRelayConnected = true)
+                // Runs on first connect and after every relay outage: re-join so the host
+                // republishes its state and lists us as a participant again.
+                if (mqttClient !== client || _state.value.mode != JamMode.GUEST || !isRelayGuest) {
+                    return@connect
+                }
+                _state.update { it.copy(isRelayConnected = true, statusMessage = null) }
                 client.subscribe(stateTopic)
                 val joinMsg = JSONObject()
                     .put("type", "join")
@@ -558,12 +594,12 @@ class JamManager(
                 guestHeartbeatJob?.cancel()
                 guestHeartbeatJob = scope.launch {
                     delay(2000L)
-                    if (!receivedFirstState && _state.value.mode == JamMode.GUEST && isRelayGuest) {
+                    if (!receivedFirstState.get() && _state.value.mode == JamMode.GUEST && isRelayGuest) {
                         // Retry join once in case broker subscription completed right after first join.
                         publishGuestCommand(joinMsg)
                     }
                     delay(4500L)
-                    if (!receivedFirstState && _state.value.mode == JamMode.GUEST && isRelayGuest) {
+                    if (!receivedFirstState.get() && _state.value.mode == JamMode.GUEST && isRelayGuest) {
                         _state.value = _state.value.copy(
                             errorMessage = "#$cleanCode kodlu aktif Jam bulunamadı."
                         )
@@ -579,8 +615,10 @@ class JamManager(
                 }
             },
             onError = { err ->
-                _state.value = _state.value.copy(errorMessage = err)
-                stopJam()
+                if (mqttClient === client) {
+                    _state.update { it.copy(errorMessage = err) }
+                    stopJam()
+                }
             }
         )
     }
@@ -662,6 +700,9 @@ class JamManager(
         relayPublishJob = null
         guestHeartbeatJob?.cancel()
         guestHeartbeatJob = null
+        guestStateJob?.cancel()
+        guestStateJob = null
+        lastAppliedHostStateMs = 0L
         mqttClient?.disconnect(
             finalTopic = finalTopic,
             finalPayload = finalPayload,
@@ -874,17 +915,26 @@ class JamManager(
             }
         }
 
-        _state.value = _state.value.copy(
-            hostName = hostName,
-            allowGuestControls = allowControls,
-            participants = participants,
-            remoteTrack = remoteTrack,
-            remoteQueue = remoteQueue,
-            remoteIsPlaying = remotePlaying,
-            statusMessage = null
-        )
+        // Atomic update that never resurrects a session stopJam() ended while this packet was in flight.
+        var stillGuest = false
+        _state.update { current ->
+            if (current.mode != JamMode.GUEST) {
+                current
+            } else {
+                stillGuest = true
+                current.copy(
+                    hostName = hostName,
+                    allowGuestControls = allowControls,
+                    participants = participants,
+                    remoteTrack = remoteTrack,
+                    remoteQueue = remoteQueue,
+                    remoteIsPlaying = remotePlaying,
+                    statusMessage = null
+                )
+            }
+        }
 
-        if (remoteTrack == null) return
+        if (!stillGuest || remoteTrack == null) return
 
         val remoteSeekSeq = json.optLong("seekSeq", -1L)
         val ackedCmdId = json.optString("lastCmdId", "")
@@ -1121,9 +1171,16 @@ class JamManager(
         val playing = playbackManager.isPlayingOrBuffering()
         val progress = playbackManager.progress.value
         val currentTrack = pState.currentEntry?.track?.let(::normalizeTrackForJam)
+        // Send a bounded window around the current track: guests only use MAX_REMOTE_QUEUE_SIZE
+        // entries, and a full large queue (e.g. a long liked-songs list) would exceed the relay
+        // packet limit, making every guest drop and re-fetch the same oversized retained message.
+        val entries = pState.queueSnapshot?.entries.orEmpty()
+        val currentIdx = pState.queueSnapshot?.currentIndex?.toInt()?.coerceIn(0, maxOf(entries.size - 1, 0)) ?: 0
+        val windowStart = (currentIdx - HOST_QUEUE_HISTORY).coerceAtLeast(0)
+        val windowEnd = minOf(entries.size, windowStart + MAX_REMOTE_QUEUE_SIZE)
         val queueArr = JSONArray().apply {
-            pState.queueSnapshot?.entries?.forEach { entry ->
-                put(trackJson(normalizeTrackForJam(entry.track)))
+            for (i in windowStart until windowEnd) {
+                put(trackJson(normalizeTrackForJam(entries[i].track)))
             }
         }
         val partArr = JSONArray().apply {

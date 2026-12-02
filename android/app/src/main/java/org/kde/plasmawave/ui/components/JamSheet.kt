@@ -163,7 +163,7 @@ fun JamSheet(
                             when (jamState.mode) {
                                 JamMode.NONE -> "İster aynı Wi-Fi'da ister uzaktan arkadaşlarınla dinle"
                                 JamMode.HOST -> if (jamState.isRelayConnected) "Ev Sahibi • Her Ağdan Açık" else "Ev Sahibi • Yerel Ağ"
-                                JamMode.GUEST -> "Misafir • Senkronize Dinleme"
+                                JamMode.GUEST -> jamState.statusMessage?.let { "Misafir • $it" } ?: "Misafir • Senkronize Dinleme"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
