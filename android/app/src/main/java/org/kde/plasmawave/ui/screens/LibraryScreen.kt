@@ -52,6 +52,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -366,7 +367,9 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
             onDismiss = { actionsTargetId = null }
         )
     }
-    val appearanceTarget = appearanceTargetId?.let { id -> entriesById[id]?.playlist }
+    val appearanceTarget = appearanceTargetId?.let { id ->
+        entriesById[id]?.playlist ?: listOf(downloadedPlaylist, deviceMusicPlaylist).firstOrNull { it.id == id }
+    }
     if (appearanceTarget != null) {
         val current = appearances[appearanceTarget.id] ?: FfiPlaylistAppearance(
             playlistId = appearanceTarget.id, form = FfiPlaylistCardForm.DEFAULT, style = null, customCoverFile = null
@@ -377,6 +380,8 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
             coverUrl = coverUrlFor(appearanceTarget.id) ?: appearanceTarget.artworkUrl,
             gridMode = grid,
             canEditDetails = viewModel.isEditablePlaylist(appearanceTarget),
+            canEditCover = viewModel.isEditablePlaylist(appearanceTarget) ||
+                appearanceTarget.id == LOCAL_DOWNLOADS_ID || appearanceTarget.id == LOCAL_DEVICE_MUSIC_ID,
             hasCustomCover = current.customCoverFile != null,
             onChange = viewModel::setPlaylistAppearance,
             onRename = { viewModel.renamePlaylist(appearanceTarget, it) },
@@ -561,19 +566,20 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
         ) {
             val fullSpan: (LazyGridItemSpanScope) -> GridItemSpan = { GridItemSpan(it.maxLineSpan) }
 
+            fun LazyGridItemSpanScope.spanFor(playlistId: String): GridItemSpan =
+                when (appearances[playlistId]?.form) {
+                    // A horizontal card needs two square-grid cells to stay readable.
+                    FfiPlaylistCardForm.RECTANGLE ->
+                        GridItemSpan(if (isCompactHorizontal) 1 else minOf(2, maxLineSpan))
+                    FfiPlaylistCardForm.BANNER -> GridItemSpan(maxLineSpan)
+                    else -> GridItemSpan(1)
+                }
+
             fun LazyGridScope.playlistItems(editMode: Boolean, list: List<LibraryPlaylistEntry> = visible) {
                 items(
                     list,
                     key = { it.playlist.id },
-                    span = { entry ->
-                        when (appearances[entry.playlist.id]?.form) {
-                            // A horizontal card needs two square-grid cells to stay readable.
-                            FfiPlaylistCardForm.RECTANGLE ->
-                                GridItemSpan(if (isCompactHorizontal) 1 else minOf(2, maxLineSpan))
-                            FfiPlaylistCardForm.BANNER -> GridItemSpan(maxLineSpan)
-                            else -> GridItemSpan(1)
-                        }
-                    }
+                    span = { entry -> spanFor(entry.playlist.id) }
                 ) { entry ->
                     PlaylistCell(
                         playlist = entry.playlist,
@@ -785,7 +791,10 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                                 iconScale = effectiveIconScale
                             )
                         }
-                        "lib_downloads" -> if (showDownloadsCard && !quickDownloads) item(key = "downloads:local") {
+                        "lib_downloads" -> if (showDownloadsCard && !quickDownloads) item(
+                            key = "downloads:local",
+                            span = { if (grid) spanFor(LOCAL_DOWNLOADS_ID) else GridItemSpan(1) }
+                        ) {
                             if (grid) DownloadsGridCell(
                                 playlist = downloadedPlaylist,
                                 downloadedTracks = downloadedTracks,
@@ -798,7 +807,10 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                                 contentMode = effectiveContentMode,
                                 cardScale = effectiveCardScale,
                                 iconScale = effectiveIconScale,
-                                compactHorizontal = isCompactHorizontal
+                                compactHorizontal = isCompactHorizontal,
+                                appearance = appearances[LOCAL_DOWNLOADS_ID],
+                                customCoverUrl = coverUrlFor(LOCAL_DOWNLOADS_ID),
+                                onEditAppearance = { appearanceTargetId = LOCAL_DOWNLOADS_ID }
                             ) else DownloadsListCell(
                                 playlist = downloadedPlaylist,
                                 downloadedTracks = downloadedTracks,
@@ -810,10 +822,15 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                                 cardShape = effectiveShape,
                                 contentMode = effectiveContentMode,
                                 cardScale = effectiveCardScale,
-                                iconScale = effectiveIconScale
+                                iconScale = effectiveIconScale,
+                                customCoverUrl = coverUrlFor(LOCAL_DOWNLOADS_ID),
+                                onEditAppearance = { appearanceTargetId = LOCAL_DOWNLOADS_ID }
                             )
                         }
-                        "lib_device_music" -> if (showDeviceMusicCard) item(key = "device_music:local") {
+                        "lib_device_music" -> if (showDeviceMusicCard) item(
+                            key = "device_music:local",
+                            span = { if (grid) spanFor(LOCAL_DEVICE_MUSIC_ID) else GridItemSpan(1) }
+                        ) {
                             PlaylistCell(
                                 playlist = deviceMusicPlaylist,
                                 pinned = "playlist:$LOCAL_DEVICE_MUSIC_ID" in pinnedIds,
@@ -825,7 +842,11 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                                 contentMode = effectiveContentMode,
                                 cardScale = effectiveCardScale,
                                 iconScale = effectiveIconScale,
-                                compactHorizontal = isCompactHorizontal
+                                compactHorizontal = isCompactHorizontal,
+                                appearance = appearances[LOCAL_DEVICE_MUSIC_ID],
+                                customCoverUrl = coverUrlFor(LOCAL_DEVICE_MUSIC_ID),
+                                onEditAppearance = { appearanceTargetId = LOCAL_DEVICE_MUSIC_ID },
+                                showSubtitle = viewPrefs.showSubtitles
                             )
                         }
                         "lib_playlists" -> {
@@ -984,6 +1005,14 @@ private fun LibrarySpecialCover(
     }
 }
 
+/** Per-playlist card background; null keeps the existing default look. */
+private fun playlistStyleBackground(style: String?, card: Color, primary: Color, shape: Shape): Modifier? = when (style) {
+    "CARD" -> Modifier.background(card)
+    "TINTED" -> Modifier.background(primary.copy(alpha = 0.20f)).border(1.dp, primary.copy(alpha = 0.35f), shape)
+    "OUTLINED" -> Modifier.border(1.5.dp, primary.copy(alpha = 0.65f), shape)
+    else -> null
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistCell(
@@ -1031,13 +1060,7 @@ private fun PlaylistCell(
     }
     val primary = MaterialTheme.colorScheme.primary
     val shape = cardShape.toComposeShape()
-    // Per-playlist card background; null keeps the existing default look.
-    val styleBackground: Modifier? = when (appearance?.style) {
-        "CARD" -> Modifier.background(colors.card)
-        "TINTED" -> Modifier.background(primary.copy(alpha = 0.20f)).border(1.dp, primary.copy(alpha = 0.35f), shape)
-        "OUTLINED" -> Modifier.border(1.5.dp, primary.copy(alpha = 0.65f), shape)
-        else -> null
-    }
+    val styleBackground = playlistStyleBackground(appearance?.style, colors.card, primary, shape)
     val favoritesBrush = remember(primary) {
         Brush.linearGradient(listOf(primary, Color(0xFF5968DF), Color(0xFFA8D7D0)))
     }
@@ -1571,6 +1594,7 @@ private fun DownloadedTracksSectionHeader(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadsGridCell(
     playlist: FfiPlaylist,
@@ -1584,7 +1608,10 @@ private fun DownloadsGridCell(
     contentMode: QuickCardContentMode = QuickCardContentMode.BOTH,
     cardScale: Float = 1.0f,
     iconScale: Float = 1.0f,
-    compactHorizontal: Boolean = false
+    compactHorizontal: Boolean = false,
+    appearance: FfiPlaylistAppearance? = null,
+    customCoverUrl: String? = null,
+    onEditAppearance: (() -> Unit)? = null
 ) {
     val colors = LocalPlasmaColors.current
     val primary = MaterialTheme.colorScheme.primary
@@ -1592,6 +1619,28 @@ private fun DownloadsGridCell(
     val shape = cardShape.toComposeShape()
     val downloadsGradient = remember(primary) {
         Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF10B981), primary))
+    }
+    // Per-playlist form/style/cover, same rules as regular playlist cards.
+    val form = appearance?.form ?: FfiPlaylistCardForm.DEFAULT
+    val compactHorizontal = when (form) {
+        FfiPlaylistCardForm.SQUARE -> false
+        FfiPlaylistCardForm.RECTANGLE, FfiPlaylistCardForm.BANNER -> true
+        FfiPlaylistCardForm.DEFAULT -> compactHorizontal
+    }
+    val isBanner = form == FfiPlaylistCardForm.BANNER
+    val styleBackground = playlistStyleBackground(appearance?.style, colors.card, primary, shape)
+    @Composable fun Cover(modifier: Modifier) {
+        if (customCoverUrl != null) {
+            ArtworkImage(url = customCoverUrl, modifier = Modifier.playlistCoverSharedElement(playlist.id).then(modifier), fallback = Icons.Default.DownloadDone, shape = shape)
+        } else LibrarySpecialCover(
+            icon = Icons.Default.DownloadDone,
+            contentDescription = "İndirilen Müzikler",
+            gradient = downloadsGradient,
+            cardStyle = cardStyle,
+            cardShape = cardShape,
+            iconScale = iconScale,
+            modifier = modifier
+        )
     }
 
     @Composable
@@ -1610,6 +1659,10 @@ private fun DownloadsGridCell(
             }
             if (showMenu) {
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (onEditAppearance != null) {
+                        DropdownMenuItem(text = { Text("Düzenle") },
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { showMenu = false; onEditAppearance() })
+                    }
                     if (downloadedTracks.isNotEmpty()) {
                         DropdownMenuItem(
                             text = { Text("Tümünü çal") },
@@ -1651,32 +1704,24 @@ private fun DownloadsGridCell(
 
     val legacyUi = colors.legacyUiMode
     if (compactHorizontal) {
-        val cardHeight = (58.dp * cardScale).coerceIn(44.dp, 76.dp)
+        val cardHeight = if (isBanner) 96.dp else (58.dp * cardScale).coerceIn(44.dp, 76.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(cardHeight)
                 .clip(shape)
-                .background(colors.card)
-                .then(if (legacyUi) Modifier.border(1.dp, colors.border.copy(alpha = 0.6f), shape) else Modifier)
-                .clickable { onClick() },
+                .then(styleBackground ?: Modifier.background(colors.card))
+                .then(if (legacyUi && styleBackground == null) Modifier.border(1.dp, colors.border.copy(alpha = 0.6f), shape) else Modifier)
+                .combinedClickable(onClick = onClick, onLongClick = onEditAppearance),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (contentMode != QuickCardContentMode.TITLE_ONLY) {
-                LibrarySpecialCover(
-                    icon = Icons.Default.DownloadDone,
-                    contentDescription = "İndirilen Müzikler",
-                    gradient = downloadsGradient,
-                    cardStyle = cardStyle,
-                    cardShape = cardShape,
-                    iconScale = iconScale,
-                    modifier = Modifier.size(cardHeight)
-                )
+                Cover(Modifier.size(cardHeight))
             }
             Text(
                 playlist.name,
                 modifier = Modifier.weight(1f).padding(start = if (contentMode == QuickCardContentMode.TITLE_ONLY) 12.dp else 10.dp, end = 2.dp),
-                style = MaterialTheme.typography.labelMedium,
+                style = if (isBanner) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1688,7 +1733,8 @@ private fun DownloadsGridCell(
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .clickable { onClick() }
+                .then(if (styleBackground != null) styleBackground.padding(6.dp) else Modifier)
+                .combinedClickable(onClick = onClick, onLongClick = onEditAppearance)
         ) {
             if (contentMode == QuickCardContentMode.TITLE_ONLY) {
                 Box(
@@ -1711,15 +1757,7 @@ private fun DownloadsGridCell(
                     Text(playlist.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
             } else {
-                LibrarySpecialCover(
-                    icon = Icons.Default.DownloadDone,
-                    contentDescription = "İndirilen Müzikler",
-                    gradient = downloadsGradient,
-                    cardStyle = cardStyle,
-                    cardShape = cardShape,
-                    iconScale = iconScale,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-                )
+                Cover(Modifier.fillMaxWidth().aspectRatio(1f))
             }
             if (contentMode == QuickCardContentMode.BOTH) {
                 Spacer(Modifier.height(7.dp))
@@ -1761,6 +1799,7 @@ private fun DownloadsGridCell(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadsListCell(
     playlist: FfiPlaylist,
@@ -1773,7 +1812,9 @@ private fun DownloadsListCell(
     cardShape: QuickCardShape = QuickCardShape.ROUNDED,
     contentMode: QuickCardContentMode = QuickCardContentMode.BOTH,
     cardScale: Float = 1.0f,
-    iconScale: Float = 1.0f
+    iconScale: Float = 1.0f,
+    customCoverUrl: String? = null,
+    onEditAppearance: (() -> Unit)? = null
 ) {
     val colors = LocalPlasmaColors.current
     val primary = MaterialTheme.colorScheme.primary
@@ -1788,12 +1829,14 @@ private fun DownloadsListCell(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable { onClick() }
+            .combinedClickable(onClick = onClick, onLongClick = onEditAppearance)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (contentMode != QuickCardContentMode.TITLE_ONLY) {
-            LibrarySpecialCover(
+            if (customCoverUrl != null) {
+                ArtworkImage(url = customCoverUrl, modifier = Modifier.playlistCoverSharedElement(playlist.id).size(thumbSize), fallback = Icons.Default.DownloadDone, shape = shape)
+            } else LibrarySpecialCover(
                 icon = Icons.Default.DownloadDone,
                 contentDescription = "İndirilen Müzikler",
                 gradient = downloadsGradient,
@@ -1861,6 +1904,10 @@ private fun DownloadsListCell(
             }
             if (showMenu) {
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (onEditAppearance != null) {
+                        DropdownMenuItem(text = { Text("Düzenle") },
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { showMenu = false; onEditAppearance() })
+                    }
                     DropdownMenuItem(
                         text = { Text(if (isLibraryPinned) "Kitaplıktan kaldır" else "Kitaplığa sabitle") },
                         leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },

@@ -1263,7 +1263,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Favorites are virtual playlists: no rename and no custom cover. */
     fun isEditablePlaylist(playlist: FfiPlaylist): Boolean =
-        playlist.id != LOCAL_FAVORITES_ID && playlist.id != DEEZER_FAVORITES_ID
+        playlist.id != LOCAL_FAVORITES_ID && playlist.id != DEEZER_FAVORITES_ID &&
+            playlist.id != LOCAL_DOWNLOADS_ID && playlist.id != LOCAL_DEVICE_MUSIC_ID
 
     fun renamePlaylist(playlist: FfiPlaylist, newName: String) {
         if (!isEditablePlaylist(playlist)) return

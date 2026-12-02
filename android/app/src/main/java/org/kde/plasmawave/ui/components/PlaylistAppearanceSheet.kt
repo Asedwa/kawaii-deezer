@@ -40,6 +40,8 @@ fun PlaylistAppearanceSheet(
     gridMode: Boolean,
     canEditDetails: Boolean,
     hasCustomCover: Boolean,
+    /** Cover is app-local, so lists whose name is fixed (e.g. device lists) can still get one. */
+    canEditCover: Boolean = canEditDetails,
     onChange: (FfiPlaylistAppearance) -> Unit,
     onRename: (String) -> Unit,
     onPickCover: () -> Unit,
@@ -117,12 +119,12 @@ fun PlaylistAppearanceSheet(
                         url = coverUrl,
                         modifier = Modifier
                             .size(96.dp)
-                            .then(if (canEditDetails) Modifier.clickable(onClick = onPickCover) else Modifier),
+                            .then(if (canEditCover) Modifier.clickable(onClick = onPickCover) else Modifier),
                         fallback = Icons.AutoMirrored.Filled.PlaylistPlay,
                         shape = RoundedCornerShape(14.dp),
                         sizeHint = 96.dp
                     )
-                    if (canEditDetails) {
+                    if (canEditCover) {
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = MaterialTheme.colorScheme.primary,
@@ -171,9 +173,15 @@ fun PlaylistAppearanceSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            "Bu listenin adı ve kapağı değiştirilemez",
+                            if (canEditCover) "Ad değiştirilemez; kapak yalnızca bu uygulamada görünür."
+                            else "Bu listenin adı ve kapağı değiştirilemez",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
+                        if (canEditCover && hasCustomCover) {
+                            TextButton(onClick = onRemoveCover, contentPadding = PaddingValues(0.dp)) {
+                                Text("Özel kapağı kaldır")
+                            }
+                        }
                     }
                 }
             }
