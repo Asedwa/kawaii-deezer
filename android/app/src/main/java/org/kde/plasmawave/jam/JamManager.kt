@@ -36,6 +36,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
@@ -46,8 +47,8 @@ internal fun isValidJamCode(code: String): Boolean =
     JAM_CODE_REGEX.matches(code)
 
 internal fun verifyJamCodeConstantTime(expectedCode: String, providedCode: String): Boolean {
-    val exp = expectedCode.trim().uppercase()
-    val prov = providedCode.trim().uppercase()
+    val exp = expectedCode.trim().uppercase(Locale.ROOT)
+    val prov = providedCode.trim().uppercase(Locale.ROOT)
     if (!isValidJamCode(exp) || !isValidJamCode(prov)) return false
     return MessageDigest.isEqual(
         exp.toByteArray(Charsets.UTF_8),
@@ -348,6 +349,7 @@ class JamManager(
 
     private fun connectHostRelay(cipher: JamRelayCipher) {
         val cmdTopic = cipher.topic(JamRelayChannel.COMMAND)
+        var clientRef: MqttRelayClient? = null
         val client = MqttRelayClient(
             onMessage = { topic, payload ->
                 if (topic == cmdTopic) {
@@ -356,8 +358,15 @@ class JamManager(
                         scope.launch { handleRelayCommand(plain) }
                     }
                 }
+            },
+            onDisconnected = { err ->
+                Log.w(TAG, "Host relay disconnected: $err")
+                if (mqttClient === clientRef && _state.value.mode == JamMode.HOST) {
+                    _state.value = _state.value.copy(isRelayConnected = false)
+                }
             }
         )
+        clientRef = client
         mqttClient = client
         client.connect(
             clientId = randomRelayClientId(),
@@ -473,7 +482,7 @@ class JamManager(
     }
 
     fun joinJamByCode(jamCode: String, guestName: String = _state.value.guestName) {
-        val cleanCode = jamCode.trim().uppercase().replace("PW-", "")
+        val cleanCode = jamCode.trim().uppercase(Locale.ROOT).replace("PW-", "")
         if (!isValidJamCode(cleanCode)) {
             _state.value = _state.value.copy(errorMessage = "Geçerli bir Jam kodu girin (örn: A7K2M9)")
             return
@@ -582,7 +591,7 @@ class JamManager(
             _state.value = _state.value.copy(errorMessage = "Geçerli bir yerel ağ IP:Port adresi girin (örn: 192.168.1.25:8765)")
             return
         }
-        val cleanCode = jamCode.trim().uppercase().replace("PW-", "")
+        val cleanCode = jamCode.trim().uppercase(Locale.ROOT).replace("PW-", "")
         if (!isValidJamCode(cleanCode)) {
             _state.value = _state.value.copy(errorMessage = "Geçerli bir Jam kodu girin (örn: A7K2M9)")
             return
@@ -1169,7 +1178,7 @@ class JamManager(
     }
 
     internal fun buildWebJamHtml(verifiedCode: String): String {
-        val safeCode = verifiedCode.trim().uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }.take(12)
+        val safeCode = verifiedCode.trim().uppercase(Locale.ROOT).filter { it in 'A'..'Z' || it in '0'..'9' }.take(12)
         return """
             <!doctype html>
             <html lang="tr">

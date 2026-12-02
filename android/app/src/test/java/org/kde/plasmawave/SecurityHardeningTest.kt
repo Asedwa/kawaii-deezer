@@ -33,6 +33,14 @@ class SecurityHardeningTest {
         assertFalse(verifyJamCodeConstantTime("A7K2M9", "WRONG1"))
         assertFalse(verifyJamCodeConstantTime("A7K2M9", "A7K2M9;DROP"))
         assertTrue(verifyJamCodeConstantTime("A7K2M9", "a7k2m9"))
+
+        val prevLocale = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            assertTrue(verifyJamCodeConstantTime("AI2345", "ai2345"))
+        } finally {
+            java.util.Locale.setDefault(prevLocale)
+        }
     }
 
     @Test

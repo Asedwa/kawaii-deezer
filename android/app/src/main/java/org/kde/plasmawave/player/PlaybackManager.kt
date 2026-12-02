@@ -8,6 +8,7 @@ import android.net.Network
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -98,6 +99,10 @@ class PlaybackManager private constructor(private val context: Context) {
     private val queueDispatcher = Dispatchers.IO.limitedParallelism(1)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var playbackPlayer: Player? = null
+    // Mirrors ExoPlayer's playWhenReady + READY/BUFFERING state so background threads (e.g. JamManager)
+    // can query it safely without violating Media3's Main-thread-only player access requirement.
+    @Volatile
+    private var cachedPlayingOrBuffering: Boolean = false
     private var onQueueChanged: ((FfiQueueSnapshot) -> Unit)? = null
     private var clearWhenConnected = false
     private var pendingPlayback: Pair<FfiQueueEntry, Long>? = null
@@ -314,6 +319,7 @@ class PlaybackManager private constructor(private val context: Context) {
         releaseSoundBoost()
         player.removeListener(playerListener)
         playbackPlayer = null
+        cachedPlayingOrBuffering = false
         onQueueChanged = null
         playbackGeneration++
         stopProgressTicker()
@@ -516,6 +522,7 @@ class PlaybackManager private constructor(private val context: Context) {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            refreshPlayingOrBuffering(playbackPlayer)
             _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
             if (isPlaying) {
                 errorRetryCount = 0
@@ -524,6 +531,10 @@ class PlaybackManager private constructor(private val context: Context) {
             } else {
                 stopProgressTicker()
             }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            refreshPlayingOrBuffering(playbackPlayer)
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -566,8 +577,18 @@ class PlaybackManager private constructor(private val context: Context) {
         progressJob = null
     }
 
+    private fun refreshPlayingOrBuffering(player: Player?) {
+        cachedPlayingOrBuffering = if (player == null) {
+            _uiState.value.isPlaying
+        } else {
+            player.playWhenReady &&
+                (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+        }
+    }
+
     private fun syncPlayerState() {
         val player = playbackPlayer ?: return
+        refreshPlayingOrBuffering(player)
         _uiState.value = _uiState.value.copy(isPlaying = player.isPlaying)
         if (player.playbackState != Player.STATE_IDLE) {
             val pos = player.currentPosition.coerceAtLeast(0L)
@@ -767,9 +788,14 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     fun isPlayingOrBuffering(): Boolean {
-        val player = playbackPlayer ?: return _uiState.value.isPlaying
-        return player.playWhenReady &&
-            (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            val player = playbackPlayer ?: return _uiState.value.isPlaying
+            val active = player.playWhenReady &&
+                (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+            cachedPlayingOrBuffering = active
+            return active
+        }
+        return cachedPlayingOrBuffering
     }
 
     fun setPlaying(shouldPlay: Boolean) {

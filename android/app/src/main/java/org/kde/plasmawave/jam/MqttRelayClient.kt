@@ -84,6 +84,7 @@ class MqttRelayClient(
     ) {
         scope.launch {
             var connectedSocket: Socket? = null
+            var connectedInp: DataInputStream? = null
             var lastErr: String? = null
             for ((host, port) in BROKERS) {
                 var rawSocket: Socket? = null
@@ -122,12 +123,11 @@ class MqttRelayClient(
                     inp.readFully(ackPayload)
                     if ((b0 and 0xF0) == 0x20 && remLen >= 2 && ackPayload[1].toInt() == 0) {
                         connectedSocket = ssl
+                        connectedInp = inp
                         socket = ssl
                         output = out
                         isConnected = true
-                        startLoops(inp)
-                        onConnected()
-                        return@launch
+                        break
                     } else {
                         runCatching { ssl.close() }
                         lastErr = "Broker bağlantıyı reddetti"
@@ -139,7 +139,11 @@ class MqttRelayClient(
                     Log.w(TAG, "Broker $host:$port failed: ${e.message}")
                 }
             }
-            if (connectedSocket == null) {
+            if (connectedSocket != null && connectedInp != null) {
+                startLoops(connectedInp)
+                runCatching { onConnected() }
+                    .onFailure { Log.e(TAG, "onConnected callback failed", it) }
+            } else {
                 isConnected = false
                 onError(lastErr ?: "Jam sunucusuna bağlanılamadı")
             }
