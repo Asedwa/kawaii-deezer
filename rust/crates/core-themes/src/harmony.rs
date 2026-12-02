@@ -97,7 +97,7 @@ pub fn hsv_to_argb(h: f32, s: f32, v: f32) -> u32 {
     0xFF00_0000 | (to8(r1) << 16) | (to8(g1) << 8) | to8(b1)
 }
 
-pub(crate) fn argb_to_hex(argb: u32) -> String {
+pub fn argb_to_hex(argb: u32) -> String {
     format!("#{:06X}", argb & 0x00FF_FFFF)
 }
 

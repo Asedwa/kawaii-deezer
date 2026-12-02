@@ -14,9 +14,13 @@ pub use artwork_color::{
     argb_to_hsl, argb_to_oklch, blend_argb, extract_artwork_colors, hsl_to_argb, hue_distance,
     lerp_clamped, oklch_to_argb, ArtworkColors, Oklch, FALLBACK_ARTWORK_COLORS,
 };
-pub use generator::{generate_random_custom_theme, generate_random_custom_theme_for};
+pub use generator::{
+    contrast_ratio, generate_random_custom_theme, generate_random_custom_theme_for,
+    relative_luminance,
+};
 pub use harmony::{
-    argb_to_hsv, derive_theme_surfaces, hsv_to_argb, ThemeAppearance, ThemeHarmony, ThemeSurfaces,
+    argb_to_hex, argb_to_hsv, derive_theme_surfaces, hsv_to_argb, ThemeAppearance, ThemeHarmony,
+    ThemeSurfaces,
 };
 
 pub use manifest::{

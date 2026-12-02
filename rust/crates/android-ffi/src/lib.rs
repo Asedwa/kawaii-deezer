@@ -1716,7 +1716,7 @@ impl PlasmaWaveCore {
     ) -> FfiResult<Option<FfiQueueEntry>> {
         let core_tracks: Result<Vec<Track>, FfiError> =
             tracks.into_iter().map(Track::try_from).collect();
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         let cur = q.replace(core_tracks?, start_index as usize);
         Ok(cur.map(|e| FfiQueueEntry {
             entry_id: e.entry_id,
@@ -1727,29 +1727,29 @@ impl PlasmaWaveCore {
     pub fn queue_play_next(&self, tracks: Vec<FfiTrack>) -> FfiResult<Vec<u64>> {
         let core_tracks: Result<Vec<Track>, FfiError> =
             tracks.into_iter().map(Track::try_from).collect();
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         Ok(q.play_next(core_tracks?))
     }
 
     pub fn queue_add(&self, tracks: Vec<FfiTrack>) -> FfiResult<Vec<u64>> {
         let core_tracks: Result<Vec<Track>, FfiError> =
             tracks.into_iter().map(Track::try_from).collect();
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         Ok(q.add_to_queue(core_tracks?))
     }
 
     pub fn queue_remove(&self, entry_id: u64) -> Option<bool> {
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.remove(entry_id)
     }
 
     pub fn queue_move(&self, from_idx: u32, to_idx: u32) -> bool {
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.move_entry(from_idx as usize, to_idx as usize)
     }
 
     pub fn queue_jump(&self, entry_id: u64) -> Option<FfiQueueEntry> {
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.jump_to(entry_id).map(|e| FfiQueueEntry {
             entry_id: e.entry_id,
             track: FfiTrack::from(e.track.clone()),
@@ -1761,7 +1761,7 @@ impl PlasmaWaveCore {
             FfiAdvanceReason::TrackEnded => AdvanceReason::TrackEnded,
             FfiAdvanceReason::UserSkip => AdvanceReason::UserSkip,
         };
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.advance(core_reason).map(|e| FfiQueueEntry {
             entry_id: e.entry_id,
             track: FfiTrack::from(e.track.clone()),
@@ -1769,7 +1769,7 @@ impl PlasmaWaveCore {
     }
 
     pub fn queue_previous(&self, position_ms: u64) -> FfiPreviousResult {
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         match q.previous(position_ms) {
             PreviousOutcome::RestartCurrent => FfiPreviousResult {
                 should_restart_current: true,
@@ -1790,17 +1790,17 @@ impl PlasmaWaveCore {
     }
 
     pub fn queue_set_repeat(&self, mode: FfiRepeatMode) {
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.set_repeat(mode.into());
     }
 
     pub fn queue_set_shuffle(&self, enabled: bool) {
-        let mut q = self.queue.lock().unwrap();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.set_shuffle(enabled);
     }
 
     pub fn get_queue_snapshot(&self) -> FfiQueueSnapshot {
-        let q = self.queue.lock().unwrap();
+        let q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         let snap = q.snapshot();
         FfiQueueSnapshot {
             entries: snap
@@ -2183,7 +2183,7 @@ impl PlasmaWaveCore {
     // Themes
     // ------------------------------------------------------------------------
     pub fn get_current_theme(&self) -> FfiTheme {
-        let id = self.active_theme_id.read().unwrap();
+        let id = self.active_theme_id.read().unwrap_or_else(|e| e.into_inner());
         let mut theme = FfiTheme::from(self.theme_registry.resolve_or_default(&id));
         if let Ok(settings) = self.settings_service.load() {
             if let Some(custom_accent) = settings.custom_accent_color {
@@ -2203,7 +2203,10 @@ impl PlasmaWaveCore {
 
     pub fn set_theme(&self, theme_id: String) -> FfiResult<FfiTheme> {
         let theme = self.theme_registry.resolve_or_default(&theme_id);
-        *self.active_theme_id.write().unwrap() = theme.id.clone();
+        *self
+            .active_theme_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = theme.id.clone();
         self.settings_service
             .update(|s| s.theme_id = theme.id.clone())?;
         Ok(self.get_current_theme())
@@ -2773,7 +2776,10 @@ impl PlasmaWaveCore {
             s.home_edit_hold_seconds = settings.home_edit_hold_seconds.clamp(3, 10);
             s.local_filter_short_tracks = settings.local_filter_short_tracks;
         })?;
-        *self.active_theme_id.write().unwrap() = updated.theme_id.clone();
+        *self
+            .active_theme_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = updated.theme_id.clone();
         Ok(FfiSettings::from(updated))
     }
 
@@ -3062,7 +3068,10 @@ impl PlasmaWaveCore {
         self.database
             .save_user_custom_theme(&core_spec, now_epoch_ms())?;
         self.theme_registry.register(manifest.clone())?;
-        *self.active_theme_id.write().unwrap() = manifest.id.clone();
+        *self
+            .active_theme_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = manifest.id.clone();
         self.settings_service.update(|s| {
             s.theme_id = manifest.id.clone();
             s.custom_accent_color = Some(core_spec.accent_hex.clone());
@@ -3073,10 +3082,17 @@ impl PlasmaWaveCore {
     pub fn delete_user_custom_theme(&self, theme_id: String) -> FfiResult<FfiTheme> {
         self.database.delete_user_custom_theme(&theme_id)?;
         let _ = self.theme_registry.remove(&theme_id);
-        let current_id = self.active_theme_id.read().unwrap().clone();
+        let current_id = self
+            .active_theme_id
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         if current_id == theme_id {
             let fallback_id = "org.kde.breeze-dark".to_string();
-            *self.active_theme_id.write().unwrap() = fallback_id.clone();
+            *self
+            .active_theme_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = fallback_id.clone();
             let _ = self.settings_service.update(|s| {
                 s.theme_id = fallback_id.clone();
                 s.custom_accent_color = None;
@@ -4330,28 +4346,7 @@ pub struct FfiAdaptiveTextPalette {
     pub is_dark_background: bool,
 }
 
-fn srgb_channel_to_linear(c: u32) -> f32 {
-    let v = (c as f32) / 255.0;
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn relative_luminance(argb: u32) -> f32 {
-    let r = srgb_channel_to_linear((argb >> 16) & 0xFF);
-    let g = srgb_channel_to_linear((argb >> 8) & 0xFF);
-    let b = srgb_channel_to_linear(argb & 0xFF);
-    0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-fn contrast_ratio(a: u32, b: u32) -> f32 {
-    let la = relative_luminance(a);
-    let lb = relative_luminance(b);
-    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
-    (hi + 0.05) / (lo + 0.05)
-}
+use core_themes::{argb_to_hex, contrast_ratio, relative_luminance};
 
 fn pick_foreground_pair(surface_argb: u32, primary_argb: u32) -> (u32, u32, bool) {
     let is_dark = relative_luminance(surface_argb) < 0.34;
@@ -4714,10 +4709,6 @@ pub fn compute_now_playing_glass_palette(
 
 /// Minimum contrast between the accent and the theme background/card surfaces.
 const ALBUM_THEME_ACCENT_MIN_CONTRAST: f32 = 3.0;
-
-fn argb_to_hex(argb: u32) -> String {
-    format!("#{:06X}", argb & 0x00FF_FFFF)
-}
 
 /// Composites a translucent ARGB color over an opaque surface.
 fn composite_over(surface_argb: u32, overlay_argb: u32) -> u32 {

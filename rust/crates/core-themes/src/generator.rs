@@ -45,7 +45,7 @@ impl Rng {
 }
 
 /// WCAG relative luminance of an opaque ARGB color.
-fn relative_luminance(argb: u32) -> f32 {
+pub fn relative_luminance(argb: u32) -> f32 {
     let channel = |shift: u32| {
         let c = ((argb >> shift) & 0xFF) as f32 / 255.0;
         if c <= 0.039_28 {
@@ -57,9 +57,14 @@ fn relative_luminance(argb: u32) -> f32 {
     0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
 }
 
-fn contrast(a: u32, b: u32) -> f32 {
+/// WCAG contrast ratio between two opaque ARGB colors.
+pub fn contrast_ratio(a: u32, b: u32) -> f32 {
     let (la, lb) = (relative_luminance(a), relative_luminance(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+fn contrast(a: u32, b: u32) -> f32 {
+    contrast_ratio(a, b)
 }
 
 /// Inclusive OKLCH ranges describing one visual archetype.
