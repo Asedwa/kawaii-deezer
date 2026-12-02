@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -212,7 +213,7 @@ class MainActivity : ComponentActivity() {
                     val colors = LocalPlasmaColors.current
                     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-                    val contentArea: @Composable () -> Unit = {
+                    val contentArea: @Composable (Dp) -> Unit = { topPadding ->
                         ScreenTransitionHost(
                             target = currentSubScreen,
                             transition = screenTransition,
@@ -235,33 +236,38 @@ class MainActivity : ComponentActivity() {
                                     ambientBackdropStyle = ambientBackdropStyle,
                                     backdropPaused = fullPlayerController.isFullyExpanded
                                 )
-                                SubScreen.Themes -> ThemesScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                                is SubScreen.Customization -> CustomizationScreen(
-                                    viewModel,
-                                    onBack = { currentSubScreen = SubScreen.None },
-                                    initialCategory = sub.initialCategory
-                                )
-                                SubScreen.ModManager -> ModManagerScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                                SubScreen.Downloads -> DownloadsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                                SubScreen.Stats -> StatsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
-                                SubScreen.None -> tabStateHolder.SaveableStateProvider(currentScreen.title) {
-                                    when (currentScreen) {
-                                        Screen.Home -> HomeScreen(
+                                else -> Box(modifier = Modifier.fillMaxSize().padding(top = topPadding)) {
+                                    when (sub) {
+                                        SubScreen.Themes -> ThemesScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                        is SubScreen.Customization -> CustomizationScreen(
                                             viewModel,
-                                            onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
-                                            onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
+                                            onBack = { currentSubScreen = SubScreen.None },
+                                            initialCategory = sub.initialCategory
                                         )
-                                        Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
-                                        Screen.Search -> SearchScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
-                                        Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
-                                        Screen.Settings -> SettingsScreen(
-                                            viewModel,
-                                            onNavigateThemes = { currentSubScreen = SubScreen.Themes },
-                                            onNavigateMods = { currentSubScreen = SubScreen.ModManager },
-                                            onNavigateDownloads = { currentSubScreen = SubScreen.Downloads },
-                                            onNavigateCustomization = { category -> currentSubScreen = SubScreen.Customization(category) },
-                                            onNavigateStats = { currentSubScreen = SubScreen.Stats }
-                                        )
+                                        SubScreen.ModManager -> ModManagerScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                        SubScreen.Downloads -> DownloadsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                        SubScreen.Stats -> StatsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                        SubScreen.None -> tabStateHolder.SaveableStateProvider(currentScreen.title) {
+                                            when (currentScreen) {
+                                                Screen.Home -> HomeScreen(
+                                                    viewModel,
+                                                    onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
+                                                    onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
+                                                )
+                                                Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                                Screen.Search -> SearchScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                                Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
+                                                Screen.Settings -> SettingsScreen(
+                                                    viewModel,
+                                                    onNavigateThemes = { currentSubScreen = SubScreen.Themes },
+                                                    onNavigateMods = { currentSubScreen = SubScreen.ModManager },
+                                                    onNavigateDownloads = { currentSubScreen = SubScreen.Downloads },
+                                                    onNavigateCustomization = { category -> currentSubScreen = SubScreen.Customization(category) },
+                                                    onNavigateStats = { currentSubScreen = SubScreen.Stats }
+                                                )
+                                            }
+                                        }
+                                        is SubScreen.PlaylistDetail -> Unit
                                     }
                                 }
                             }
@@ -307,7 +313,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    contentArea()
+                                    contentArea(0.dp)
                                 }
                                 AnimatedVisibility(
                                     visible = hasCurrentEntry,
@@ -405,7 +411,7 @@ class MainActivity : ComponentActivity() {
                             Box(
                                 Modifier.fillMaxSize().padding(
                                     start = padding.calculateStartPadding(layoutDirection),
-                                    top = padding.calculateTopPadding(),
+                                    top = 0.dp,
                                     end = padding.calculateEndPadding(layoutDirection),
                                     bottom = if (isClassic) padding.calculateBottomPadding() else 0.dp
                                 )
@@ -413,7 +419,7 @@ class MainActivity : ComponentActivity() {
                                 CompositionLocalProvider(
                                     LocalBottomBarPadding provides if (isClassic) 0.dp else padding.calculateBottomPadding()
                                 ) {
-                                    contentArea()
+                                    contentArea(padding.calculateTopPadding())
                                 }
                             }
                         }

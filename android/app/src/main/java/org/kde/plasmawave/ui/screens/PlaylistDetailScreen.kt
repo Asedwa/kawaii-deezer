@@ -15,13 +15,6 @@ import androidx.compose.ui.graphics.luminance
 import org.kde.plasmawave.ui.components.AmbientBackdropStyle
 import org.kde.plasmawave.ui.components.ArtworkGlassBackdrop
 import org.kde.plasmawave.ui.components.rememberArtworkGlassTheme
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -240,13 +233,6 @@ fun PlaylistDetailScreen(
         }
     }
 
-    // The host may already pad this screen below the status bar; only apply the part of the
-    // status-bar inset that still overlaps this screen so the top bar is not pushed down twice.
-    val density = LocalDensity.current
-    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
-    var screenTopPx by remember { mutableIntStateOf(0) }
-    val topBarInsetPx = (statusBarTopPx - screenTopPx).coerceAtLeast(0)
-
     // Same artwork-tinted glass as Now Playing. The glass base is always dark, so text colors
     // come from the Rust palette instead of the (possibly light) app theme.
     val appearances by viewModel.playlistAppearances.collectAsState()
@@ -308,36 +294,14 @@ fun PlaylistDetailScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onGloballyPositioned { coords ->
-                // Ignore mid-transition scaled frames (e.g., ScreenTransition.ZOOM) so the
-                // backdrop does not re-measure on every animation frame.
-                if (abs(coords.boundsInWindow().height - coords.size.height) < 1f) {
-                    val top = coords.positionInWindow().y.roundToInt().coerceIn(0, statusBarTopPx)
-                    if (top != screenTopPx) {
-                        screenTopPx = top
-                    }
-                }
-            }
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
     ArtworkGlassBackdrop(
         theme = glass,
         ambientBackgroundEnabled = ambientBackgroundEnabled,
         ambientBackdropStyle = ambientBackdropStyle,
         paused = backdropPaused,
         pauseDuringScroll = true,
-        modifier = Modifier
-            .matchParentSize()
-            // The host pads this screen below the status bar; grow the backdrop upward by that
-            // part so the status-bar strip shows the same artwork tint instead of the app background.
-            .layout { measurable, constraints ->
-                val extra = screenTopPx.coerceIn(0, statusBarTopPx)
-                val height = constraints.maxHeight + extra
-                val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -extra) }
-            }
+        modifier = Modifier.matchParentSize()
     )
     MaterialTheme(colorScheme = glassScheme) {
     CompositionLocalProvider(LocalPlasmaColors provides colors) {
@@ -377,7 +341,7 @@ fun PlaylistDetailScreen(
                         }
                     }
                 },
-                windowInsets = WindowInsets(top = topBarInsetPx),
+                windowInsets = WindowInsets.statusBars.only(WindowInsetsSides.Top),
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 )
