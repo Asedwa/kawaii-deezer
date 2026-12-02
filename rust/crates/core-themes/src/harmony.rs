@@ -79,7 +79,7 @@ pub fn argb_to_hsv(argb: u32) -> (f32, f32, f32) {
 
 /// Converts HSV to opaque ARGB, matching `android.graphics.Color.HSVToColor`.
 pub fn hsv_to_argb(h: f32, s: f32, v: f32) -> u32 {
-    let h = h.clamp(0.0, 360.0).rem_euclid(360.0);
+    let h = h.rem_euclid(360.0);
     let s = s.clamp(0.0, 1.0);
     let v = v.clamp(0.0, 1.0);
     let c = v * s;

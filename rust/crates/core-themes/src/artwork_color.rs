@@ -436,6 +436,9 @@ fn has_dark_edges(pixels: &[u32], width: usize, height: usize) -> bool {
     let mut n = 0.0;
     for idx in corners {
         if let Some(&px) = pixels.get(idx) {
+            if (px >> 24) < 0x80 {
+                continue;
+            }
             sum += argb_to_oklch(px).l;
             n += 1.0;
         }

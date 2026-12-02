@@ -170,6 +170,9 @@ static LAST_STYLE: AtomicU64 = AtomicU64::new(0);
 static LAST_HUE_BITS: AtomicU64 = AtomicU64::new(u64::MAX);
 
 fn pick_style(rng: &mut Rng, count: usize, offset: u64) -> usize {
+    if count <= 1 {
+        return 0;
+    }
     let last = LAST_STYLE.load(Ordering::Relaxed);
     let mut idx = rng.index(count);
     if last == offset + idx as u64 + 1 {

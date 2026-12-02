@@ -3054,6 +3054,11 @@ impl PlasmaWaveCore {
     pub fn save_user_custom_theme(&self, spec: FfiCustomThemeSpec) -> FfiResult<FfiTheme> {
         let core_spec = CustomThemeSpec::from(spec).normalized();
         let manifest = core_spec.to_manifest()?;
+        if !core_settings::is_valid_theme_id(&manifest.id) {
+            return Err(FfiError::OperationFailed {
+                reason: format!("invalid theme id '{}'", manifest.id),
+            });
+        }
         self.database
             .save_user_custom_theme(&core_spec, now_epoch_ms())?;
         self.theme_registry.register(manifest.clone())?;
@@ -4784,7 +4789,7 @@ pub fn custom_theme_from_artwork(
     let card = composite_over(background, palette.glass_surface_argb);
     let accent = readable_accent(accent_argb, background, card);
     let (text, _, _) = pick_foreground_pair(background, accent);
-    let trimmed = name.trim();
+    let trimmed = core_themes::truncate_utf8_bytes(name.trim(), 64).trim();
     FfiCustomThemeSpec {
         id: format!("{}{:x}", core_themes::ALBUM_THEME_ID_PREFIX, now_epoch_ms()),
         name: if trimmed.is_empty() {

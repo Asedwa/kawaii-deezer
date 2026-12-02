@@ -50,17 +50,40 @@ fn blend_hex(a: &str, b: &str, ratio: f32) -> String {
     format!("#{r:02X}{g:02X}{bl:02X}")
 }
 
+/// Truncates `s` to at most `max_bytes` UTF-8 bytes without splitting a character.
+pub fn truncate_utf8_bytes(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
 impl CustomThemeSpec {
     pub fn normalized(&self) -> Self {
-        let id = if self.id.trim().is_empty() || !self.id.contains('.') {
-            format!("custom.theme.{}", self.id.trim())
+        let raw_id: String = self
+            .id
+            .trim()
+            .to_ascii_lowercase()
+            .chars()
+            .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-'))
+            .take(120)
+            .collect();
+        let id = if raw_id.is_empty() {
+            "custom.theme.default".to_string()
+        } else if !raw_id.contains('.') {
+            format!("custom.theme.{raw_id}")
         } else {
-            self.id.trim().to_string()
+            raw_id
         };
-        let name = if self.name.trim().is_empty() {
+        let trimmed_name = truncate_utf8_bytes(self.name.trim(), 64).trim();
+        let name = if trimmed_name.is_empty() {
             "Özel Tema".to_string()
         } else {
-            self.name.trim().to_string()
+            trimmed_name.to_string()
         };
         Self {
             id,

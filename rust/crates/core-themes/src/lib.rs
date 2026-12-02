@@ -20,7 +20,7 @@ pub use harmony::{
 };
 
 pub use manifest::{
-    ColorTokens, CustomThemeSpec, ElevationTokens, MotionTokens, ShapeTokens, SpacingTokens,
-    ThemeManifest, TypographyTokens, ALBUM_THEME_ID_PREFIX, CURRENT_SCHEMA_VERSION,
+    truncate_utf8_bytes, ColorTokens, CustomThemeSpec, ElevationTokens, MotionTokens, ShapeTokens,
+    SpacingTokens, ThemeManifest, TypographyTokens, ALBUM_THEME_ID_PREFIX, CURRENT_SCHEMA_VERSION,
 };
 pub use registry::{ThemeRegistry, DEFAULT_THEME_ID};
