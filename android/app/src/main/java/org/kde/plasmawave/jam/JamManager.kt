@@ -280,10 +280,22 @@ class JamManager(
         val code = generateJamCode()
         val localIp = findLocalIpv4Address() ?: "127.0.0.1"
 
+        // Set HOST state synchronously BEFORE starting relay/server coroutines so
+        // connectHostRelay never sees mode == NONE or an empty jamCode.
+        _state.value = _state.value.copy(
+            mode = JamMode.HOST,
+            jamCode = code,
+            hostAddress = "$localIp:...",
+            hostName = cleanHostName,
+            participants = listOf("$cleanHostName (Ev Sahibi)"),
+            statusMessage = "Jam başlatıldı! Kod: $code",
+            errorMessage = null
+        )
+
         // 1. Start global Internet Relay (MQTT) so anyone on any network can join with the code
         startHostRelay(code)
 
-        // 2. Start local LAN HTTP + NSD discovery for same-Wi-Fi 1-tap join & web browser
+        // 2. Start local LAN HTTP + NSD discovery for same-Wi-Fi & web browser
         serverJob = scope.launch {
             try {
                 val socket = ServerSocket(0)
@@ -291,15 +303,7 @@ class JamManager(
                 val port = socket.localPort
                 val address = "$localIp:$port"
 
-                _state.value = _state.value.copy(
-                    mode = JamMode.HOST,
-                    jamCode = code,
-                    hostAddress = address,
-                    hostName = cleanHostName,
-                    participants = listOf("$cleanHostName (Ev Sahibi)"),
-                    statusMessage = "Jam başlatıldı! Kod: $code",
-                    errorMessage = null
-                )
+                _state.value = _state.value.copy(hostAddress = address)
 
                 registerNsdService(code, port)
 
@@ -324,13 +328,6 @@ class JamManager(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Host server error", e)
-                _state.value = _state.value.copy(
-                    mode = JamMode.HOST,
-                    jamCode = code,
-                    hostName = cleanHostName,
-                    participants = listOf("$cleanHostName (Ev Sahibi)"),
-                    statusMessage = "Jam başlatıldı! Kod: $code"
-                )
             }
         }
     }
@@ -551,6 +548,11 @@ class JamManager(
 
                 guestHeartbeatJob?.cancel()
                 guestHeartbeatJob = scope.launch {
+                    delay(2000L)
+                    if (!receivedFirstState && _state.value.mode == JamMode.GUEST && isRelayGuest) {
+                        // Retry join once in case broker subscription completed right after first join.
+                        publishGuestCommand(joinMsg)
+                    }
                     delay(4500L)
                     if (!receivedFirstState && _state.value.mode == JamMode.GUEST && isRelayGuest) {
                         _state.value = _state.value.copy(
@@ -633,15 +635,29 @@ class JamManager(
         val wasHost = _state.value.mode == JamMode.HOST
         val oldCode = _state.value.jamCode
         relaySession++
-        if (wasHost && oldCode.isNotBlank()) {
-            publishRelay(JamRelayChannel.STATE, JSONObject().put("ended", true).toString(), retain = true)
+        val cipher = relayCipher
+        val finalTopic: String?
+        val finalPayload: String?
+        if (wasHost && oldCode.isNotBlank() && cipher != null) {
+            val endedJson = JSONObject().put("ended", true).toString()
+            finalPayload = runCatching {
+                cipher.seal(JamRelayChannel.STATE, endedJson, System.currentTimeMillis().toULong())
+            }.getOrNull()
+            finalTopic = if (finalPayload != null) cipher.topic(JamRelayChannel.STATE) else null
+        } else {
+            finalTopic = null
+            finalPayload = null
         }
         relayCipher = null
         relayPublishJob?.cancel()
         relayPublishJob = null
         guestHeartbeatJob?.cancel()
         guestHeartbeatJob = null
-        mqttClient?.disconnect()
+        mqttClient?.disconnect(
+            finalTopic = finalTopic,
+            finalPayload = finalPayload,
+            finalRetain = true
+        )
         mqttClient = null
         isRelayGuest = false
 

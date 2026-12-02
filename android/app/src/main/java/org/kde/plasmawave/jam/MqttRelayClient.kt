@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -60,11 +61,18 @@ class MqttRelayClient(
         }
     }
 
+    private sealed interface WriteOp {
+        data class Subscribe(val topicFilter: String) : WriteOp
+        data class Publish(val topic: String, val payload: String, val retain: Boolean) : WriteOp
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var socket: Socket? = null
-    private var output: OutputStream? = null
+    @Volatile private var socket: Socket? = null
+    @Volatile private var output: OutputStream? = null
     private var readerJob: Job? = null
     private var pingJob: Job? = null
+    private var writerJob: Job? = null
+    private val writeQueue = Channel<WriteOp>(Channel.UNLIMITED)
     private val writeLock = Any()
     @Volatile var isConnected: Boolean = false
         private set
@@ -139,64 +147,64 @@ class MqttRelayClient(
     }
 
     fun subscribe(topicFilter: String) {
-        scope.launch {
-            try {
-                val out = output ?: return@launch
-                val topicBytes = topicFilter.toByteArray(Charsets.UTF_8)
-                val body = ByteArrayOutputStream().apply {
-                    // Packet Identifier = 1
-                    write(0x00)
-                    write(0x01)
-                    // Topic filter
-                    write((topicBytes.size shr 8) and 0xFF)
-                    write(topicBytes.size and 0xFF)
-                    write(topicBytes)
-                    // QoS 0
-                    write(0x00)
-                }.toByteArray()
-
-                synchronized(writeLock) {
-                    out.write(0x82)
-                    writeRemainingLength(out, body.size)
-                    out.write(body)
-                    out.flush()
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Subscribe failed: ${e.message}")
-            }
-        }
+        writeQueue.trySend(WriteOp.Subscribe(topicFilter))
     }
 
     fun publish(topic: String, payload: String, retain: Boolean = false) {
-        scope.launch {
-            try {
-                val out = output ?: return@launch
-                val topicBytes = topic.toByteArray(Charsets.UTF_8)
-                val payloadBytes = payload.toByteArray(Charsets.UTF_8)
-                val body = ByteArrayOutputStream().apply {
-                    write((topicBytes.size shr 8) and 0xFF)
-                    write(topicBytes.size and 0xFF)
-                    write(topicBytes)
-                    write(payloadBytes)
-                }.toByteArray()
+        writeQueue.trySend(WriteOp.Publish(topic, payload, retain))
+    }
 
-                val headerByte = if (retain) 0x31 else 0x30
-                synchronized(writeLock) {
-                    out.write(headerByte)
-                    writeRemainingLength(out, body.size)
-                    out.write(body)
-                    out.flush()
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Publish failed: ${e.message}")
-            }
+    private fun writeSubscribePacket(out: OutputStream, topicFilter: String) {
+        val topicBytes = topicFilter.toByteArray(Charsets.UTF_8)
+        val body = ByteArrayOutputStream().apply {
+            // Packet Identifier = 1
+            write(0x00)
+            write(0x01)
+            // Topic filter
+            write((topicBytes.size shr 8) and 0xFF)
+            write(topicBytes.size and 0xFF)
+            write(topicBytes)
+            // QoS 0
+            write(0x00)
+        }.toByteArray()
+
+        synchronized(writeLock) {
+            out.write(0x82)
+            writeRemainingLength(out, body.size)
+            out.write(body)
+            out.flush()
         }
     }
 
-    fun disconnect() {
+    private fun writePublishPacket(out: OutputStream, topic: String, payload: String, retain: Boolean) {
+        val topicBytes = topic.toByteArray(Charsets.UTF_8)
+        val payloadBytes = payload.toByteArray(Charsets.UTF_8)
+        val body = ByteArrayOutputStream().apply {
+            write((topicBytes.size shr 8) and 0xFF)
+            write(topicBytes.size and 0xFF)
+            write(topicBytes)
+            write(payloadBytes)
+        }.toByteArray()
+
+        val headerByte = if (retain) 0x31 else 0x30
+        synchronized(writeLock) {
+            out.write(headerByte)
+            writeRemainingLength(out, body.size)
+            out.write(body)
+            out.flush()
+        }
+    }
+
+    fun disconnect(
+        finalTopic: String? = null,
+        finalPayload: String? = null,
+        finalRetain: Boolean = false
+    ) {
         isConnected = false
         readerJob?.cancel()
         pingJob?.cancel()
+        writerJob?.cancel()
+        writeQueue.close()
         val oldOutput = output
         val oldSocket = socket
         output = null
@@ -206,6 +214,9 @@ class MqttRelayClient(
             CoroutineScope(Dispatchers.IO).launch {
                 runCatching {
                     oldOutput?.let { out ->
+                        if (finalTopic != null && finalPayload != null) {
+                            writePublishPacket(out, finalTopic, finalPayload, finalRetain)
+                        }
                         synchronized(writeLock) {
                             out.write(0xE0)
                             out.write(0x00)
@@ -219,6 +230,20 @@ class MqttRelayClient(
     }
 
     private fun startLoops(inp: DataInputStream) {
+        writerJob = scope.launch {
+            for (op in writeQueue) {
+                val out = output ?: break
+                try {
+                    when (op) {
+                        is WriteOp.Subscribe -> writeSubscribePacket(out, op.topicFilter)
+                        is WriteOp.Publish -> writePublishPacket(out, op.topic, op.payload, op.retain)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Write op failed: ${e.message}")
+                }
+            }
+        }
+
         pingJob = scope.launch {
             while (isActive && isConnected) {
                 delay(20_000)
