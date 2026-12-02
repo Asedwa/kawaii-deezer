@@ -8,6 +8,7 @@ import org.kde.plasmawave.ui.components.DockBottomBar
 import org.kde.plasmawave.ui.components.PillBottomBar
 import org.kde.plasmawave.ui.components.CenterBottomBar
 import org.kde.plasmawave.ui.components.LocalBottomBarPadding
+import org.kde.plasmawave.ui.components.LocalHostTopPadding
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -400,7 +401,9 @@ class MainActivity : ComponentActivity() {
                         ) { padding ->
                             if (navBarStyle == NavBarStyle.CLASSIC) {
                                 Box(Modifier.fillMaxSize().padding(padding)) {
-                                    contentArea()
+                                    CompositionLocalProvider(LocalHostTopPadding provides padding.calculateTopPadding()) {
+                                        contentArea()
+                                    }
                                 }
                             } else {
                                 // Floating bars are translucent: let content run behind them and
@@ -413,7 +416,10 @@ class MainActivity : ComponentActivity() {
                                         end = padding.calculateEndPadding(layoutDirection)
                                     )
                                 ) {
-                                    CompositionLocalProvider(LocalBottomBarPadding provides padding.calculateBottomPadding()) {
+                                    CompositionLocalProvider(
+                                        LocalBottomBarPadding provides padding.calculateBottomPadding(),
+                                        LocalHostTopPadding provides padding.calculateTopPadding()
+                                    ) {
                                         contentArea()
                                     }
                                 }

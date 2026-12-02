@@ -69,6 +69,13 @@ enum class NavBarStyle(val id: String, val title: String, val subtitle: String) 
  */
 val LocalBottomBarPadding = compositionLocalOf { 0.dp }
 
+/**
+ * Top padding the host already applies above the content area (the status bar in portrait, none
+ * in landscape). Screens that draw their own backdrop behind the status bar read this instead of
+ * measuring their window position, which lags a frame and follows transition transforms.
+ */
+val LocalHostTopPadding = compositionLocalOf { 0.dp }
+
 /** Trailing padding for a scroll container: [minimum], or enough to clear a floating bottom bar. */
 @Composable
 fun bottomBarClearance(minimum: Dp = 0.dp): Dp {
