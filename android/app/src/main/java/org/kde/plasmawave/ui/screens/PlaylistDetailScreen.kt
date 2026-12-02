@@ -1,7 +1,6 @@
 package org.kde.plasmawave.ui.screens
 
 import org.kde.plasmawave.ui.components.playlistCoverSharedElement
-import org.kde.plasmawave.ui.components.LocalHostTopPadding
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
@@ -17,7 +16,10 @@ import org.kde.plasmawave.ui.components.AmbientBackdropStyle
 import org.kde.plasmawave.ui.components.ArtworkGlassBackdrop
 import org.kde.plasmawave.ui.components.rememberArtworkGlassTheme
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -240,10 +242,8 @@ fun PlaylistDetailScreen(
     // status-bar inset that still overlaps this screen so the top bar is not pushed down twice.
     val density = LocalDensity.current
     val statusBarTopPx = WindowInsets.statusBars.getTop(density)
-    // Known during the first composition (no post-layout measurement), so the status-bar strip and
-    // top bar are already in place on the first frame and stay put while the enter transition scales.
-    val hostTopPx = with(density) { LocalHostTopPadding.current.roundToPx() }
-    val topBarInsetPx = (statusBarTopPx - hostTopPx).coerceAtLeast(0)
+    var screenTopPx by remember { mutableIntStateOf(0) }
+    val topBarInsetPx = (statusBarTopPx - screenTopPx).coerceAtLeast(0)
 
     // Same artwork-tinted glass as Now Playing. The glass base is always dark, so text colors
     // come from the Rust palette instead of the (possibly light) app theme.
@@ -307,7 +307,9 @@ fun PlaylistDetailScreen(
     }
 
     Box(
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { screenTopPx = it.positionInWindow().y.roundToInt() }
     ) {
     ArtworkGlassBackdrop(
         theme = glass,
@@ -320,7 +322,7 @@ fun PlaylistDetailScreen(
             // The host pads this screen below the status bar; grow the backdrop upward by that
             // part so the status-bar strip shows the same artwork tint instead of the app background.
             .layout { measurable, constraints ->
-                val extra = hostTopPx.coerceIn(0, statusBarTopPx)
+                val extra = screenTopPx.coerceIn(0, statusBarTopPx)
                 val height = constraints.maxHeight + extra
                 val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -extra) }
