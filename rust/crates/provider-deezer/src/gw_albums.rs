@@ -88,7 +88,8 @@ struct RawResults {
 
 #[derive(Deserialize)]
 struct RawTab {
-    albums: RawAlbums,
+    #[serde(default)]
+    albums: Option<RawAlbums>,
 }
 
 #[derive(Deserialize)]
@@ -103,18 +104,20 @@ struct RawAlbums {
 struct RawAlbum {
     #[serde(rename = "ALB_ID")]
     id: Value,
+    // Everything but the id is read leniently: gw may send null or a
+    // differently typed value, which must not fail the whole page.
     #[serde(rename = "ALB_TITLE", default)]
-    title: String,
+    title: Option<Value>,
     #[serde(rename = "ART_NAME", default)]
-    artist_name: String,
+    artist_name: Option<Value>,
     #[serde(rename = "ALB_PICTURE", default)]
-    picture: Option<String>,
+    picture: Option<Value>,
     #[serde(rename = "NUMBER_TRACK", default)]
     nb_tracks: Option<Value>,
     #[serde(rename = "PHYSICAL_RELEASE_DATE", default)]
-    release_date: Option<String>,
+    release_date: Option<Value>,
     #[serde(rename = "RECORD_TYPE", default)]
-    record_type: Option<String>,
+    record_type: Option<Value>,
 }
 
 /// Deezer gw encodes numbers as either JSON numbers or strings.
@@ -143,33 +146,38 @@ fn cover_url(hash: &str) -> Option<String> {
     Some(format!("{COVER_BASE}/{hash}/250x250-000000-80-0-0.jpg"))
 }
 
-fn non_empty(s: Option<String>) -> Option<String> {
-    s.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+/// Non-empty trimmed string from a JSON string; anything else is `None`.
+fn value_to_text(v: Option<&Value>) -> Option<String> {
+    match v? {
+        Value::String(s) => Some(s.trim().to_owned()).filter(|s| !s.is_empty()),
+        _ => None,
+    }
 }
 
 /// Parses the unwrapped `deezer.pageProfile` (albums tab) result.
 pub fn parse_favorite_albums(results_json: &str) -> DomainResult<GwAlbumPage> {
     let raw: RawResults = serde_json::from_str(results_json)
         .map_err(|e| DomainError::Provider(format!("unexpected gw album response: {e}")))?;
-    let albums = raw
-        .tab
-        .albums
-        .data
+    let (data, total) = match raw.tab.albums {
+        Some(a) => (a.data, a.total),
+        None => (Vec::new(), None),
+    };
+    let albums = data
         .into_iter()
         .filter_map(|a| {
             let id = value_to_id(&a.id)?;
             Some(GwAlbum {
                 id: format!("deezer:{id}"),
-                title: a.title,
-                artist_name: a.artist_name,
-                cover_url: a.picture.as_deref().and_then(cover_url),
-                release_date: non_empty(a.release_date),
+                title: value_to_text(a.title.as_ref()).unwrap_or_default(),
+                artist_name: value_to_text(a.artist_name.as_ref()).unwrap_or_default(),
+                cover_url: value_to_text(a.picture.as_ref()).and_then(|h| cover_url(&h)),
+                release_date: value_to_text(a.release_date.as_ref()),
                 nb_tracks: a.nb_tracks.as_ref().and_then(value_to_u32).unwrap_or(0),
-                record_type: non_empty(a.record_type),
+                record_type: value_to_text(a.record_type.as_ref()),
             })
         })
         .collect();
-    let total = raw.tab.albums.total.as_ref().and_then(value_to_u32);
+    let total = total.as_ref().and_then(value_to_u32);
     Ok(GwAlbumPage { albums, total })
 }
 
@@ -199,6 +207,32 @@ mod tests {
             a.cover_url.as_deref(),
             Some("https://e-cdns-images.dzcdn.net/images/cover/2e018122cb56986277102d2041a592c8/250x250-000000-80-0-0.jpg")
         );
+    }
+
+    #[test]
+    fn parse_favorite_albums_is_lenient_about_types() {
+        let json = r#"{"TAB":{"albums":{"data":[
+          {"ALB_ID": 7, "ALB_TITLE": null, "ART_NAME": "A", "NUMBER_TRACK": 9,
+           "RECORD_TYPE": 1},
+          {"ALB_ID": "8", "ALB_TITLE": "T", "RECORD_TYPE": "ep"},
+          {"ALB_ID": "9", "ALB_TITLE": "U"}
+        ], "total": "3"}}}"#;
+        let page = parse_favorite_albums(json).unwrap();
+        assert_eq!(page.total, Some(3));
+        assert_eq!(page.albums.len(), 3);
+        assert_eq!(page.albums[0].id, "deezer:7");
+        assert_eq!(page.albums[0].title, "");
+        assert_eq!(page.albums[0].nb_tracks, 9);
+        assert_eq!(page.albums[0].record_type, None);
+        assert_eq!(page.albums[1].record_type.as_deref(), Some("ep"));
+        assert_eq!(page.albums[2].record_type, None);
+    }
+
+    #[test]
+    fn parse_favorite_albums_missing_albums_is_empty_but_wrong_shape_errs() {
+        let page = parse_favorite_albums(r#"{"TAB":{}}"#).unwrap();
+        assert!(page.albums.is_empty());
+        assert!(parse_favorite_albums("{}").is_err());
     }
 
     #[test]
