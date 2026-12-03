@@ -4,6 +4,8 @@
 //! SQLite adapter. [`LibraryService`] contains the business rules (validation,
 //! favorite toggling, playlist editing) and is independent of storage.
 
+pub mod search;
+
 use std::sync::Arc;
 
 use core_domain::{

@@ -7,6 +7,7 @@ mod capability;
 mod error;
 mod ids;
 mod models;
+mod text;
 
 pub use capability::{Capability, CapabilitySet, CapabilityStatus};
 pub use error::{DomainError, DomainResult};
@@ -14,6 +15,7 @@ pub use ids::{PlaylistId, ProviderId, TrackId};
 pub use models::{
     Album, Artist, DataOrigin, Page, PageRequest, Playlist, PlaylistKind, Track, MAX_PAGE_SIZE,
 };
+pub use text::normalize_for_match;
 
 /// Business rule: maximum length of a user-entered playlist name.
 pub const MAX_PLAYLIST_NAME_LEN: usize = 120;

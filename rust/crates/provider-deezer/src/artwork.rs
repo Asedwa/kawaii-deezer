@@ -74,50 +74,7 @@ pub fn cache_key(title: &str, artist: Option<&str>) -> Option<String> {
 }
 
 pub fn normalize_for_match(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    let mut paren_depth: usize = 0;
-    let mut bracket_depth: usize = 0;
-    let mut last_was_space = true;
-
-    for ch in value.chars() {
-        match ch {
-            '(' => {
-                paren_depth += 1;
-                if !last_was_space {
-                    out.push(' ');
-                    last_was_space = true;
-                }
-            }
-            ')' => {
-                paren_depth = paren_depth.saturating_sub(1);
-            }
-            '[' => {
-                bracket_depth += 1;
-                if !last_was_space {
-                    out.push(' ');
-                    last_was_space = true;
-                }
-            }
-            ']' => {
-                bracket_depth = bracket_depth.saturating_sub(1);
-            }
-            _ if paren_depth > 0 || bracket_depth > 0 => {}
-            _ if ch.is_alphanumeric() => {
-                for lc in ch.to_lowercase() {
-                    out.push(lc);
-                }
-                last_was_space = false;
-            }
-            _ => {
-                if !last_was_space {
-                    out.push(' ');
-                    last_was_space = true;
-                }
-            }
-        }
-    }
-
-    out.trim().to_string()
+    core_domain::normalize_for_match(value)
 }
 
 pub fn artist_tokens_match(expected_norm: &str, candidate_norm: &str) -> bool {
