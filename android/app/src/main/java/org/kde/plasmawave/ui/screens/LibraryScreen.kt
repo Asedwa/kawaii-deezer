@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -94,7 +95,8 @@ fun LibraryScreen(
     viewModel: MainViewModel,
     onPlaylistClick: (FfiPlaylist) -> Unit,
     modifier: Modifier = Modifier,
-    onAlbumClick: (FfiAlbum) -> Unit = {}
+    onAlbumClick: (FfiAlbum) -> Unit = {},
+    onSavedAlbumsClick: () -> Unit = {}
 ) {
     val savedAlbums by viewModel.savedAlbums.collectAsState()
     val localPlaylists by viewModel.playlists.collectAsState()
@@ -633,7 +635,7 @@ fun LibraryScreen(
                     "lib_most_played" -> MostPlayedWidget(item, mostPlayedTracks, currentTrackId) { tracks, index ->
                         viewModel.playbackManager.playTrackList(tracks, index)
                     }
-                    "lib_saved_albums" -> SavedAlbumsBlock(savedAlbums, onAlbumClick)
+                    "lib_saved_albums" -> SavedAlbumsBlock(savedAlbums, onAlbumClick, onHeaderClick = {})
                     "lib_recent_playlists" -> RecentPlaylistsWidget(
                         item = item,
                         playlists = recentPlaylistRecords.mapNotNull { entriesById[it.playlistId]?.playlist },
@@ -889,7 +891,7 @@ fun LibraryScreen(
                             )
                         }
                         "lib_saved_albums" -> item(key = "library_saved_albums", span = fullSpan) {
-                            SavedAlbumsBlock(savedAlbums, onAlbumClick)
+                            SavedAlbumsBlock(savedAlbums, onAlbumClick, onHeaderClick = onSavedAlbumsClick)
                         }
                         "lib_playlists" -> {
                             if (nothingVisible) {
@@ -966,15 +968,33 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun SavedAlbumsBlock(albums: List<FfiAlbum>, onAlbumClick: (FfiAlbum) -> Unit) {
+private fun SavedAlbumsBlock(
+    albums: List<FfiAlbum>,
+    onAlbumClick: (FfiAlbum) -> Unit,
+    onHeaderClick: () -> Unit = {}
+) {
     val colors = LocalPlasmaColors.current
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onHeaderClick)
+                .padding(top = 10.dp, bottom = 6.dp)
+        ) {
             Text("Albümler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (albums.isNotEmpty()) {
                 Spacer(Modifier.width(8.dp))
                 Text("${albums.size}", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
             }
+            Spacer(Modifier.weight(1f))
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Tüm albümleri gör",
+                tint = colors.textSecondary,
+                modifier = Modifier.size(20.dp)
+            )
         }
         if (albums.isEmpty()) {
             Text(

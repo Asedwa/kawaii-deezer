@@ -92,13 +92,14 @@ sealed class SubScreen {
     data object ModManager : SubScreen()
     data object Downloads : SubScreen()
     data object Stats : SubScreen()
+    data object SavedAlbums : SubScreen()
     class ArtistDetail(val artistId: String, val seed: FfiArtist?) : SubScreen()
     class AlbumDetail(val album: FfiAlbum) : SubScreen()
 }
 
-/** Artist and album pages can open each other; only these two kinds share the back stack. */
+/** Saved albums, artist, and album pages share the detail back stack. */
 private val SubScreen.isDetail: Boolean
-    get() = this is SubScreen.ArtistDetail || this is SubScreen.AlbumDetail
+    get() = this is SubScreen.SavedAlbums || this is SubScreen.ArtistDetail || this is SubScreen.AlbumDetail
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -305,6 +306,11 @@ class MainActivity : ComponentActivity() {
                                         SubScreen.ModManager -> ModManagerScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
                                         SubScreen.Downloads -> DownloadsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
                                         SubScreen.Stats -> StatsScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
+                                        SubScreen.SavedAlbums -> SavedAlbumsScreen(
+                                            viewModel = viewModel,
+                                            onBack = popSubScreen,
+                                            onAlbumClick = { openDetail(SubScreen.AlbumDetail(it)) }
+                                        )
                                         SubScreen.None -> tabStateHolder.SaveableStateProvider(currentScreen.title) {
                                             when (currentScreen) {
                                                 Screen.Home -> HomeScreen(
@@ -315,7 +321,8 @@ class MainActivity : ComponentActivity() {
                                                 Screen.Library -> LibraryScreen(
                                                     viewModel,
                                                     onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
-                                                    onAlbumClick = { openDetail(SubScreen.AlbumDetail(it)) }
+                                                    onAlbumClick = { openDetail(SubScreen.AlbumDetail(it)) },
+                                                    onSavedAlbumsClick = { openDetail(SubScreen.SavedAlbums) }
                                                 )
                                                 Screen.Search -> SearchScreen(
                                                     viewModel,
@@ -362,7 +369,7 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(8.dp))
                                 listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                     NavigationRailItem(
-                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
+                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail || currentSubScreen is SubScreen.SavedAlbums),
                                         onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None },
                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
                                         label = { Text(screen.title, maxLines = 1) },
@@ -403,7 +410,7 @@ class MainActivity : ComponentActivity() {
                                 fun destination(screen: Screen) = NavBarDestination(
                                     label = screen.title,
                                     icon = screen.icon,
-                                    selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
+                                    selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail || currentSubScreen is SubScreen.SavedAlbums),
                                     onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None }
                                 )
                                 val floatingMiniPlayer: (@Composable () -> Unit)? =
@@ -450,7 +457,7 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                                     NavigationBarItem(
-                                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
+                                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail || currentSubScreen is SubScreen.SavedAlbums),
                                                         onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None },
                                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
                                                         label = { Text(screen.title, maxLines = 1) },
