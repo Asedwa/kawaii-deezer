@@ -312,7 +312,12 @@ class MainActivity : ComponentActivity() {
                                                     onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
                                                 )
                                                 Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
-                                                Screen.Search -> SearchScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                                Screen.Search -> SearchScreen(
+                                                    viewModel,
+                                                    onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
+                                                    onArtistClick = { openDetail(SubScreen.ArtistDetail(it.id, it)) },
+                                                    onAlbumClick = { openDetail(SubScreen.AlbumDetail(it)) }
+                                                )
                                                 Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
                                                 Screen.Settings -> SettingsScreen(
                                                     viewModel,
