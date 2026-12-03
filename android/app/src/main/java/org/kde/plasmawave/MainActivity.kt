@@ -70,6 +70,8 @@ import org.kde.plasmawave.ui.components.SongLongPressBottomSheet
 import org.kde.plasmawave.ui.components.UpdateDialog
 import org.kde.plasmawave.ui.components.rememberFullPlayerSheetController
 import org.kde.plasmawave.ui.screens.*
+import uniffi.plasmawave_core.FfiAlbum
+import uniffi.plasmawave_core.FfiArtist
 import uniffi.plasmawave_core.FfiPlaylist
 import uniffi.plasmawave_core.FfiTrack
 
@@ -90,7 +92,13 @@ sealed class SubScreen {
     data object ModManager : SubScreen()
     data object Downloads : SubScreen()
     data object Stats : SubScreen()
+    class ArtistDetail(val artistId: String, val seed: FfiArtist?) : SubScreen()
+    class AlbumDetail(val album: FfiAlbum) : SubScreen()
 }
+
+/** Artist and album pages can open each other; only these two kinds share the back stack. */
+private val SubScreen.isDetail: Boolean
+    get() = this is SubScreen.ArtistDetail || this is SubScreen.AlbumDetail
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -166,6 +174,38 @@ class MainActivity : ComponentActivity() {
 
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
             var currentSubScreen by remember { mutableStateOf<SubScreen>(SubScreen.None) }
+            // Earlier artist/album pages behind the current one; empty unless a detail page is showing.
+            val detailStack = remember { mutableStateListOf<SubScreen>() }
+            // Identity of the last screen reached by popping, so the transition plays as "back".
+            val lastPoppedDetail = remember { arrayOfNulls<SubScreen>(1) }
+            val navScope = rememberCoroutineScope()
+            var resolveJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+            val openDetail: (SubScreen) -> Unit = { target ->
+                if (currentSubScreen.isDetail) detailStack.add(currentSubScreen) else detailStack.clear()
+                currentSubScreen = target
+            }
+            val popSubScreen: () -> Unit = {
+                val previous = if (currentSubScreen.isDetail) detailStack.removeLastOrNull() else null
+                lastPoppedDetail[0] = previous
+                currentSubScreen = previous ?: SubScreen.None
+            }
+            val openArtistByName: (String) -> Unit = { artistName ->
+                resolveJob?.cancel()
+                resolveJob = navScope.launch {
+                    val artist = viewModel.resolveArtist(artistName)
+                    if (artist != null) {
+                        openDetail(SubScreen.ArtistDetail(artist.id, artist))
+                    } else {
+                        currentScreen = Screen.Search
+                        currentSubScreen = SubScreen.None
+                        viewModel.navigateToSearch(artistName, SearchCategory.ARTISTS)
+                    }
+                }
+            }
+            LaunchedEffect(currentSubScreen) {
+                // Leaving the artist/album pages for any other screen drops their history.
+                if (!currentSubScreen.isDetail) detailStack.clear()
+            }
             val externalSearchTrigger by viewModel.externalSearchTrigger.collectAsState()
             val tabStateHolder = rememberSaveableStateHolder()
             val fullPlayerController = rememberFullPlayerSheetController()
@@ -187,7 +227,7 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(highRefresh) { applyRefreshRate(highRefresh) }
             BackHandler(enabled = currentSubScreen != SubScreen.None && !fullPlayerController.isOpen) {
-                currentSubScreen = SubScreen.None
+                popSubScreen()
             }
             LaunchedEffect(statusMessage) {
                 statusMessage?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_SHORT).show(); viewModel.clearStatusMessage() }
@@ -220,11 +260,14 @@ class MainActivity : ComponentActivity() {
                             contentKey = { sub ->
                                 when (sub) {
                                     is SubScreen.PlaylistDetail -> "playlist:${sub.playlist.id}"
+                                    is SubScreen.ArtistDetail -> "artist:${sub.artistId}"
+                                    is SubScreen.AlbumDetail -> "album:${sub.album.id}"
                                     else -> sub::class
                                 }
                             },
-                            // Leaving a sub-screen for the tabs is "back"; anything else opens a screen.
-                            isForward = { _, to -> to != SubScreen.None }
+                            // Leaving a sub-screen for the tabs, or popping the detail stack, is "back";
+                            // anything else opens a screen.
+                            isForward = { _, to -> to != SubScreen.None && to !== lastPoppedDetail[0] }
                         ) { sub ->
                             when (sub) {
                                 is SubScreen.PlaylistDetail -> PlaylistDetailScreen(
@@ -235,6 +278,20 @@ class MainActivity : ComponentActivity() {
                                     ambientBackgroundEnabled = ambientBackgroundEnabled,
                                     ambientBackdropStyle = ambientBackdropStyle,
                                     backdropPaused = fullPlayerController.isFullyExpanded
+                                )
+                                is SubScreen.ArtistDetail -> ArtistScreen(
+                                    viewModel = viewModel,
+                                    artistId = sub.artistId,
+                                    seed = sub.seed,
+                                    onBack = popSubScreen,
+                                    onAlbumClick = { openDetail(SubScreen.AlbumDetail(it)) },
+                                    onArtistClick = { openDetail(SubScreen.ArtistDetail(it.id, it)) }
+                                )
+                                is SubScreen.AlbumDetail -> AlbumScreen(
+                                    viewModel = viewModel,
+                                    album = sub.album,
+                                    onBack = popSubScreen,
+                                    onArtistClick = openArtistByName
                                 )
                                 else -> Box(modifier = Modifier.fillMaxSize().padding(top = topPadding)) {
                                     when (sub) {
@@ -267,7 +324,9 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
                                         }
-                                        is SubScreen.PlaylistDetail -> Unit
+                                        is SubScreen.PlaylistDetail,
+                                        is SubScreen.ArtistDetail,
+                                        is SubScreen.AlbumDetail -> Unit
                                     }
                                 }
                             }
@@ -437,15 +496,21 @@ class MainActivity : ComponentActivity() {
                                 onShowSleepTimer = { showSleepTimerDialog = true },
                                 onArtistClick = { artistName ->
                                     fullPlayerController.close()
-                                    currentScreen = Screen.Search
-                                    currentSubScreen = SubScreen.None
-                                    viewModel.navigateToSearch(artistName, SearchCategory.ARTISTS)
+                                    openArtistByName(artistName)
                                 },
-                                onAlbumClick = { albumName, _ ->
+                                onAlbumClick = { albumName, artistName ->
                                     fullPlayerController.close()
-                                    currentScreen = Screen.Search
-                                    currentSubScreen = SubScreen.None
-                                    viewModel.navigateToSearch(albumName, SearchCategory.ALBUMS)
+                                    resolveJob?.cancel()
+                                    resolveJob = navScope.launch {
+                                        val album = viewModel.resolveAlbum(albumName, artistName)
+                                        if (album != null) {
+                                            openDetail(SubScreen.AlbumDetail(album))
+                                        } else {
+                                            currentScreen = Screen.Search
+                                            currentSubScreen = SubScreen.None
+                                            viewModel.navigateToSearch(albumName, SearchCategory.ALBUMS)
+                                        }
+                                    }
                                 }
                             )
                         }

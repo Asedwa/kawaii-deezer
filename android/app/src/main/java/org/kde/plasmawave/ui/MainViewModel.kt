@@ -3158,6 +3158,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         try { core.getDeezerAlbumTracks(albumId) } catch (e: Exception) { emptyList() }
     }
 
+    suspend fun getAlbumDetails(albumId: String): FfiAlbum? = withContext(Dispatchers.IO) {
+        try {
+            core.getDeezerAlbum(albumId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Album details failed: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
     suspend fun getArtistTopTracks(artistId: String): List<FfiTrack> = withContext(Dispatchers.IO) {
         try { core.getDeezerArtistTopTracks(artistId) } catch (e: Exception) { emptyList() }
     }
