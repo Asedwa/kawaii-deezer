@@ -5272,9 +5272,9 @@ mod tests {
         assert!(reset.iter().all(|i| i.instance_id != added_id));
 
         // Library layout, playlist appearance and recent playlists
-        assert_eq!(core.get_library_widget_catalog().len(), 9);
+        assert_eq!(core.get_library_widget_catalog().len(), 10);
         let lib = core.get_library_layout(false, true).unwrap();
-        assert_eq!(lib.len(), 4);
+        assert_eq!(lib.len(), 5);
         let lib = core
             .add_library_widget("lib_summary".into(), Some(0))
             .unwrap();

@@ -13,6 +13,8 @@ use super::home_layout::{
 use super::SettingsService;
 
 pub const LIBRARY_LAYOUT_KEY: &str = "ui.library_layout_v1";
+/// Marks that the saved-albums block was offered once to an existing layout.
+pub const LIBRARY_SAVED_ALBUMS_INSERTED_KEY: &str = "ui.library_saved_albums_inserted_v1";
 
 pub type LibraryWidgetItem = HomeWidgetItem;
 pub type LibraryWidgetCatalogEntry = HomeWidgetCatalogEntry;
@@ -24,6 +26,7 @@ pub fn canonical_library_widget_kind(raw: &str) -> Option<&'static str> {
         "lib_flow" => Some("lib_flow"),
         "lib_downloads" => Some("lib_downloads"),
         "lib_device_music" => Some("lib_device_music"),
+        "lib_saved_albums" => Some("lib_saved_albums"),
         "lib_playlists" => Some("lib_playlists"),
         "lib_summary" => Some("lib_summary"),
         "lib_favorites_shuffle" => Some("lib_favorites_shuffle"),
@@ -90,6 +93,16 @@ pub fn library_widget_catalog() -> Vec<LibraryWidgetCatalogEntry> {
             "Cihaz Müziği",
             "Telefondaki yerel müzik dosyaları",
             HomeWidgetStyle::Card,
+            1,
+            1,
+            1,
+        ),
+        entry(
+            "lib_saved_albums",
+            "block",
+            "Albümler",
+            "Kaydettiğin albümler; Deezer ile senkron",
+            HomeWidgetStyle::Minimal,
             1,
             1,
             1,
@@ -172,6 +185,7 @@ pub fn default_library_layout(flow_pinned: bool, downloads_pinned: bool) -> Vec<
         ("lib_flow", flow_pinned),
         ("lib_downloads", downloads_pinned),
         ("lib_device_music", true),
+        ("lib_saved_albums", true),
         ("lib_playlists", true),
     ] {
         if let Some(entry) = find_library_catalog(kind) {
@@ -204,7 +218,21 @@ impl SettingsService {
     ) -> DomainResult<Vec<LibraryWidgetItem>> {
         if let Some(raw) = self.store.get(LIBRARY_LAYOUT_KEY)? {
             if let Ok(parsed) = serde_json::from_str::<Vec<LibraryWidgetItem>>(&raw) {
-                return Ok(normalize_layout_items(parsed, find_library_catalog));
+                let mut layout = normalize_layout_items(parsed, find_library_catalog);
+                if self.store.get(LIBRARY_SAVED_ALBUMS_INSERTED_KEY)?.is_none() {
+                    if !layout.iter().any(|i| i.kind == "lib_saved_albums") {
+                        if let Some(entry) = find_library_catalog("lib_saved_albums") {
+                            let pos = layout
+                                .iter()
+                                .position(|i| i.kind == "lib_playlists")
+                                .unwrap_or(layout.len());
+                            insert_layout_widget(&mut layout, &entry, None, pos);
+                        }
+                        layout = self.save_library_layout_locked(layout)?;
+                    }
+                    self.store.set(LIBRARY_SAVED_ALBUMS_INSERTED_KEY, "1")?;
+                }
+                return Ok(layout);
             }
         }
         self.save_library_layout_locked(default_library_layout(flow_pinned, downloads_pinned))
@@ -324,12 +352,84 @@ mod tests {
                 "lib_flow",
                 "lib_downloads",
                 "lib_device_music",
+                "lib_saved_albums",
                 "lib_playlists"
             ]
         );
         assert!(!layout[0].enabled);
         assert!(layout[1].enabled);
-        assert_eq!(library_widget_catalog().len(), 9);
+        assert_eq!(library_widget_catalog().len(), 10);
+    }
+
+    #[test]
+    fn default_layout_contains_saved_albums_before_playlists() {
+        let layout = default_library_layout(true, true);
+        let albums = layout.iter().position(|i| i.kind == "lib_saved_albums");
+        let playlists = layout.iter().position(|i| i.kind == "lib_playlists");
+        assert!(albums.is_some());
+        assert_eq!(albums.map(|i| i + 1), playlists);
+    }
+
+    #[test]
+    fn saved_albums_inserted_once_into_existing_layout() {
+        let (svc, store) = make_service();
+        store
+            .set(
+                LIBRARY_LAYOUT_KEY,
+                r#"[{"instance_id":"d","kind":"lib_device_music","order":0},
+                    {"instance_id":"p","kind":"lib_playlists","order":1}]"#,
+            )
+            .unwrap();
+        let layout = svc.load_library_layout(true, true).unwrap();
+        assert_eq!(
+            kinds(&layout),
+            ["lib_device_music", "lib_saved_albums", "lib_playlists"]
+        );
+        assert_eq!(
+            store
+                .get(LIBRARY_SAVED_ALBUMS_INSERTED_KEY)
+                .unwrap()
+                .as_deref(),
+            Some("1")
+        );
+
+        let album_id = layout[1].instance_id.clone();
+        svc.remove_library_widget(&album_id).unwrap();
+        let again = svc.load_library_layout(true, true).unwrap();
+        assert_eq!(kinds(&again), ["lib_device_music", "lib_playlists"]);
+    }
+
+    #[test]
+    fn saved_albums_marker_written_when_block_already_present() {
+        let (svc, store) = make_service();
+        store
+            .set(
+                LIBRARY_LAYOUT_KEY,
+                r#"[{"instance_id":"a","kind":"lib_saved_albums","order":0}]"#,
+            )
+            .unwrap();
+        let layout = svc.load_library_layout(true, true).unwrap();
+        assert_eq!(kinds(&layout), ["lib_saved_albums"]);
+        assert_eq!(
+            store
+                .get(LIBRARY_SAVED_ALBUMS_INSERTED_KEY)
+                .unwrap()
+                .as_deref(),
+            Some("1")
+        );
+    }
+
+    #[test]
+    fn saved_albums_appended_when_no_playlists_block() {
+        let (svc, store) = make_service();
+        store
+            .set(
+                LIBRARY_LAYOUT_KEY,
+                r#"[{"instance_id":"s","kind":"lib_summary","order":0}]"#,
+            )
+            .unwrap();
+        let layout = svc.load_library_layout(true, true).unwrap();
+        assert_eq!(kinds(&layout), ["lib_summary", "lib_saved_albums"]);
     }
 
     #[test]
@@ -345,9 +445,12 @@ mod tests {
             )
             .unwrap();
         let layout = svc.load_library_layout(true, true).unwrap();
-        assert_eq!(kinds(&layout), ["lib_playlists", "lib_summary"]);
+        assert_eq!(
+            kinds(&layout),
+            ["lib_saved_albums", "lib_playlists", "lib_summary"]
+        );
         let orders: Vec<u32> = layout.iter().map(|i| i.order).collect();
-        assert_eq!(orders, [0, 1]);
+        assert_eq!(orders, [0, 1, 2]);
     }
 
     #[test]
@@ -389,6 +492,7 @@ mod tests {
                 "lib_flow",
                 "lib_downloads",
                 "lib_device_music",
+                "lib_saved_albums",
                 "lib_playlists"
             ]
         );
