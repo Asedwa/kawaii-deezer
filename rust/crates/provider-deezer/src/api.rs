@@ -137,6 +137,8 @@ pub struct DzAlbumSimple {
     pub nb_tracks: Option<u32>,
     #[serde(default)]
     pub artist: Option<DzArtist>,
+    #[serde(default)]
+    pub record_type: Option<String>,
 }
 
 impl DzAlbumSimple {
@@ -146,6 +148,7 @@ impl DzAlbumSimple {
             title: self.title,
             artist_name: self.artist.map(|a| a.name).unwrap_or_default(),
             cover_url: self.cover_medium,
+            record_type: self.record_type,
         }
     }
 }
@@ -186,6 +189,8 @@ pub struct DzAlbumDetail {
     pub artist: Option<DzArtist>,
     #[serde(default)]
     pub tracks: Option<DzList<DzTrack>>,
+    #[serde(default)]
+    pub record_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -410,7 +415,8 @@ impl DeezerClient {
         if token.is_empty() {
             return Err(DomainError::InvalidInput("empty access token".into()));
         }
-        self.get("/user/me", &[("access_token", token.to_owned())]).await
+        self.get("/user/me", &[("access_token", token.to_owned())])
+            .await
     }
 
     pub async fn get_my_favorites(
@@ -543,6 +549,30 @@ impl DeezerClient {
             .await?;
         let has_more = list.next.is_some();
         let items = list.data.into_iter().map(|a| a.into_album()).collect();
+        Ok(Page {
+            items,
+            offset: page.offset,
+            total: list.total,
+            has_more,
+        })
+    }
+
+    pub async fn get_artist_related(
+        &self,
+        artist_id: u64,
+        page: PageRequest,
+    ) -> DomainResult<Page<Artist>> {
+        let list: DzList<DzArtistDetail> = self
+            .get(
+                &format!("/artist/{artist_id}/related"),
+                &[
+                    ("index", page.offset.to_string()),
+                    ("limit", page.limit.to_string()),
+                ],
+            )
+            .await?;
+        let has_more = list.next.is_some();
+        let items = list.data.into_iter().map(|a| a.into_artist()).collect();
         Ok(Page {
             items,
             offset: page.offset,
@@ -813,5 +843,32 @@ mod tests {
         assert_eq!(a.id, 302127);
         assert_eq!(a.title, "Discovery");
         assert_eq!(a.artist.unwrap().name, "Daft Punk");
+    }
+
+    #[test]
+    fn album_simple_reads_record_type() {
+        let a: DzAlbumSimple =
+            serde_json::from_str(r#"{"id":1,"title":"x","record_type":"single"}"#).unwrap();
+        assert_eq!(a.into_album().record_type.as_deref(), Some("single"));
+    }
+
+    #[tokio::test]
+    async fn get_artist_related_maps_artists() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/artist/27/related"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(
+                r#"{"data":[{"id":5,"name":"Justice","picture_medium":"https://cdnt/p.jpg"}],"total":1}"#,
+            ))
+            .mount(&server)
+            .await;
+        let c = DeezerClient::with_base(&server.uri()).unwrap();
+        let page = c
+            .get_artist_related(27, PageRequest::default())
+            .await
+            .unwrap();
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.items[0].id, "deezer:5");
+        assert_eq!(page.items[0].name, "Justice");
     }
 }

@@ -28,6 +28,9 @@ pub struct Album {
     pub title: String,
     pub artist_name: String,
     pub cover_url: Option<String>,
+    /// Release kind reported by the provider: "album", "single", "ep", ...
+    #[serde(default)]
+    pub record_type: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

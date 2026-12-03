@@ -20,6 +20,7 @@
 pub mod api;
 pub mod artwork;
 mod config;
+pub mod gw_albums;
 mod oauth;
 mod provider;
 mod rate_limit;
