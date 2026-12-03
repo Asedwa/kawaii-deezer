@@ -311,7 +311,11 @@ class MainActivity : ComponentActivity() {
                                                     onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
                                                     onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
                                                 )
-                                                Screen.Library -> LibraryScreen(viewModel, onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) })
+                                                Screen.Library -> LibraryScreen(
+                                                    viewModel,
+                                                    onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
+                                                    onAlbumClick = { openDetail(SubScreen.AlbumDetail(it)) }
+                                                )
                                                 Screen.Search -> SearchScreen(
                                                     viewModel,
                                                     onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },

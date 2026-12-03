@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -81,6 +82,7 @@ import uniffi.plasmawave_core.FfiLibrarySortOrder
 import uniffi.plasmawave_core.FfiLibraryViewMode
 import uniffi.plasmawave_core.FfiPlaylistCardForm
 import uniffi.plasmawave_core.FfiPlaylistAppearance
+import uniffi.plasmawave_core.FfiAlbum
 import uniffi.plasmawave_core.FfiTrack
 
 private val LIBRARY_BLOCK_KINDS = setOf("lib_flow", "lib_downloads", "lib_device_music", "lib_playlists")
@@ -88,7 +90,13 @@ private val LIBRARY_BLOCK_KINDS = setOf("lib_flow", "lib_downloads", "lib_device
 private enum class PlaylistFilter(val label: String) { ALL("Tümü"), DEEZER("Deezer"), LOCAL("Bu cihaz"), PINNED("Sabitlenenler") }
 
 @Composable
-fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Unit, modifier: Modifier = Modifier) {
+fun LibraryScreen(
+    viewModel: MainViewModel,
+    onPlaylistClick: (FfiPlaylist) -> Unit,
+    modifier: Modifier = Modifier,
+    onAlbumClick: (FfiAlbum) -> Unit = {}
+) {
+    val savedAlbums by viewModel.savedAlbums.collectAsState()
     val localPlaylists by viewModel.playlists.collectAsState()
     val deezerPlaylists by viewModel.deezerPlaylists.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
@@ -625,6 +633,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                     "lib_most_played" -> MostPlayedWidget(item, mostPlayedTracks, currentTrackId) { tracks, index ->
                         viewModel.playbackManager.playTrackList(tracks, index)
                     }
+                    "lib_saved_albums" -> SavedAlbumsBlock(savedAlbums, onAlbumClick)
                     "lib_recent_playlists" -> RecentPlaylistsWidget(
                         item = item,
                         playlists = recentPlaylistRecords.mapNotNull { entriesById[it.playlistId]?.playlist },
@@ -879,6 +888,9 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
                                 showSubtitle = viewPrefs.showSubtitles
                             )
                         }
+                        "lib_saved_albums" -> item(key = "library_saved_albums", span = fullSpan) {
+                            SavedAlbumsBlock(savedAlbums, onAlbumClick)
+                        }
                         "lib_playlists" -> {
                             if (nothingVisible) {
                                 item(key = "library_empty_state", span = fullSpan) {
@@ -951,6 +963,45 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylistClick: (FfiPlaylist) -> Un
         } },
         confirmButton = { Button(onClick = { viewModel.createPlaylist(newName.trim(), createOnDeezer); newName = ""; showCreate = false }, enabled = newName.isNotBlank()) { Text("Oluştur") } },
         dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Vazgeç") } })
+}
+
+@Composable
+private fun SavedAlbumsBlock(albums: List<FfiAlbum>, onAlbumClick: (FfiAlbum) -> Unit) {
+    val colors = LocalPlasmaColors.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)) {
+            Text("Albümler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (albums.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Text("${albums.size}", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+            }
+        }
+        if (albums.isEmpty()) {
+            Text(
+                "Albüm sayfasındaki ♡ ile albümleri buraya kaydet",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(albums, key = { it.id }) { album ->
+                    Column(Modifier.width(120.dp).clickable { onAlbumClick(album) }) {
+                        ArtworkImage(
+                            url = album.coverUrl,
+                            modifier = Modifier.size(120.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            fallbackTitle = album.title,
+                            fallbackArtist = album.artistName
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(album.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(album.artistName, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
