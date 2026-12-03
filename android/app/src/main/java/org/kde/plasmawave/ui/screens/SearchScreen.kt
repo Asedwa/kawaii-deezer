@@ -79,7 +79,9 @@ fun SearchScreen(
     val externalTrigger by viewModel.externalSearchTrigger.collectAsState()
     val savedQuery by viewModel.searchQuery.collectAsState()
     var query by remember { mutableStateOf(externalTrigger?.first ?: savedQuery) }
-    val category by viewModel.searchCategory.collectAsState()
+    // Task 8 yeniden yazana kadar: ALL, eski ekranda TRACKS olarak gösterilir.
+    val rawCategory by viewModel.searchCategory.collectAsState()
+    val category = if (rawCategory == SearchCategory.ALL) SearchCategory.TRACKS else rawCategory
     val trackResults by viewModel.searchResults.collectAsState()
     val albumResults by viewModel.searchAlbums.collectAsState()
     val artistResults by viewModel.searchArtists.collectAsState()
@@ -139,7 +141,7 @@ fun SearchScreen(
             placeholder = {
                 Text(
                     when (category) {
-                        SearchCategory.TRACKS -> "Search songs & previews..."
+                        SearchCategory.ALL, SearchCategory.TRACKS -> "Search songs & previews..."
                         SearchCategory.ALBUMS -> "Search Deezer albums..."
                         SearchCategory.ARTISTS -> "Search Deezer artists..."
                         SearchCategory.PLAYLISTS -> "Search Deezer playlists..."
@@ -196,7 +198,7 @@ fun SearchScreen(
                     label = { Text(label) },
                     leadingIcon = {
                         val icon = when (cat) {
-                            SearchCategory.TRACKS -> Icons.Default.MusicNote
+                            SearchCategory.ALL, SearchCategory.TRACKS -> Icons.Default.MusicNote
                             SearchCategory.ALBUMS -> Icons.Default.Album
                             SearchCategory.ARTISTS -> Icons.Default.Person
                             SearchCategory.PLAYLISTS -> Icons.Default.Folder
@@ -232,7 +234,7 @@ fun SearchScreen(
             }
         } else {
             when (category) {
-                SearchCategory.TRACKS -> {
+                SearchCategory.ALL, SearchCategory.TRACKS -> {
                     if (trackResults.isEmpty()) {
                         EmptyResultBox(query, customColors)
                     } else {

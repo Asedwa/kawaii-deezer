@@ -314,6 +314,9 @@ internal class DeezerGateway(private val arl: String, private val transport: Tra
         return all
     }
 
+    /** Rust çekirdeği için ham gw çağrısı; açılmış `results` JSON metni döner. */
+    fun rawCall(method: String, bodyJson: String): String = callWithRefresh(method, JSONObject(bodyJson)).toString()
+
     private fun callWithRefresh(method: String, body: JSONObject): JSONObject {
         val usedToken = synchronized(authLock) { apiToken }
         return try {

@@ -78,6 +78,9 @@ import uniffi.plasmawave_core.FfiLibrarySortOrder
 import uniffi.plasmawave_core.FfiLibraryViewMode
 import uniffi.plasmawave_core.FfiLibraryViewPrefs
 import uniffi.plasmawave_core.FfiArtist
+import uniffi.plasmawave_core.FfiArtistProfile
+import uniffi.plasmawave_core.FfiException
+import uniffi.plasmawave_core.FfiSearchOverview
 import uniffi.plasmawave_core.FfiCustomThemeSpec
 import uniffi.plasmawave_core.FfiDeezerUser
 import uniffi.plasmawave_core.FfiDownloadTask
@@ -109,7 +112,7 @@ const val LOCAL_DOWNLOADS_ID = "local:downloaded_tracks"
 const val LOCAL_DEVICE_MUSIC_ID = "local:device_music"
 
 enum class SearchCategory {
-    TRACKS, ALBUMS, ARTISTS, PLAYLISTS
+    ALL, TRACKS, ALBUMS, ARTISTS, PLAYLISTS
 }
 
 data class TrackMenuContext(val playlist: FfiPlaylist, val originalIndex: Int)
@@ -1972,7 +1975,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _deezerFlow = MutableStateFlow<List<FfiTrack>>(emptyList())
     val deezerFlow: StateFlow<List<FfiTrack>> = _deezerFlow.asStateFlow()
 
-    private val _searchCategory = MutableStateFlow(SearchCategory.TRACKS)
+    private val _searchOverview = MutableStateFlow<FfiSearchOverview?>(null)
+    val searchOverview: StateFlow<FfiSearchOverview?> = _searchOverview.asStateFlow()
+
+    private val _savedAlbums = MutableStateFlow<List<FfiAlbum>>(emptyList())
+    val savedAlbums: StateFlow<List<FfiAlbum>> = _savedAlbums.asStateFlow()
+    private val _savedAlbumIds = MutableStateFlow<Set<String>>(emptySet())
+    val savedAlbumIds: StateFlow<Set<String>> = _savedAlbumIds.asStateFlow()
+
+    private val _recentSearches = MutableStateFlow<List<String>>(emptyList())
+    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
+
+    private val _searchCategory = MutableStateFlow(SearchCategory.ALL)
     val searchCategory: StateFlow<SearchCategory> = _searchCategory.asStateFlow()
 
     private val _searchAlbums = MutableStateFlow<List<FfiAlbum>>(emptyList())
@@ -2124,6 +2138,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         loadLibraryStateAsync()
+        viewModelScope.launch(Dispatchers.IO) {
+            reloadSavedAlbumsFromCache()
+            reloadRecentSearches()
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val tzOffset = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
             runCatching { core.setLocalTzOffsetMs(tzOffset) }
@@ -2684,7 +2702,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     android.webkit.CookieManager.getInstance().removeAllCookies(null)
                 }
                 loadDeezerLibrary(generation)
-                if (generation == deezerGeneration.get()) _statusMessage.value = "Deezer'a ${user.name} olarak giriş yapıldı"
+                if (generation == deezerGeneration.get()) {
+                    _statusMessage.value = "Deezer'a ${user.name} olarak giriş yapıldı"
+                    syncSavedAlbums()
+                }
             } catch (e: Exception) {
                 if (generation == deezerGeneration.get()) {
                     val message = "Deezer girişi başarısız: ${(e as? DeezerException)?.message ?: "Bağlantıyı kontrol et"}"
@@ -2712,6 +2733,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _deezerFavorites.value = emptyList()
         deezerFavoriteEntries = emptyList()
         _deezerFlow.value = emptyList()
+        applySavedAlbums(emptyList())
         synchronized(playlistCacheLock) { playlistTracksMemCache.remove(DEEZER_FAVORITES_ID) }
         playlistCachePrefs.edit().remove("deezer:playlists").apply()
         _statusMessage.value = "Deezer oturumu kapatıldı"
@@ -2736,6 +2758,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (user != null) {
                     _deezerUser.value = user
                     loadDeezerLibrary(generation)
+                    if (generation == deezerGeneration.get()) syncSavedAlbums()
                 } else {
                     _deezerUser.value = null
                     needsDeezerRefresh = false
@@ -2851,6 +2874,127 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun applySavedAlbums(albums: List<FfiAlbum>) {
+        _savedAlbums.value = albums
+        _savedAlbumIds.value = albums.mapTo(HashSet()) { it.id }
+    }
+
+    private fun reloadSavedAlbumsFromCache() {
+        try {
+            applySavedAlbums(core.getSavedAlbums())
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Saved albums cache read failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun reloadRecentSearches() {
+        try {
+            _recentSearches.value = core.getRecentSearches()
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Recent searches read failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    fun syncSavedAlbums() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                applySavedAlbums(core.syncSavedAlbums(deezerSession.gwTransport()))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Yalnızca tür loglanır; ileti çerez/token ayrıntısı taşıyabilir.
+                Log.w("MainViewModel", "Saved albums sync failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    fun toggleAlbumSaved(album: FfiAlbum) {
+        val nextSaved = album.id !in _savedAlbumIds.value
+        val previous = _savedAlbums.value
+        applySavedAlbums(
+            if (nextSaved) listOf(album) + previous.filterNot { it.id == album.id }
+            else previous.filterNot { it.id == album.id }
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                core.setAlbumSaved(album, nextSaved, deezerSession.gwTransport())
+                _statusMessage.value = if (nextSaved) "Kitaplığa eklendi" else "Kitaplıktan kaldırıldı"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reloadSavedAlbumsFromCache()
+                _statusMessage.value = if (e is FfiException.NotAuthenticated) {
+                    "Albüm kaydetmek için Deezer'a giriş yap"
+                } else {
+                    "Albüm kaydedilemedi"
+                }
+                Log.w("MainViewModel", "Album save failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    suspend fun getArtistProfile(artistId: String): FfiArtistProfile? = withContext(Dispatchers.IO) {
+        try {
+            core.getDeezerArtistProfile(artistId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Artist profile failed: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    suspend fun resolveArtist(name: String): FfiArtist? = withContext(Dispatchers.IO) {
+        try {
+            core.resolveDeezerArtistByName(name)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Artist resolve failed: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    suspend fun resolveAlbum(album: String, artist: String): FfiAlbum? = withContext(Dispatchers.IO) {
+        try {
+            core.resolveDeezerAlbumByName(album, artist)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Album resolve failed: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    fun commitRecentSearch(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try { core.addRecentSearch(q) } catch (e: Exception) {
+                Log.w("MainViewModel", "Recent search add failed: ${e.javaClass.simpleName}")
+            }
+            reloadRecentSearches()
+        }
+    }
+
+    fun removeRecentSearch(query: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try { core.removeRecentSearch(query) } catch (e: Exception) {
+                Log.w("MainViewModel", "Recent search remove failed: ${e.javaClass.simpleName}")
+            }
+            reloadRecentSearches()
+        }
+    }
+
+    fun clearRecentSearches() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try { core.clearRecentSearches() } catch (e: Exception) {
+                Log.w("MainViewModel", "Recent searches clear failed: ${e.javaClass.simpleName}")
+            }
+            reloadRecentSearches()
+        }
+    }
+
     fun setCategory(category: SearchCategory) {
         _searchCategory.value = category
     }
@@ -2865,23 +3009,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _searchAlbums.value = emptyList()
             _searchArtists.value = emptyList()
             _searchPlaylists.value = emptyList()
+            _searchOverview.value = null
             return
         }
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             if (!immediate) delay(250)
             try {
                 when (category) {
+                    SearchCategory.ALL -> {
+                        val overview = core.searchDeezerOverview(q)
+                        if (_searchQuery.value.trim() != q) return@launch
+                        _searchOverview.value = overview
+                    }
                     SearchCategory.TRACKS -> {
-                        _searchResults.value = core.searchAll(q)
+                        val res = core.searchAll(q)
+                        if (_searchQuery.value.trim() != q) return@launch
+                        _searchResults.value = res
                     }
                     SearchCategory.ALBUMS -> {
-                        _searchAlbums.value = core.searchDeezerAlbums(q)
+                        val res = core.searchDeezerAlbums(q)
+                        if (_searchQuery.value.trim() != q) return@launch
+                        _searchAlbums.value = res
                     }
                     SearchCategory.ARTISTS -> {
-                        _searchArtists.value = core.searchDeezerArtists(q)
+                        val res = core.searchDeezerArtists(q)
+                        if (_searchQuery.value.trim() != q) return@launch
+                        _searchArtists.value = res
                     }
                     SearchCategory.PLAYLISTS -> {
-                        _searchPlaylists.value = core.searchDeezerPlaylists(q)
+                        val res = core.searchDeezerPlaylists(q)
+                        if (_searchQuery.value.trim() != q) return@launch
+                        _searchPlaylists.value = res
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {

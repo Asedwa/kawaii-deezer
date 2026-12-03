@@ -11,7 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.CancellationException
+import uniffi.plasmawave_core.DeezerGwTransport
 import uniffi.plasmawave_core.FfiDeezerUser
+import uniffi.plasmawave_core.FfiException
 import uniffi.plasmawave_core.FfiPlaylist
 import uniffi.plasmawave_core.FfiTrack
 import org.kde.plasmawave.ui.PlaylistTrackEntry
@@ -135,6 +138,20 @@ class DeezerSession private constructor(context: Context) {
             .put("highQuality", account.highQuality)
             .toString()
         prefs.edit().putString("cached_account", json).apply()
+    }
+
+    /** Rust çekirdeğinin gw isteklerini oturum üzerinden yapması için taşıyıcı. */
+    fun gwTransport(): DeezerGwTransport = object : DeezerGwTransport {
+        override fun call(method: String, bodyJson: String): String {
+            try {
+                return activeGateway().rawCall(method, bodyJson)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Orijinal mesaj çerez/token ayrıntısı taşıyabilir; sabit mesaj kullanılır.
+                throw FfiException.OperationFailed(reason = "Deezer isteği başarısız oldu")
+            }
+        }
     }
 
     @Synchronized
