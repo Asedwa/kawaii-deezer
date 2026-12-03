@@ -44,7 +44,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 
 ---
 
-### Görev 1: provider-deezer — `record_type`, benzer sanatçılar, gw albüm yardımcıları
+### Task 1: provider-deezer — `record_type`, benzer sanatçılar, gw albüm yardımcıları
 
 **Files:**
 - Modify: `rust/crates/core-domain/src/models.rs:26-31`. `Album`'e `#[serde(default)] pub record_type: Option<String>` eklenir.
@@ -80,7 +80,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 - [ ] **Step 3: Uygula.** Kapak hash'inden URL üretilirken `artwork.rs`'de uygun bir yardımcı varsa o kullanılır, yoksa `gw_albums` içinde özel bir `fn` yazılır.
 - [ ] **Step 4: Kontrol.** `cd rust && cargo check -p core-domain -p provider-deezer` temiz olmalı. Onay varsa `cargo test -p provider-deezer gw_albums` ve `album_simple` geçmeli.
 
-### Görev 2: core-library — en iyi sonuç, isim eşleşmesi, diskografi ayrımı
+### Task 2: core-library — en iyi sonuç, isim eşleşmesi, diskografi ayrımı
 
 **Files:**
 - Create: `rust/crates/core-library/src/search.rs`. `lib.rs`'e `pub mod search;` eklenir.
@@ -107,7 +107,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 - [ ] **Step 2: Uygula.**
 - [ ] **Step 3: Kontrol.** `cargo check -p core-library` temiz olmalı. Onay varsa `cargo test -p core-library search` geçmeli.
 
-### Görev 3: core-storage — göç v9, kayıtlı albümler, son aramalar
+### Task 3: core-storage — göç v9, kayıtlı albümler, son aramalar
 
 **Files:**
 - Modify: `rust/crates/core-storage/src/db.rs`. v8 bloğunun ardından `if version < 9` bloğu eklenir; v8 ile aynı transaction ve hata deseni kullanılır.
@@ -150,7 +150,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 - [ ] **Step 2: Uygula.**
 - [ ] **Step 3: Kontrol.** `cargo check -p core-storage` temiz olmalı. Onay varsa `cargo test -p core-storage` geçmeli.
 
-### Görev 4: android-ffi — tipler, taşıyıcı, arama özeti, profil, kayıtlı albümler
+### Task 4: android-ffi — tipler, taşıyıcı, arama özeti, profil, kayıtlı albümler
 
 **Files:**
 - Modify: `rust/crates/android-ffi/src/lib.rs`.
@@ -219,7 +219,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 - [ ] **Step 3: Kontrol.** `cargo check -p android-ffi`, `cargo fmt --check` ve `cargo clippy -p android-ffi -p provider-deezer -p core-library -p core-storage -p core-domain -- -D warnings` temiz olmalı. Onay varsa `cargo test -p android-ffi saved_album overview` geçmeli.
 - [ ] **Step 4: Binding'leri yeniden üret** (Global Constraints'teki komutla). `git status` çıktısında yalnızca `plasmawave_core.kt` değişmiş olmalı.
 
-### Görev 5: core-settings — `lib_saved_albums` bloğu ve tek seferlik ekleme
+### Task 5: core-settings — `lib_saved_albums` bloğu ve tek seferlik ekleme
 
 **Files:**
 - Modify: `rust/crates/core-settings/src/library_layout.rs`.
@@ -241,7 +241,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 - [ ] **Step 2: Uygula.**
 - [ ] **Step 3: Kontrol.** `cargo check -p core-settings` temiz olmalı. Onay varsa `cargo test -p core-settings library_layout` geçmeli.
 
-### Görev 6: Kotlin köprüsü — taşıyıcı adaptörü ve ViewModel API'leri
+### Task 6: Kotlin köprüsü — taşıyıcı adaptörü ve ViewModel API'leri
 
 **Files:**
 - Modify: `android/app/src/main/java/org/kde/plasmawave/deezer/DeezerGateway.kt`. `fun rawCall(method: String, bodyJson: String): String = callWithRefresh(method, JSONObject(bodyJson)).toString()` eklenir.
@@ -270,7 +270,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 - [ ] **Step 1: Uygula.**
 - [ ] **Step 2: Kontrol.** `cd android && ./gradlew :app:compileDebugKotlin` başarılı olmalı.
 
-### Görev 7: Alt ekran yığını, sanatçı profili ve albüm sayfası
+### Task 7: Alt ekran yığını, sanatçı profili ve albüm sayfası
 
 **Files:**
 - Modify: `android/app/src/main/java/org/kde/plasmawave/MainActivity.kt`:
@@ -302,7 +302,7 @@ Deezer `gw-light` oturumu Kotlin'de kalır ve yalnızca bir UniFFI callback inte
 - [ ] **Step 1: Uygula.**
 - [ ] **Step 2: Kontrol.** `./gradlew :app:compileDebugKotlin` başarılı olmalı.
 
-### Görev 8: Yeni arama ekranı
+### Task 8: Yeni arama ekranı
 
 **Files:**
 - Modify (yeniden yazım): `android/app/src/main/java/org/kde/plasmawave/ui/screens/SearchScreen.kt`. Eski albüm ve sanatçı `ModalBottomSheet`'leri ile `autoOpenArtistForQuery` kaldırılır.
@@ -332,7 +332,7 @@ Ekran içeriği:
 - [ ] **Step 1: Uygula.**
 - [ ] **Step 2: Kontrol.** `./gradlew :app:compileDebugKotlin` başarılı olmalı.
 
-### Görev 9: Kitaplık bloğu, son doğrulama ve commit
+### Task 9: Kitaplık bloğu, son doğrulama ve commit
 
 **Files:**
 - Modify: `android/app/src/main/java/org/kde/plasmawave/ui/screens/LibraryScreen.kt`. `when (widget.kind)` (yaklaşık satır 801) ve edit-mode önizleme `when (item.kind)` (yaklaşık satır 611) dallarına `"lib_saved_albums"` eklenir.
