@@ -259,6 +259,8 @@ impl SettingsService {
         let serialized = serde_json::to_string(&normalized)
             .map_err(|e| DomainError::Internal(format!("library layout serialize error: {e}")))?;
         self.store.set(LIBRARY_LAYOUT_KEY, &serialized)?;
+        // Every persisted layout counts as "offered": a later removal must stay removed.
+        self.store.set(LIBRARY_SAVED_ALBUMS_INSERTED_KEY, "1")?;
         Ok(normalized)
     }
 
@@ -497,5 +499,36 @@ mod tests {
             ]
         );
         assert!(!reset[1].enabled);
+    }
+
+    #[test]
+    fn bulk_save_without_block_after_first_run_stays_removed() {
+        let (svc, store) = make_service();
+        let layout = svc.load_library_layout(true, true).unwrap();
+        let without: Vec<LibraryWidgetItem> = layout
+            .into_iter()
+            .filter(|i| i.kind != "lib_saved_albums")
+            .collect();
+        svc.save_library_layout(without).unwrap();
+        let reloaded = svc.load_library_layout(true, true).unwrap();
+        assert!(reloaded.iter().all(|i| i.kind != "lib_saved_albums"));
+        assert!(store
+            .get(LIBRARY_SAVED_ALBUMS_INSERTED_KEY)
+            .unwrap()
+            .is_some());
+    }
+
+    #[test]
+    fn reset_library_layout_then_remove_stays_removed() {
+        let (svc, _) = make_service();
+        let reset = svc.reset_library_layout(true, true).unwrap();
+        let id = reset
+            .iter()
+            .find(|i| i.kind == "lib_saved_albums")
+            .map(|i| i.instance_id.clone())
+            .unwrap();
+        svc.remove_library_widget(&id).unwrap();
+        let again = svc.load_library_layout(true, true).unwrap();
+        assert!(again.iter().all(|i| i.kind != "lib_saved_albums"));
     }
 }
