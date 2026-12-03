@@ -26,7 +26,8 @@ Migration status and change log. Rules: AGENTS.md section 13. Read only the sect
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
-- 2026-12-03 — Graphify code-only graph set up; AGENTS.md sections 0, 11-13 and STATUS.md added.
+- 2026-12-03 — Version 1.1.1.
+- 2026-12-03 — `9de6332` Graphify code-only graph set up; AGENTS.md sections 0, 11-13 and STATUS.md added.
 - 2026-12-03 — `6ee2ed8` graphify output kept out of git (`.gitignore`, `.graphifyignore`).
 - 2026-12-03 — `9447fca` Android: full-list screen for saved albums.
 - 2026-12-03 — `0bd4370` version 1.1.0.
