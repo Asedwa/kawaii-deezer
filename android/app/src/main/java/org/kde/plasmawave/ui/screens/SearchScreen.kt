@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -64,6 +66,7 @@ import org.kde.plasmawave.theme.LocalPlasmaColors
 import org.kde.plasmawave.theme.PlasmaCustomColors
 import org.kde.plasmawave.ui.MainViewModel
 import org.kde.plasmawave.ui.SearchCategory
+import org.kde.plasmawave.ui.SearchStatus
 import org.kde.plasmawave.ui.components.ArtworkImage
 import org.kde.plasmawave.ui.components.TrackListItem
 import org.kde.plasmawave.ui.components.bottomBarClearance
@@ -98,6 +101,7 @@ fun SearchScreen(
     var query by remember { mutableStateOf(externalTrigger?.first ?: savedQuery) }
     val category by viewModel.searchCategory.collectAsState()
     val overview by viewModel.searchOverview.collectAsState()
+    val status by viewModel.searchStatus.collectAsState()
     val trackResults by viewModel.searchResults.collectAsState()
     val albumResults by viewModel.searchAlbums.collectAsState()
     val artistResults by viewModel.searchArtists.collectAsState()
@@ -222,69 +226,134 @@ fun SearchScreen(
         }
         Spacer(modifier = Modifier.height(8.dp))
 
-        when (category) {
-            SearchCategory.ALL -> OverviewResults(
-                query = query,
-                overview = overview,
-                currentTrackId = currentTrackId,
-                customColors = customColors,
-                onSeeAll = selectCategory,
-                onPlay = playFrom,
-                onTrackMenu = { viewModel.openTrackMenu(it) },
-                onArtistClick = openArtist,
-                onAlbumClick = openAlbum,
-                onPlaylistClick = openPlaylist
-            )
-            SearchCategory.TRACKS -> ResultList(query, trackResults.isEmpty(), customColors) {
-                itemsIndexed(trackResults, key = { _, it -> it.id }) { index, track ->
-                    TrackListItem(
-                        track = track,
-                        isPlaying = currentTrackId == track.id,
-                        onClick = { playFrom(trackResults, index) },
-                        onLongClick = { viewModel.openTrackMenu(track) }
+        val hasResults = when (category) {
+            SearchCategory.ALL -> overview?.hasContent() == true
+            SearchCategory.TRACKS -> trackResults.isNotEmpty()
+            SearchCategory.ALBUMS -> albumResults.isNotEmpty()
+            SearchCategory.ARTISTS -> artistResults.isNotEmpty()
+            SearchCategory.PLAYLISTS -> playlistResults.isNotEmpty()
+        }
+        SearchStateGate(
+            status = status,
+            hasResults = hasResults,
+            query = query,
+            customColors = customColors,
+            onRetry = { viewModel.search(query, category, immediate = true) }
+        ) {
+            when (category) {
+                SearchCategory.ALL -> overview?.let { loaded ->
+                    OverviewResults(
+                        overview = loaded,
+                        currentTrackId = currentTrackId,
+                        customColors = customColors,
+                        onSeeAll = selectCategory,
+                        onPlay = playFrom,
+                        onTrackMenu = { viewModel.openTrackMenu(it) },
+                        onArtistClick = openArtist,
+                        onAlbumClick = openAlbum,
+                        onPlaylistClick = openPlaylist
                     )
                 }
-            }
-            SearchCategory.ALBUMS -> ResultList(query, albumResults.isEmpty(), customColors) {
-                items(albumResults, key = { it.id }) { album ->
-                    ResultRow(
-                        title = album.title,
-                        subtitle = "${album.artistName} · Albüm",
-                        imageUrl = album.coverUrl,
-                        fallback = Icons.Default.Album,
-                        circular = false,
-                        customColors = customColors,
-                        onClick = { openAlbum(album) }
-                    )
+                SearchCategory.TRACKS -> ResultList {
+                    itemsIndexed(trackResults, key = { _, it -> it.id }) { index, track ->
+                        TrackListItem(
+                            track = track,
+                            isPlaying = currentTrackId == track.id,
+                            onClick = { playFrom(trackResults, index) },
+                            onLongClick = { viewModel.openTrackMenu(track) }
+                        )
+                    }
                 }
-            }
-            SearchCategory.ARTISTS -> ResultList(query, artistResults.isEmpty(), customColors) {
-                items(artistResults, key = { it.id }) { artist ->
-                    ResultRow(
-                        title = artist.name,
-                        subtitle = "Sanatçı",
-                        imageUrl = artist.pictureUrl,
-                        fallback = Icons.Default.Person,
-                        circular = true,
-                        customColors = customColors,
-                        onClick = { openArtist(artist) }
-                    )
+                SearchCategory.ALBUMS -> ResultList {
+                    items(albumResults, key = { it.id }) { album ->
+                        ResultRow(
+                            title = album.title,
+                            subtitle = "${album.artistName} · Albüm",
+                            imageUrl = album.coverUrl,
+                            fallback = Icons.Default.Album,
+                            circular = false,
+                            customColors = customColors,
+                            onClick = { openAlbum(album) }
+                        )
+                    }
                 }
-            }
-            SearchCategory.PLAYLISTS -> ResultList(query, playlistResults.isEmpty(), customColors) {
-                items(playlistResults, key = { it.id }) { pl ->
-                    ResultRow(
-                        title = pl.name,
-                        subtitle = "${pl.trackCount} şarkı · Çalma listesi",
-                        imageUrl = pl.artworkUrl,
-                        fallback = Icons.Default.CloudQueue,
-                        circular = false,
-                        customColors = customColors,
-                        onClick = { openPlaylist(pl) }
-                    )
+                SearchCategory.ARTISTS -> ResultList {
+                    items(artistResults, key = { it.id }) { artist ->
+                        ResultRow(
+                            title = artist.name,
+                            subtitle = "Sanatçı",
+                            imageUrl = artist.pictureUrl,
+                            fallback = Icons.Default.Person,
+                            circular = true,
+                            customColors = customColors,
+                            onClick = { openArtist(artist) }
+                        )
+                    }
+                }
+                SearchCategory.PLAYLISTS -> ResultList {
+                    items(playlistResults, key = { it.id }) { pl ->
+                        ResultRow(
+                            title = pl.name,
+                            subtitle = "${pl.trackCount} şarkı · Çalma listesi",
+                            imageUrl = pl.artworkUrl,
+                            fallback = Icons.Default.CloudQueue,
+                            circular = false,
+                            customColors = customColors,
+                            onClick = { openPlaylist(pl) }
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+private fun FfiSearchOverview.hasContent(): Boolean =
+    topResult != null || tracks.isNotEmpty() || artists.isNotEmpty() ||
+        albums.isNotEmpty() || playlists.isNotEmpty()
+
+/**
+ * Chooses between results, a loading indicator, the error state and the no-results text.
+ * Previous results stay visible while a new search loads, with a thin progress bar on top.
+ */
+@Composable
+private fun SearchStateGate(
+    status: SearchStatus,
+    hasResults: Boolean,
+    query: String,
+    customColors: PlasmaCustomColors,
+    onRetry: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    when {
+        status == SearchStatus.ERROR -> Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Arama başarısız oldu. Bağlantını kontrol et.",
+                style = MaterialTheme.typography.bodyMedium.copy(color = customColors.textSecondary)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(onClick = onRetry) { Text("Tekrar dene") }
+        }
+        hasResults -> Column(modifier = Modifier.fillMaxSize()) {
+            if (status == SearchStatus.LOADING) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            content()
+        }
+        status == SearchStatus.LOADING -> Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 48.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+        }
+        else -> CenteredHint("\"$query\" için sonuç bulunamadı", customColors)
     }
 }
 
@@ -363,8 +432,7 @@ private fun RecentSearches(
 
 @Composable
 private fun OverviewResults(
-    query: String,
-    overview: FfiSearchOverview?,
+    overview: FfiSearchOverview,
     currentTrackId: String?,
     customColors: PlasmaCustomColors,
     onSeeAll: (SearchCategory) -> Unit,
@@ -374,24 +442,7 @@ private fun OverviewResults(
     onAlbumClick: (FfiAlbum) -> Unit,
     onPlaylistClick: (FfiPlaylist) -> Unit
 ) {
-    if (overview == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 48.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-        }
-        return
-    }
     val top = overview.topResult
-    val isEmpty = top == null && overview.tracks.isEmpty() && overview.artists.isEmpty() &&
-        overview.albums.isEmpty() && overview.playlists.isEmpty()
-    if (isEmpty) {
-        CenteredHint("\"$query\" için sonuç bulunamadı", customColors)
-        return
-    }
     val shownTracks = overview.tracks.take(OVERVIEW_TRACK_COUNT)
 
     LazyColumn(
@@ -619,15 +670,8 @@ private fun RowTile(
 
 @Composable
 private fun ResultList(
-    query: String,
-    isEmpty: Boolean,
-    customColors: PlasmaCustomColors,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
-    if (isEmpty) {
-        CenteredHint("\"$query\" için sonuç bulunamadı", customColors)
-        return
-    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = bottomBarClearance(16.dp)),

@@ -115,6 +115,9 @@ enum class SearchCategory {
     ALL, TRACKS, ALBUMS, ARTISTS, PLAYLISTS
 }
 
+/** UI state of the current search request. */
+enum class SearchStatus { IDLE, LOADING, LOADED, ERROR }
+
 data class TrackMenuContext(val playlist: FfiPlaylist, val originalIndex: Int)
 
 data class CustomThemeSpec(
@@ -1978,6 +1981,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _searchOverview = MutableStateFlow<FfiSearchOverview?>(null)
     val searchOverview: StateFlow<FfiSearchOverview?> = _searchOverview.asStateFlow()
 
+    private val _searchStatus = MutableStateFlow(SearchStatus.IDLE)
+    val searchStatus: StateFlow<SearchStatus> = _searchStatus.asStateFlow()
+
     private val _savedAlbums = MutableStateFlow<List<FfiAlbum>>(emptyList())
     val savedAlbums: StateFlow<List<FfiAlbum>> = _savedAlbums.asStateFlow()
     private val _savedAlbumIds = MutableStateFlow<Set<String>>(emptySet())
@@ -3010,8 +3016,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _searchArtists.value = emptyList()
             _searchPlaylists.value = emptyList()
             _searchOverview.value = null
+            _searchStatus.value = SearchStatus.IDLE
             return
         }
+        // Previous results stay visible while loading; the screen decides what to show.
+        _searchStatus.value = SearchStatus.LOADING
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             if (!immediate) delay(250)
             try {
@@ -3042,10 +3051,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _searchPlaylists.value = res
                     }
                 }
+                // A cancelled job (newer search started) must not override the newer status.
+                if (isActive) _searchStatus.value = SearchStatus.LOADED
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Search error", e)
+                if (isActive && _searchQuery.value.trim() == q) _searchStatus.value = SearchStatus.ERROR
             }
         }
     }
