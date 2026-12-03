@@ -654,6 +654,51 @@ internal open class UniffiForeignFutureStructVoid(
 internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
     fun callback(`callbackData`: Long,`result`: UniffiForeignFutureStructVoid.UniffiByValue,)
 }
+internal interface UniffiCallbackInterfaceDeezerGwTransportMethod0 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`method`: RustBuffer.ByValue,`bodyJson`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("call", "uniffiFree")
+internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
+    @JvmField internal var `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
+    @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+) : Structure() {
+    class UniffiByValue(
+        `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
+        `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+    ): UniffiVTableCallbackInterfaceDeezerGwTransport(`call`,`uniffiFree`,), Structure.ByValue
+
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceDeezerGwTransport) {
+        `call` = other.`call`
+        `uniffiFree` = other.`uniffiFree`
+    }
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1064,6 +1109,7 @@ internal interface UniffiLib : Library {
             .also { lib: UniffiLib ->
                 uniffiCheckContractApiVersion(lib)
                 uniffiCheckApiChecksums(lib)
+                uniffiCallbackInterfaceDeezerGwTransport.register(lib)
                 }
         }
         
@@ -1095,6 +1141,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_library_widget(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`insertAt`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_recent_search(`ptr`: Pointer,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_tracks_to_playlist(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_build_listening_stats_csv(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1118,6 +1166,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_playlist_appearance(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_playlist_membership_cache(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_recent_searches(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_resume_playback_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1164,6 +1214,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_deezer_artist(`ptr`: Pointer,`artistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_deezer_artist_albums(`ptr`: Pointer,`artistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_deezer_artist_profile(`ptr`: Pointer,`artistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_deezer_artist_top_tracks(`ptr`: Pointer,`artistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1231,9 +1283,13 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_recent_playlists(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_recent_searches(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_recent_tracks(`ptr`: Pointer,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_resume_playback_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_saved_albums(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_settings(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1251,6 +1307,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_ingest_local_tracks(`ptr`: Pointer,`inputs`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_is_album_saved(`ptr`: Pointer,`albumId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_is_favorite(`ptr`: Pointer,`trackIdStr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_is_trusted_update_url(`ptr`: Pointer,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1313,6 +1371,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_pinned_item(`ptr`: Pointer,`pinId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_recent_search(`ptr`: Pointer,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_track_by_id_from_playlist(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`trackId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_track_from_playlist(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`position`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -1333,6 +1393,10 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_resolve_artwork(`ptr`: Pointer,`title`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_resolve_deezer_album_by_name(`ptr`: Pointer,`album`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_resolve_deezer_artist_by_name(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_restore_home_layout(`ptr`: Pointer,`items`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_restore_library_layout(`ptr`: Pointer,`items`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1351,10 +1415,14 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_search_deezer_artists(`ptr`: Pointer,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_search_deezer_overview(`ptr`: Pointer,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_search_deezer_playlists(`ptr`: Pointer,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_search_deezer_tracks(`ptr`: Pointer,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_album_saved(`ptr`: Pointer,`album`: RustBuffer.ByValue,`saved`: Byte,`transport`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_cached_playlist_entries(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`entries`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_set_custom_accent_color(`ptr`: Pointer,`hexColor`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1391,6 +1459,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_sync_local_tracks(`ptr`: Pointer,`inputs`: RustBuffer.ByValue,`minDurationMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_sync_saved_albums(`ptr`: Pointer,`transport`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_toggle_favorite(`ptr`: Pointer,`track`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_toggle_pinned_item(`ptr`: Pointer,`item`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1400,6 +1470,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_update_settings(`ptr`: Pointer,`settings`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_upsert_listening_stats_batch(`ptr`: Pointer,`stats`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_plasmawave_core_fn_init_callback_vtable_deezergwtransport(`vtable`: UniffiVTableCallbackInterfaceDeezerGwTransport,
     ): Unit
     fun uniffi_plasmawave_core_fn_func_compute_adaptive_text_palette(`backgroundArgb`: Int,`cardArgb`: Int,`primaryArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1559,6 +1631,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_library_widget(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_recent_search(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_build_listening_stats_csv(
@@ -1582,6 +1656,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_playlist_appearance(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_playlist_membership_cache(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_recent_searches(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_resume_playback_state(
     ): Short
@@ -1628,6 +1704,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_deezer_artist(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_deezer_artist_albums(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_deezer_artist_profile(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_deezer_artist_top_tracks(
     ): Short
@@ -1695,9 +1773,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_playlists(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_searches(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_tracks(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_resume_playback_state(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_saved_albums(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_settings(
     ): Short
@@ -1714,6 +1796,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_import_user_data_json(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_ingest_local_tracks(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_is_album_saved(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_is_favorite(
     ): Short
@@ -1777,6 +1861,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_pinned_item(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_recent_search(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_track_by_id_from_playlist(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_track_from_playlist(
@@ -1797,6 +1883,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_artwork(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_deezer_album_by_name(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_deezer_artist_by_name(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_home_layout(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_library_layout(
@@ -1815,9 +1905,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_artists(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_overview(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_playlists(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_tracks(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_album_saved(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_set_cached_playlist_entries(
     ): Short
@@ -1855,6 +1949,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_local_tracks(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_saved_albums(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_toggle_favorite(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_toggle_pinned_item(
@@ -1868,6 +1964,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_constructor_jamrelaycipher_new(
     ): Short
     fun uniffi_plasmawave_core_checksum_constructor_plasmawavecore_new(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_deezergwtransport_call(
     ): Short
     fun ffi_plasmawave_core_uniffi_contract_version(
     ): Int
@@ -1928,6 +2026,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_library_widget() != 63971.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_recent_search() != 39896.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist() != 53916.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1962,6 +2063,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_playlist_membership_cache() != 47268.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_recent_searches() != 59578.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_resume_playback_state() != 23611.toShort()) {
@@ -2031,6 +2135,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_deezer_artist_albums() != 26210.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_deezer_artist_profile() != 19656.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_deezer_artist_top_tracks() != 60740.toShort()) {
@@ -2132,10 +2239,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_playlists() != 50136.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_searches() != 49068.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_recent_tracks() != 41761.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_resume_playback_state() != 53193.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_saved_albums() != 13560.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_settings() != 57774.toShort()) {
@@ -2160,6 +2273,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_ingest_local_tracks() != 1210.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_is_album_saved() != 56943.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_is_favorite() != 30678.toShort()) {
@@ -2255,6 +2371,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_pinned_item() != 8510.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_recent_search() != 50921.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_track_by_id_from_playlist() != 20245.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2285,6 +2404,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_artwork() != 28474.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_deezer_album_by_name() != 60442.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_resolve_deezer_artist_by_name() != 30378.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_restore_home_layout() != 35993.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2312,10 +2437,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_artists() != 34133.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_overview() != 33781.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_playlists() != 29083.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_search_deezer_tracks() != 18069.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_album_saved() != 26373.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_set_cached_playlist_entries() != 24193.toShort()) {
@@ -2372,6 +2503,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_local_tracks() != 27315.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_saved_albums() != 52871.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_toggle_favorite() != 63653.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2391,6 +2525,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_constructor_plasmawavecore_new() != 48804.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_deezergwtransport_call() != 42384.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -3104,6 +3241,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `addLibraryWidget`(`kind`: kotlin.String, `insertAt`: kotlin.UInt?): List<FfiHomeWidgetItem>
     
+    fun `addRecentSearch`(`query`: kotlin.String)
+    
     fun `addTracksToPlaylist`(`playlistId`: kotlin.String, `tracks`: List<FfiTrack>)
     
     fun `buildListeningStatsCsv`(): kotlin.String
@@ -3127,6 +3266,8 @@ public interface PlasmaWaveCoreInterface {
     fun `clearPlaylistAppearance`(`playlistId`: kotlin.String): List<FfiPlaylistAppearance>
     
     fun `clearPlaylistMembershipCache`(`playlistId`: kotlin.String)
+    
+    fun `clearRecentSearches`()
     
     fun `clearResumePlaybackState`()
     
@@ -3173,6 +3314,8 @@ public interface PlasmaWaveCoreInterface {
     fun `getDeezerArtist`(`artistId`: kotlin.String): FfiArtist
     
     fun `getDeezerArtistAlbums`(`artistId`: kotlin.String): List<FfiAlbum>
+    
+    fun `getDeezerArtistProfile`(`artistId`: kotlin.String): FfiArtistProfile
     
     fun `getDeezerArtistTopTracks`(`artistId`: kotlin.String): List<FfiTrack>
     
@@ -3240,9 +3383,13 @@ public interface PlasmaWaveCoreInterface {
     
     fun `getRecentPlaylists`(`limit`: kotlin.UInt): List<FfiRecentPlaylist>
     
+    fun `getRecentSearches`(): List<kotlin.String>
+    
     fun `getRecentTracks`(`limit`: kotlin.UInt): List<FfiTrack>
     
     fun `getResumePlaybackState`(): FfiResumePlaybackState?
+    
+    fun `getSavedAlbums`(): List<FfiAlbum>
     
     fun `getSettings`(): FfiSettings
     
@@ -3259,6 +3406,8 @@ public interface PlasmaWaveCoreInterface {
     fun `importUserDataJson`(`rawJson`: kotlin.String, `merge`: kotlin.Boolean): FfiImportBackupReport
     
     fun `ingestLocalTracks`(`inputs`: List<FfiLocalTrackInput>): kotlin.UInt
+    
+    fun `isAlbumSaved`(`albumId`: kotlin.String): kotlin.Boolean
     
     fun `isFavorite`(`trackIdStr`: kotlin.String): kotlin.Boolean
     
@@ -3325,6 +3474,8 @@ public interface PlasmaWaveCoreInterface {
     
     fun `removePinnedItem`(`pinId`: kotlin.String): List<FfiPinnedItem>
     
+    fun `removeRecentSearch`(`query`: kotlin.String)
+    
     fun `removeTrackByIdFromPlaylist`(`playlistId`: kotlin.String, `trackId`: kotlin.String): kotlin.Boolean
     
     fun `removeTrackFromPlaylist`(`playlistId`: kotlin.String, `position`: kotlin.UInt)
@@ -3345,6 +3496,10 @@ public interface PlasmaWaveCoreInterface {
     
     fun `resolveArtwork`(`title`: kotlin.String, `artist`: kotlin.String?): kotlin.String?
     
+    fun `resolveDeezerAlbumByName`(`album`: kotlin.String, `artist`: kotlin.String): FfiAlbum?
+    
+    fun `resolveDeezerArtistByName`(`name`: kotlin.String): FfiArtist?
+    
     fun `restoreHomeLayout`(`items`: List<FfiHomeWidgetItem>): List<FfiHomeWidgetItem>
     
     fun `restoreLibraryLayout`(`items`: List<FfiHomeWidgetItem>): List<FfiHomeWidgetItem>
@@ -3363,9 +3518,17 @@ public interface PlasmaWaveCoreInterface {
     
     fun `searchDeezerArtists`(`query`: kotlin.String): List<FfiArtist>
     
+    fun `searchDeezerOverview`(`query`: kotlin.String): FfiSearchOverview
+    
     fun `searchDeezerPlaylists`(`query`: kotlin.String): List<FfiPlaylist>
     
     fun `searchDeezerTracks`(`query`: kotlin.String): List<FfiTrack>
+    
+    /**
+     * Saves or unsaves `album` on Deezer. The local cache is written
+     * optimistically and restored when the gw call fails.
+     */
+    fun `setAlbumSaved`(`album`: FfiAlbum, `saved`: kotlin.Boolean, `transport`: DeezerGwTransport): kotlin.Boolean
     
     fun `setCachedPlaylistEntries`(`playlistId`: kotlin.String, `entries`: List<FfiPlaylistTrackEntry>)
     
@@ -3402,6 +3565,12 @@ public interface PlasmaWaveCoreInterface {
     fun `sortPlaylistTracks`(`entries`: List<FfiPlaylistTrackEntry>, `sort`: FfiPlaylistTrackSort): List<FfiPlaylistTrackEntry>
     
     fun `syncLocalTracks`(`inputs`: List<FfiLocalTrackInput>, `minDurationMs`: kotlin.ULong): FfiLocalSyncStats
+    
+    /**
+     * Replaces the saved-album cache with the user's Deezer favorites.
+     * On any page failure the cache is left untouched.
+     */
+    fun `syncSavedAlbums`(`transport`: DeezerGwTransport): List<FfiAlbum>
     
     fun `toggleFavorite`(`track`: FfiTrack): kotlin.Boolean
     
@@ -3528,6 +3697,18 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     )
     }
+    
+
+    
+    @Throws(FfiException::class)override fun `addRecentSearch`(`query`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_add_recent_search(
+        it, FfiConverterString.lower(`query`),_status)
+}
+    }
+    
     
 
     
@@ -3674,6 +3855,18 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_playlist_membership_cache(
         it, FfiConverterString.lower(`playlistId`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(FfiException::class)override fun `clearRecentSearches`()
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_recent_searches(
+        it, _status)
 }
     }
     
@@ -3962,6 +4155,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_deezer_artist_albums(
+        it, FfiConverterString.lower(`artistId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `getDeezerArtistProfile`(`artistId`: kotlin.String): FfiArtistProfile {
+            return FfiConverterTypeFfiArtistProfile.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_deezer_artist_profile(
         it, FfiConverterString.lower(`artistId`),_status)
 }
     }
@@ -4391,6 +4597,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `getRecentSearches`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_recent_searches(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `getRecentTracks`(`limit`: kotlin.UInt): List<FfiTrack> {
             return FfiConverterSequenceTypeFfiTrack.lift(
     callWithPointer {
@@ -4409,6 +4628,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_resume_playback_state(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `getSavedAlbums`(): List<FfiAlbum> {
+            return FfiConverterSequenceTypeFfiAlbum.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_saved_albums(
         it, _status)
 }
     }
@@ -4512,6 +4744,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_ingest_local_tracks(
         it, FfiConverterSequenceTypeFfiLocalTrackInput.lower(`inputs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `isAlbumSaved`(`albumId`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_is_album_saved(
+        it, FfiConverterString.lower(`albumId`),_status)
 }
     }
     )
@@ -4908,6 +5153,18 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `removeRecentSearch`(`query`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_remove_recent_search(
+        it, FfiConverterString.lower(`query`),_status)
+}
+    }
+    
+    
+
+    
     @Throws(FfiException::class)override fun `removeTrackByIdFromPlaylist`(`playlistId`: kotlin.String, `trackId`: kotlin.String): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
@@ -5035,6 +5292,32 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `resolveDeezerAlbumByName`(`album`: kotlin.String, `artist`: kotlin.String): FfiAlbum? {
+            return FfiConverterOptionalTypeFfiAlbum.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_resolve_deezer_album_by_name(
+        it, FfiConverterString.lower(`album`),FfiConverterString.lower(`artist`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(FfiException::class)override fun `resolveDeezerArtistByName`(`name`: kotlin.String): FfiArtist? {
+            return FfiConverterOptionalTypeFfiArtist.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_resolve_deezer_artist_by_name(
+        it, FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `restoreHomeLayout`(`items`: List<FfiHomeWidgetItem>): List<FfiHomeWidgetItem> {
             return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
     callWithPointer {
@@ -5151,6 +5434,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    @Throws(FfiException::class)override fun `searchDeezerOverview`(`query`: kotlin.String): FfiSearchOverview {
+            return FfiConverterTypeFfiSearchOverview.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_search_deezer_overview(
+        it, FfiConverterString.lower(`query`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `searchDeezerPlaylists`(`query`: kotlin.String): List<FfiPlaylist> {
             return FfiConverterSequenceTypeFfiPlaylist.lift(
     callWithPointer {
@@ -5170,6 +5466,23 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_search_deezer_tracks(
         it, FfiConverterString.lower(`query`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Saves or unsaves `album` on Deezer. The local cache is written
+     * optimistically and restored when the gw call fails.
+     */
+    @Throws(FfiException::class)override fun `setAlbumSaved`(`album`: FfiAlbum, `saved`: kotlin.Boolean, `transport`: DeezerGwTransport): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_set_album_saved(
+        it, FfiConverterTypeFfiAlbum.lower(`album`),FfiConverterBoolean.lower(`saved`),FfiConverterTypeDeezerGwTransport.lower(`transport`),_status)
 }
     }
     )
@@ -5401,6 +5714,23 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    /**
+     * Replaces the saved-album cache with the user's Deezer favorites.
+     * On any page failure the cache is left untouched.
+     */
+    @Throws(FfiException::class)override fun `syncSavedAlbums`(`transport`: DeezerGwTransport): List<FfiAlbum> {
+            return FfiConverterSequenceTypeFfiAlbum.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_sync_saved_albums(
+        it, FfiConverterTypeDeezerGwTransport.lower(`transport`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `toggleFavorite`(`track`: FfiTrack): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
@@ -5555,7 +5885,11 @@ data class FfiAlbum (
     var `artistName`: kotlin.String, 
     var `coverUrl`: kotlin.String?, 
     var `releaseDate`: kotlin.String?, 
-    var `nbTracks`: kotlin.UInt
+    var `nbTracks`: kotlin.UInt, 
+    /**
+     * Release kind reported by Deezer: "album", "single", "ep", ...
+     */
+    var `recordType`: kotlin.String?
 ) {
     
     companion object
@@ -5573,6 +5907,7 @@ public object FfiConverterTypeFfiAlbum: FfiConverterRustBuffer<FfiAlbum> {
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -5582,7 +5917,8 @@ public object FfiConverterTypeFfiAlbum: FfiConverterRustBuffer<FfiAlbum> {
             FfiConverterString.allocationSize(value.`artistName`) +
             FfiConverterOptionalString.allocationSize(value.`coverUrl`) +
             FfiConverterOptionalString.allocationSize(value.`releaseDate`) +
-            FfiConverterUInt.allocationSize(value.`nbTracks`)
+            FfiConverterUInt.allocationSize(value.`nbTracks`) +
+            FfiConverterOptionalString.allocationSize(value.`recordType`)
     )
 
     override fun write(value: FfiAlbum, buf: ByteBuffer) {
@@ -5592,6 +5928,7 @@ public object FfiConverterTypeFfiAlbum: FfiConverterRustBuffer<FfiAlbum> {
             FfiConverterOptionalString.write(value.`coverUrl`, buf)
             FfiConverterOptionalString.write(value.`releaseDate`, buf)
             FfiConverterUInt.write(value.`nbTracks`, buf)
+            FfiConverterOptionalString.write(value.`recordType`, buf)
     }
 }
 
@@ -5932,6 +6269,50 @@ public object FfiConverterTypeFfiArtist: FfiConverterRustBuffer<FfiArtist> {
             FfiConverterOptionalString.write(value.`pictureUrl`, buf)
             FfiConverterUInt.write(value.`nbAlbums`, buf)
             FfiConverterUInt.write(value.`nbFans`, buf)
+    }
+}
+
+
+
+data class FfiArtistProfile (
+    var `artist`: FfiArtist, 
+    var `topTracks`: List<FfiTrack>, 
+    var `albums`: List<FfiAlbum>, 
+    var `singles`: List<FfiAlbum>, 
+    var `related`: List<FfiArtist>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiArtistProfile: FfiConverterRustBuffer<FfiArtistProfile> {
+    override fun read(buf: ByteBuffer): FfiArtistProfile {
+        return FfiArtistProfile(
+            FfiConverterTypeFfiArtist.read(buf),
+            FfiConverterSequenceTypeFfiTrack.read(buf),
+            FfiConverterSequenceTypeFfiAlbum.read(buf),
+            FfiConverterSequenceTypeFfiAlbum.read(buf),
+            FfiConverterSequenceTypeFfiArtist.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiArtistProfile) = (
+            FfiConverterTypeFfiArtist.allocationSize(value.`artist`) +
+            FfiConverterSequenceTypeFfiTrack.allocationSize(value.`topTracks`) +
+            FfiConverterSequenceTypeFfiAlbum.allocationSize(value.`albums`) +
+            FfiConverterSequenceTypeFfiAlbum.allocationSize(value.`singles`) +
+            FfiConverterSequenceTypeFfiArtist.allocationSize(value.`related`)
+    )
+
+    override fun write(value: FfiArtistProfile, buf: ByteBuffer) {
+            FfiConverterTypeFfiArtist.write(value.`artist`, buf)
+            FfiConverterSequenceTypeFfiTrack.write(value.`topTracks`, buf)
+            FfiConverterSequenceTypeFfiAlbum.write(value.`albums`, buf)
+            FfiConverterSequenceTypeFfiAlbum.write(value.`singles`, buf)
+            FfiConverterSequenceTypeFfiArtist.write(value.`related`, buf)
     }
 }
 
@@ -7631,6 +8012,90 @@ public object FfiConverterTypeFfiResumePlaybackState: FfiConverterRustBuffer<Ffi
 
 
 
+data class FfiSearchOverview (
+    var `topResult`: FfiSearchTopResult?, 
+    var `tracks`: List<FfiTrack>, 
+    var `artists`: List<FfiArtist>, 
+    var `albums`: List<FfiAlbum>, 
+    var `playlists`: List<FfiPlaylist>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSearchOverview: FfiConverterRustBuffer<FfiSearchOverview> {
+    override fun read(buf: ByteBuffer): FfiSearchOverview {
+        return FfiSearchOverview(
+            FfiConverterOptionalTypeFfiSearchTopResult.read(buf),
+            FfiConverterSequenceTypeFfiTrack.read(buf),
+            FfiConverterSequenceTypeFfiArtist.read(buf),
+            FfiConverterSequenceTypeFfiAlbum.read(buf),
+            FfiConverterSequenceTypeFfiPlaylist.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSearchOverview) = (
+            FfiConverterOptionalTypeFfiSearchTopResult.allocationSize(value.`topResult`) +
+            FfiConverterSequenceTypeFfiTrack.allocationSize(value.`tracks`) +
+            FfiConverterSequenceTypeFfiArtist.allocationSize(value.`artists`) +
+            FfiConverterSequenceTypeFfiAlbum.allocationSize(value.`albums`) +
+            FfiConverterSequenceTypeFfiPlaylist.allocationSize(value.`playlists`)
+    )
+
+    override fun write(value: FfiSearchOverview, buf: ByteBuffer) {
+            FfiConverterOptionalTypeFfiSearchTopResult.write(value.`topResult`, buf)
+            FfiConverterSequenceTypeFfiTrack.write(value.`tracks`, buf)
+            FfiConverterSequenceTypeFfiArtist.write(value.`artists`, buf)
+            FfiConverterSequenceTypeFfiAlbum.write(value.`albums`, buf)
+            FfiConverterSequenceTypeFfiPlaylist.write(value.`playlists`, buf)
+    }
+}
+
+
+
+data class FfiSearchTopResult (
+    var `kind`: FfiSearchTopKind, 
+    var `artist`: FfiArtist?, 
+    var `album`: FfiAlbum?, 
+    var `track`: FfiTrack?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSearchTopResult: FfiConverterRustBuffer<FfiSearchTopResult> {
+    override fun read(buf: ByteBuffer): FfiSearchTopResult {
+        return FfiSearchTopResult(
+            FfiConverterTypeFfiSearchTopKind.read(buf),
+            FfiConverterOptionalTypeFfiArtist.read(buf),
+            FfiConverterOptionalTypeFfiAlbum.read(buf),
+            FfiConverterOptionalTypeFfiTrack.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSearchTopResult) = (
+            FfiConverterTypeFfiSearchTopKind.allocationSize(value.`kind`) +
+            FfiConverterOptionalTypeFfiArtist.allocationSize(value.`artist`) +
+            FfiConverterOptionalTypeFfiAlbum.allocationSize(value.`album`) +
+            FfiConverterOptionalTypeFfiTrack.allocationSize(value.`track`)
+    )
+
+    override fun write(value: FfiSearchTopResult, buf: ByteBuffer) {
+            FfiConverterTypeFfiSearchTopKind.write(value.`kind`, buf)
+            FfiConverterOptionalTypeFfiArtist.write(value.`artist`, buf)
+            FfiConverterOptionalTypeFfiAlbum.write(value.`album`, buf)
+            FfiConverterOptionalTypeFfiTrack.write(value.`track`, buf)
+    }
+}
+
+
+
 data class FfiSettings (
     var `themeId`: kotlin.String, 
     var `language`: kotlin.String, 
@@ -8047,6 +8512,12 @@ sealed class FfiException: kotlin.Exception() {
             get() = "reason=${ `reason` }"
     }
     
+    class NotAuthenticated(
+        ) : FfiException() {
+        override val message
+            get() = ""
+    }
+    
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<FfiException> {
         override fun lift(error_buf: RustBuffer.ByValue): FfiException = FfiConverterTypeFfiError.lift(error_buf)
@@ -8066,6 +8537,7 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
             1 -> FfiException.OperationFailed(
                 FfiConverterString.read(buf),
                 )
+            2 -> FfiException.NotAuthenticated()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -8077,6 +8549,10 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
                 4UL
                 + FfiConverterString.allocationSize(value.`reason`)
             )
+            is FfiException.NotAuthenticated -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -8085,6 +8561,10 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
             is FfiException.OperationFailed -> {
                 buf.putInt(1)
                 FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is FfiException.NotAuthenticated -> {
+                buf.putInt(2)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -8416,6 +8896,37 @@ public object FfiConverterTypeFfiRepeatMode: FfiConverterRustBuffer<FfiRepeatMod
 
 
 
+
+enum class FfiSearchTopKind {
+    
+    ARTIST,
+    ALBUM,
+    TRACK;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSearchTopKind: FfiConverterRustBuffer<FfiSearchTopKind> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiSearchTopKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiSearchTopKind) = 4UL
+
+    override fun write(value: FfiSearchTopKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 /**
  * Appearance mode of a custom theme.
  */
@@ -8517,6 +9028,104 @@ public object FfiConverterTypeJamRelayChannel: FfiConverterRustBuffer<JamRelayCh
 }
 
 
+
+
+
+
+
+/**
+ * Platform transport for Deezer gw-light calls. The platform owns the
+ * session cookies and the CSRF token; Rust only builds bodies and parses
+ * results.
+ */
+public interface DeezerGwTransport {
+    
+    /**
+     * `body_json` gw gövdesi; dönüş: açılmış `results` JSON metni.
+     */
+    fun `call`(`method`: kotlin.String, `bodyJson`: kotlin.String): kotlin.String
+    
+    companion object
+}
+
+// Magic number for the Rust proxy to call using the same mechanism as every other method,
+// to free the callback once it's dropped by Rust.
+internal const val IDX_CALLBACK_FREE = 0
+// Callback return codes
+internal const val UNIFFI_CALLBACK_SUCCESS = 0
+internal const val UNIFFI_CALLBACK_ERROR = 1
+internal const val UNIFFI_CALLBACK_UNEXPECTED_ERROR = 2
+
+/**
+ * @suppress
+ */
+public abstract class FfiConverterCallbackInterface<CallbackInterface: Any>: FfiConverter<CallbackInterface, Long> {
+    internal val handleMap = UniffiHandleMap<CallbackInterface>()
+
+    internal fun drop(handle: Long) {
+        handleMap.remove(handle)
+    }
+
+    override fun lift(value: Long): CallbackInterface {
+        return handleMap.get(value)
+    }
+
+    override fun read(buf: ByteBuffer) = lift(buf.getLong())
+
+    override fun lower(value: CallbackInterface) = handleMap.insert(value)
+
+    override fun allocationSize(value: CallbackInterface) = 8UL
+
+    override fun write(value: CallbackInterface, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+// Put the implementation in an object so we don't pollute the top-level namespace
+internal object uniffiCallbackInterfaceDeezerGwTransport {
+    internal object `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0 {
+        override fun callback(`uniffiHandle`: Long,`method`: RustBuffer.ByValue,`bodyJson`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeDeezerGwTransport.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`call`(
+                    FfiConverterString.lift(`method`),
+                    FfiConverterString.lift(`bodyJson`),
+                )
+            }
+            val writeReturn = { value: kotlin.String -> uniffiOutReturn.setValue(FfiConverterString.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: FfiException -> FfiConverterTypeFfiError.lower(e) }
+            )
+        }
+    }
+
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeDeezerGwTransport.handleMap.remove(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceDeezerGwTransport.UniffiByValue(
+        `call`,
+        uniffiFree,
+    )
+
+    // Registers the foreign callback with the Rust side.
+    // This method is generated for each callback interface.
+    internal fun register(lib: UniffiLib) {
+        lib.uniffi_plasmawave_core_fn_init_callback_vtable_deezergwtransport(vtable)
+    }
+}
+
+/**
+ * The ffiConverter which transforms the Callbacks in to handles to pass to Rust.
+ *
+ * @suppress
+ */
+public object FfiConverterTypeDeezerGwTransport: FfiConverterCallbackInterface<DeezerGwTransport>()
 
 
 
@@ -8716,6 +9325,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeFfiAlbum: FfiConverterRustBuffer<FfiAlbum?> {
+    override fun read(buf: ByteBuffer): FfiAlbum? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAlbum.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAlbum?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAlbum.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAlbum?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAlbum.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFfiAppUpdateRelease: FfiConverterRustBuffer<FfiAppUpdateRelease?> {
     override fun read(buf: ByteBuffer): FfiAppUpdateRelease? {
         if (buf.get().toInt() == 0) {
@@ -8738,6 +9379,38 @@ public object FfiConverterOptionalTypeFfiAppUpdateRelease: FfiConverterRustBuffe
         } else {
             buf.put(1)
             FfiConverterTypeFfiAppUpdateRelease.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiArtist: FfiConverterRustBuffer<FfiArtist?> {
+    override fun read(buf: ByteBuffer): FfiArtist? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiArtist.read(buf)
+    }
+
+    override fun allocationSize(value: FfiArtist?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiArtist.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiArtist?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiArtist.write(value, buf)
         }
     }
 }
@@ -8866,6 +9539,38 @@ public object FfiConverterOptionalTypeFfiResumePlaybackState: FfiConverterRustBu
         } else {
             buf.put(1)
             FfiConverterTypeFfiResumePlaybackState.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiSearchTopResult: FfiConverterRustBuffer<FfiSearchTopResult?> {
+    override fun read(buf: ByteBuffer): FfiSearchTopResult? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiSearchTopResult.read(buf)
+    }
+
+    override fun allocationSize(value: FfiSearchTopResult?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiSearchTopResult.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiSearchTopResult?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiSearchTopResult.write(value, buf)
         }
     }
 }

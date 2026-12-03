@@ -40,6 +40,7 @@ dependencies = [
  "core-themes",
  "core-updater",
  "hex",
+ "log",
  "provider-deezer",
  "provider-dev",
  "provider-local",

@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
 use core_domain::{
-    validate_playlist_name, Capability, DataOrigin, DomainError, PageRequest, Playlist, PlaylistId,
-    ProviderId, Track, TrackId,
+    validate_playlist_name, Capability, DataOrigin, DomainError, DomainResult, PageRequest,
+    Playlist, PlaylistId, ProviderId, Track, TrackId,
 };
 use core_downloads::{
     sanitize_file_name, user_supplied_download, DownloadManager, DownloadRepository, DownloadState,
@@ -36,6 +36,7 @@ use provider_local::{LocalProvider, LocalSortOrder, LocalSyncStats, LocalTrackIn
 
 uniffi::setup_scaffolding!();
 
+mod catalog;
 mod jam_relay;
 pub use jam_relay::{JamRelayChannel, JamRelayCipher};
 
@@ -43,6 +44,14 @@ pub use jam_relay::{JamRelayChannel, JamRelayCipher};
 pub enum FfiError {
     #[error("{reason}")]
     OperationFailed { reason: String },
+    #[error("Deezer oturumu gerekli")]
+    NotAuthenticated,
+}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for FfiError {
+    fn from(err: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::OperationFailed { reason: err.reason }
+    }
 }
 
 impl From<DomainError> for FfiError {
@@ -306,6 +315,8 @@ pub struct FfiAlbum {
     pub cover_url: Option<String>,
     pub release_date: Option<String>,
     pub nb_tracks: u32,
+    /// Release kind reported by Deezer: "album", "single", "ep", ...
+    pub record_type: Option<String>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -315,6 +326,48 @@ pub struct FfiArtist {
     pub picture_url: Option<String>,
     pub nb_albums: u32,
     pub nb_fans: u32,
+}
+
+/// Platform transport for Deezer gw-light calls. The platform owns the
+/// session cookies and the CSRF token; Rust only builds bodies and parses
+/// results.
+#[uniffi::export(callback_interface)]
+pub trait DeezerGwTransport: Send + Sync {
+    /// `body_json` gw gövdesi; dönüş: açılmış `results` JSON metni.
+    fn call(&self, method: String, body_json: String) -> Result<String, FfiError>;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiSearchTopKind {
+    Artist,
+    Album,
+    Track,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiSearchTopResult {
+    pub kind: FfiSearchTopKind,
+    pub artist: Option<FfiArtist>,
+    pub album: Option<FfiAlbum>,
+    pub track: Option<FfiTrack>,
+}
+
+#[derive(Debug, Clone, Default, uniffi::Record)]
+pub struct FfiSearchOverview {
+    pub top_result: Option<FfiSearchTopResult>,
+    pub tracks: Vec<FfiTrack>,
+    pub artists: Vec<FfiArtist>,
+    pub albums: Vec<FfiAlbum>,
+    pub playlists: Vec<FfiPlaylist>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiArtistProfile {
+    pub artist: FfiArtist,
+    pub top_tracks: Vec<FfiTrack>,
+    pub albums: Vec<FfiAlbum>,
+    pub singles: Vec<FfiAlbum>,
+    pub related: Vec<FfiArtist>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -1358,6 +1411,58 @@ pub struct PlasmaWaveCore {
 }
 
 impl PlasmaWaveCore {
+    fn show_dev_fixtures(&self) -> bool {
+        self.settings_service
+            .load()
+            .map(|s| s.show_dev_fixtures)
+            .unwrap_or(false)
+    }
+
+    /// Track search across local files, dev fixtures (when enabled) and the
+    /// Deezer public catalog. Only the local branch can fail the call.
+    async fn search_tracks_merged(&self, q: &str, include_dev: bool) -> DomainResult<Vec<Track>> {
+        // 1. Local tracks
+        let mut results = self
+            .local_provider
+            .search_tracks(q, PageRequest::first(25))
+            .await?
+            .items;
+
+        // 2. Dev fixtures (if enabled in settings)
+        if include_dev {
+            if let Ok(dev_matches) = self
+                .dev_provider
+                .search_tracks(q, PageRequest::first(25))
+                .await
+            {
+                results.extend(dev_matches.items);
+            }
+        }
+
+        // 3. Deezer public search
+        if !q.is_empty() {
+            if let Ok(dz_matches) = self
+                .deezer_provider
+                .search_tracks(q, PageRequest::first(25))
+                .await
+            {
+                results.extend(dz_matches.items);
+            }
+        }
+
+        Ok(results)
+    }
+
+    /// Logged-in Deezer user id, or `NotAuthenticated`.
+    fn require_deezer_user_id(&self) -> FfiResult<String> {
+        self.settings_service
+            .load()?
+            .deezer_user_id
+            .map(|id| id.trim().to_owned())
+            .filter(|id| !id.is_empty())
+            .ok_or(FfiError::NotAuthenticated)
+    }
+
     fn ensure_local_tracks_loaded(&self) {
         self.local_tracks_loaded.call_once(|| {
             if let Ok(tracks) = self.database.tracks_by_provider(&ProviderId::local()) {
@@ -1586,42 +1691,11 @@ impl PlasmaWaveCore {
     // ------------------------------------------------------------------------
     pub fn search_all(&self, query: String) -> FfiResult<Vec<FfiTrack>> {
         self.ensure_local_tracks_loaded();
-        let q = query.trim();
-        let mut results = Vec::new();
-
-        // 1. Local tracks
-        let local_matches = self.tokio_runtime.block_on(async {
-            self.local_provider
-                .search_tracks(q, PageRequest::first(25))
-                .await
-        })?;
-        results.extend(local_matches.items.into_iter().map(FfiTrack::from));
-
-        // 2. Dev fixtures (if enabled in settings)
-        if let Ok(settings) = self.settings_service.load() {
-            if settings.show_dev_fixtures {
-                if let Ok(dev_matches) = self.tokio_runtime.block_on(async {
-                    self.dev_provider
-                        .search_tracks(q, PageRequest::first(25))
-                        .await
-                }) {
-                    results.extend(dev_matches.items.into_iter().map(FfiTrack::from));
-                }
-            }
-        }
-
-        // 3. Deezer public search
-        if !q.is_empty() {
-            if let Ok(dz_matches) = self.tokio_runtime.block_on(async {
-                self.deezer_provider
-                    .search_tracks(q, PageRequest::first(25))
-                    .await
-            }) {
-                results.extend(dz_matches.items.into_iter().map(FfiTrack::from));
-            }
-        }
-
-        Ok(results)
+        let include_dev = self.show_dev_fixtures();
+        let tracks = self
+            .tokio_runtime
+            .block_on(self.search_tracks_merged(query.trim(), include_dev))?;
+        Ok(tracks.into_iter().map(FfiTrack::from).collect())
     }
 
     pub fn get_deezer_chart(&self) -> FfiResult<Vec<FfiTrack>> {
@@ -2474,6 +2548,9 @@ impl PlasmaWaveCore {
             s.deezer_user_id = None;
             s.deezer_access_token = None;
         })?;
+        if let Err(e) = self.database.clear_saved_albums() {
+            log::warn!("clear_deezer_user: saved album cache not cleared: {e}");
+        }
         Ok(())
     }
 
@@ -2588,6 +2665,7 @@ impl PlasmaWaveCore {
             cover_url: a.cover_medium,
             release_date: a.release_date,
             nb_tracks: a.nb_tracks.unwrap_or(0),
+            record_type: a.record_type,
         })
     }
 
@@ -2613,13 +2691,7 @@ impl PlasmaWaveCore {
         let a = self.tokio_runtime.block_on(async {
             self.deezer_provider.client().get_artist(num).await
         })?;
-        Ok(FfiArtist {
-            id: format!("deezer:{}", a.id),
-            name: a.name,
-            picture_url: a.picture_medium,
-            nb_albums: a.nb_album.unwrap_or(0),
-            nb_fans: a.nb_fan.unwrap_or(0),
-        })
+        Ok(FfiArtist::from(a))
     }
 
     pub fn get_deezer_artist_top_tracks(&self, artist_id: String) -> FfiResult<Vec<FfiTrack>> {
@@ -2647,17 +2719,7 @@ impl PlasmaWaveCore {
                 .get_artist_albums(num, PageRequest::first(50))
                 .await
         })?;
-        Ok(p.items
-            .into_iter()
-            .map(|a| FfiAlbum {
-                id: a.id,
-                title: a.title,
-                artist_name: a.artist_name,
-                cover_url: a.cover_url,
-                release_date: None,
-                nb_tracks: 0,
-            })
-            .collect())
+        Ok(p.items.into_iter().map(FfiAlbum::from).collect())
     }
 
     pub fn get_deezer_playlist_tracks(&self, playlist_id: String) -> FfiResult<Vec<FfiTrack>> {
@@ -2690,17 +2752,7 @@ impl PlasmaWaveCore {
                 .search_albums(&query, PageRequest::first(30))
                 .await
         })?;
-        Ok(p.items
-            .into_iter()
-            .map(|a| FfiAlbum {
-                id: a.id,
-                title: a.title,
-                artist_name: a.artist_name,
-                cover_url: a.cover_url,
-                release_date: None,
-                nb_tracks: 0,
-            })
-            .collect())
+        Ok(p.items.into_iter().map(FfiAlbum::from).collect())
     }
 
     pub fn search_deezer_artists(&self, query: String) -> FfiResult<Vec<FfiArtist>> {
@@ -2710,16 +2762,7 @@ impl PlasmaWaveCore {
                 .search_artists(&query, PageRequest::first(30))
                 .await
         })?;
-        Ok(p.items
-            .into_iter()
-            .map(|a| FfiArtist {
-                id: a.id,
-                name: a.name,
-                picture_url: a.picture_url,
-                nb_albums: 0,
-                nb_fans: 0,
-            })
-            .collect())
+        Ok(p.items.into_iter().map(FfiArtist::from).collect())
     }
 
     pub fn search_deezer_playlists(&self, query: String) -> FfiResult<Vec<FfiPlaylist>> {
@@ -2730,6 +2773,214 @@ impl PlasmaWaveCore {
                 .await
         })?;
         Ok(p.items.into_iter().map(FfiPlaylist::from).collect())
+    }
+
+    // ------------------------------------------------------------------------
+    // Search overview, artist profile, saved albums, recent searches
+    // ------------------------------------------------------------------------
+    pub fn search_deezer_overview(&self, query: String) -> FfiResult<FfiSearchOverview> {
+        let q = query.trim();
+        if q.is_empty() {
+            return Ok(FfiSearchOverview::default());
+        }
+        self.ensure_local_tracks_loaded();
+        let include_dev = self.show_dev_fixtures();
+        let client = self.deezer_provider.client();
+        let page = PageRequest::first(OVERVIEW_SECTION_LIMIT);
+        let (tracks, artists, albums, playlists) = self.tokio_runtime.block_on(async {
+            tokio::join!(
+                self.search_tracks_merged(q, include_dev),
+                client.search_artists(q, page),
+                client.search_albums(q, page),
+                client.search_playlists(q, page),
+            )
+        });
+        let mut tracks = tracks_or_empty(tracks, "tracks");
+        tracks.truncate(OVERVIEW_TRACK_LIMIT);
+        let artists = page_or_empty(artists, "artists");
+        let albums = page_or_empty(albums, "albums");
+        let playlists = page_or_empty(playlists, "playlists");
+
+        let top_result = core_library::search::pick_top_result(q, &artists, &albums, &tracks)
+            .map(FfiSearchTopResult::from);
+        Ok(FfiSearchOverview {
+            top_result,
+            tracks: tracks.into_iter().map(FfiTrack::from).collect(),
+            artists: artists.into_iter().map(FfiArtist::from).collect(),
+            albums: albums.into_iter().map(FfiAlbum::from).collect(),
+            playlists: playlists.into_iter().map(FfiPlaylist::from).collect(),
+        })
+    }
+
+    pub fn get_deezer_artist_profile(&self, artist_id: String) -> FfiResult<FfiArtistProfile> {
+        let num =
+            catalog::parse_deezer_num_id(&artist_id).ok_or_else(|| FfiError::OperationFailed {
+                reason: format!("Invalid artist id `{artist_id}`"),
+            })?;
+        let client = self.deezer_provider.client();
+        let (detail, top, albums, related) = self.tokio_runtime.block_on(async {
+            tokio::join!(
+                client.get_artist(num),
+                client.get_artist_top_tracks(num, PageRequest::first(10)),
+                client.get_artist_albums(num, PageRequest::first(100)),
+                client.get_artist_related(num, PageRequest::first(10)),
+            )
+        });
+        let artist = FfiArtist::from(detail?);
+        let top_tracks = page_or_empty(top, "artist top tracks");
+        let (albums, singles) =
+            core_library::search::split_discography(page_or_empty(albums, "artist albums"));
+        let related = page_or_empty(related, "related artists");
+        Ok(FfiArtistProfile {
+            artist,
+            top_tracks: top_tracks.into_iter().map(FfiTrack::from).collect(),
+            albums: albums.into_iter().map(FfiAlbum::from).collect(),
+            singles: singles.into_iter().map(FfiAlbum::from).collect(),
+            related: related.into_iter().map(FfiArtist::from).collect(),
+        })
+    }
+
+    pub fn resolve_deezer_artist_by_name(&self, name: String) -> FfiResult<Option<FfiArtist>> {
+        let p = self.tokio_runtime.block_on(async {
+            self.deezer_provider
+                .client()
+                .search_artists(&name, PageRequest::first(OVERVIEW_SECTION_LIMIT))
+                .await
+        })?;
+        Ok(
+            core_library::search::best_name_match(&name, &p.items, |a| a.name.as_str())
+                .cloned()
+                .map(FfiArtist::from),
+        )
+    }
+
+    pub fn resolve_deezer_album_by_name(
+        &self,
+        album: String,
+        artist: String,
+    ) -> FfiResult<Option<FfiAlbum>> {
+        let album = album.trim();
+        if album.is_empty() {
+            return Ok(None);
+        }
+        let query = format!("{} {album}", artist.trim());
+        let p = self.tokio_runtime.block_on(async {
+            self.deezer_provider
+                .client()
+                .search_albums(&query, PageRequest::first(OVERVIEW_SECTION_LIMIT))
+                .await
+        })?;
+        Ok(
+            core_library::search::best_name_match(album, &p.items, |a| a.title.as_str())
+                .cloned()
+                .map(FfiAlbum::from),
+        )
+    }
+
+    pub fn get_recent_searches(&self) -> FfiResult<Vec<String>> {
+        Ok(self.database.recent_searches()?)
+    }
+
+    pub fn add_recent_search(&self, query: String) -> FfiResult<()> {
+        Ok(self.database.add_recent_search(&query)?)
+    }
+
+    pub fn remove_recent_search(&self, query: String) -> FfiResult<()> {
+        Ok(self.database.remove_recent_search(&query)?)
+    }
+
+    pub fn clear_recent_searches(&self) -> FfiResult<()> {
+        Ok(self.database.clear_recent_searches()?)
+    }
+
+    pub fn get_saved_albums(&self) -> FfiResult<Vec<FfiAlbum>> {
+        Ok(self
+            .database
+            .list_saved_albums()?
+            .into_iter()
+            .map(FfiAlbum::from)
+            .collect())
+    }
+
+    pub fn is_album_saved(&self, album_id: String) -> FfiResult<bool> {
+        let key = match catalog::parse_deezer_num_id(&album_id) {
+            Some(num) => format!("deezer:{num}"),
+            None => album_id,
+        };
+        Ok(self.database.is_album_saved(&key)?)
+    }
+
+    /// Saves or unsaves `album` on Deezer. The local cache is written
+    /// optimistically and restored when the gw call fails.
+    pub fn set_album_saved(
+        &self,
+        album: FfiAlbum,
+        saved: bool,
+        transport: Box<dyn DeezerGwTransport>,
+    ) -> FfiResult<bool> {
+        self.require_deezer_user_id()?;
+        let num =
+            catalog::parse_deezer_num_id(&album.id).ok_or_else(|| FfiError::OperationFailed {
+                reason: format!("Invalid album id `{}`", album.id),
+            })?;
+        let key = format!("deezer:{num}");
+
+        let previous = if self.database.is_album_saved(&key)? {
+            self.database
+                .list_saved_albums()?
+                .into_iter()
+                .find(|a| a.album_id == key)
+        } else {
+            None
+        };
+
+        if saved {
+            // Re-saving keeps the original position in the saved list.
+            let saved_at = previous.as_ref().map_or_else(now_epoch_ms, |p| p.saved_at);
+            self.database
+                .upsert_saved_album(&catalog::stored_saved_album(&album, num, saved_at))?;
+        } else {
+            self.database.delete_saved_album(&key)?;
+        }
+
+        let call = if saved {
+            provider_deezer::gw_albums::add_favorite_album(num)
+        } else {
+            provider_deezer::gw_albums::remove_favorite_album(num)
+        };
+        let method = call.method;
+        let outcome = catalog::call_gw(transport.as_ref(), call).and_then(|results| {
+            if provider_deezer::gw_albums::is_success(&results) {
+                Ok(())
+            } else {
+                Err(catalog::gw_rejected(method))
+            }
+        });
+
+        if let Err(err) = outcome {
+            let restored = match &previous {
+                Some(row) => self.database.upsert_saved_album(row),
+                None => self.database.delete_saved_album(&key),
+            };
+            if let Err(e) = restored {
+                log::warn!("set_album_saved: rollback failed: {e}");
+            }
+            return Err(err);
+        }
+        Ok(saved)
+    }
+
+    /// Replaces the saved-album cache with the user's Deezer favorites.
+    /// On any page failure the cache is left untouched.
+    pub fn sync_saved_albums(
+        &self,
+        transport: Box<dyn DeezerGwTransport>,
+    ) -> FfiResult<Vec<FfiAlbum>> {
+        let user_id = self.require_deezer_user_id()?;
+        let albums = catalog::fetch_all_favorite_albums(transport.as_ref(), &user_id)?;
+        let rows = catalog::stored_from_synced(&albums, now_epoch_ms());
+        self.database.replace_saved_albums(&rows)?;
+        Ok(albums.into_iter().map(FfiAlbum::from).collect())
     }
 
     // ------------------------------------------------------------------------
@@ -4795,6 +5046,30 @@ pub fn custom_theme_from_artwork(
     }
 }
 
+/// Result cap of each artist/album/playlist section in the search overview.
+const OVERVIEW_SECTION_LIMIT: u32 = 10;
+/// Tracks shown in the search overview.
+const OVERVIEW_TRACK_LIMIT: usize = 4;
+
+/// Items of a search branch, or empty (with a warning) when it failed. The
+/// query text is never logged.
+fn page_or_empty<T>(result: DomainResult<core_domain::Page<T>>, branch: &str) -> Vec<T> {
+    match result {
+        Ok(page) => page.items,
+        Err(e) => {
+            log::warn!("{branch} branch failed: {e}");
+            Vec::new()
+        }
+    }
+}
+
+fn tracks_or_empty(result: DomainResult<Vec<Track>>, branch: &str) -> Vec<Track> {
+    result.unwrap_or_else(|e| {
+        log::warn!("{branch} branch failed: {e}");
+        Vec::new()
+    })
+}
+
 fn extract_numeric_id(input: &str) -> Option<String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
@@ -5042,5 +5317,220 @@ mod tests {
         );
         assert_eq!(disabled.beam_intensity, 0.0);
         assert!((disabled.veil_top_argb >> 24) > 0xDF);
+    }
+
+    /// Scripted gw transport: returns one canned response per call.
+    struct FakeTransport {
+        responses: Mutex<Vec<Result<String, FfiError>>>,
+        calls: Mutex<Vec<String>>,
+    }
+
+    impl FakeTransport {
+        fn new(responses: Vec<Result<String, FfiError>>) -> Box<Self> {
+            Box::new(Self {
+                responses: Mutex::new(responses),
+                calls: Mutex::new(Vec::new()),
+            })
+        }
+    }
+
+    impl DeezerGwTransport for FakeTransport {
+        fn call(&self, method: String, _body_json: String) -> Result<String, FfiError> {
+            self.calls.lock().unwrap().push(method);
+            let mut responses = self.responses.lock().unwrap();
+            if responses.is_empty() {
+                return Err(FfiError::OperationFailed {
+                    reason: "no scripted response".into(),
+                });
+            }
+            responses.remove(0)
+        }
+    }
+
+    fn core_with_user(user: Option<&str>) -> (tempfile::TempDir, Arc<PlasmaWaveCore>) {
+        let dir = tempfile::tempdir().unwrap();
+        let core = PlasmaWaveCore::new(dir.path().to_string_lossy().into()).unwrap();
+        let user = user.map(str::to_owned);
+        core.settings_service
+            .update(|s| s.deezer_user_id = user.clone())
+            .unwrap();
+        (dir, core)
+    }
+
+    fn album(id: &str) -> FfiAlbum {
+        FfiAlbum {
+            id: id.into(),
+            title: format!("Album {id}"),
+            artist_name: "Artist".into(),
+            cover_url: None,
+            release_date: None,
+            nb_tracks: 10,
+            record_type: Some("album".into()),
+        }
+    }
+
+    const OK: &str = r#"{"success":true}"#;
+
+    #[test]
+    fn set_album_saved_rolls_back_on_transport_error() {
+        let (_dir, core) = core_with_user(Some("42"));
+        let transport = FakeTransport::new(vec![Err(FfiError::OperationFailed {
+            reason: "boom".into(),
+        })]);
+        let result = core.set_album_saved(album("deezer:302127"), true, transport);
+        assert!(result.is_err());
+        assert!(!core.is_album_saved("deezer:302127".into()).unwrap());
+    }
+
+    #[test]
+    fn set_album_saved_rolls_back_removal_on_unsuccessful_result() {
+        let (_dir, core) = core_with_user(Some("42"));
+        let ok = FakeTransport::new(vec![Ok(OK.into())]);
+        core.set_album_saved(album("deezer:7"), true, ok).unwrap();
+        let before = core.get_saved_albums().unwrap();
+        let bad = FakeTransport::new(vec![Ok(r#"{"success":false}"#.into())]);
+        assert!(core.set_album_saved(album("deezer:7"), false, bad).is_err());
+        let after = core.get_saved_albums().unwrap();
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0].id, before[0].id);
+        assert!(core.is_album_saved("7".into()).unwrap());
+    }
+
+    #[test]
+    fn set_album_saved_twice_is_idempotent() {
+        let (_dir, core) = core_with_user(Some("42"));
+        assert!(core
+            .set_album_saved(
+                album("deezer:302127"),
+                true,
+                FakeTransport::new(vec![Ok(OK.into())])
+            )
+            .unwrap());
+        assert!(core
+            .set_album_saved(
+                album("302127"),
+                true,
+                FakeTransport::new(vec![Ok(OK.into())])
+            )
+            .unwrap());
+        let saved = core.get_saved_albums().unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].id, "deezer:302127");
+        assert_eq!(saved[0].record_type.as_deref(), Some("album"));
+    }
+
+    #[test]
+    fn set_album_saved_requires_login() {
+        let (_dir, core) = core_with_user(None);
+        let transport = FakeTransport::new(vec![Ok(OK.into())]);
+        let result = core.set_album_saved(album("deezer:1"), true, transport);
+        assert!(matches!(result, Err(FfiError::NotAuthenticated)));
+        assert!(!core.is_album_saved("deezer:1".into()).unwrap());
+    }
+
+    #[test]
+    fn set_album_saved_rejects_non_numeric_id() {
+        let (_dir, core) = core_with_user(Some("42"));
+        let transport = FakeTransport::new(vec![Ok(OK.into())]);
+        let result = core.set_album_saved(album("deezer:abc"), true, transport);
+        assert!(matches!(result, Err(FfiError::OperationFailed { .. })));
+    }
+
+    #[test]
+    fn sync_failure_keeps_cache() {
+        let (_dir, core) = core_with_user(Some("42"));
+        for id in ["deezer:1", "deezer:2"] {
+            core.set_album_saved(album(id), true, FakeTransport::new(vec![Ok(OK.into())]))
+                .unwrap();
+        }
+        let transport = FakeTransport::new(vec![Ok("not json".into())]);
+        assert!(core.sync_saved_albums(transport).is_err());
+        assert_eq!(core.get_saved_albums().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn sync_empty_list_clears_cache() {
+        let (_dir, core) = core_with_user(Some("42"));
+        core.set_album_saved(
+            album("deezer:1"),
+            true,
+            FakeTransport::new(vec![Ok(OK.into())]),
+        )
+        .unwrap();
+        let transport = FakeTransport::new(vec![Ok(
+            r#"{"TAB":{"albums":{"data":[],"total":0}}}"#.into()
+        )]);
+        assert!(core.sync_saved_albums(transport).unwrap().is_empty());
+        assert!(core.get_saved_albums().unwrap().is_empty());
+    }
+
+    #[test]
+    fn sync_saved_albums_paginates_and_keeps_order() {
+        let (_dir, core) = core_with_user(Some("42"));
+        let page = |range: std::ops::Range<u32>, total: u32| {
+            let data: Vec<String> = range
+                .map(|i| format!(r#"{{"ALB_ID":"{i}","ALB_TITLE":"A{i}","ART_NAME":"X"}}"#))
+                .collect();
+            Ok(format!(
+                r#"{{"TAB":{{"albums":{{"data":[{}],"total":{total}}}}}}}"#,
+                data.join(",")
+            ))
+        };
+        let transport = FakeTransport::new(vec![page(1..101, 130), page(101..131, 130)]);
+        let synced = core.sync_saved_albums(transport).unwrap();
+        assert_eq!(synced.len(), 130);
+        let cached = core.get_saved_albums().unwrap();
+        assert_eq!(cached.len(), 130);
+        assert_eq!(cached[0].id, "deezer:1");
+        assert_eq!(cached[129].id, "deezer:130");
+    }
+
+    #[test]
+    fn sync_requires_login() {
+        let (_dir, core) = core_with_user(None);
+        let transport = FakeTransport::new(vec![]);
+        assert!(matches!(
+            core.sync_saved_albums(transport),
+            Err(FfiError::NotAuthenticated)
+        ));
+    }
+
+    #[test]
+    fn overview_blank_query_is_empty() {
+        let (_dir, core) = core_with_user(None);
+        let overview = core.search_deezer_overview("  ".into()).unwrap();
+        assert!(overview.top_result.is_none());
+        assert!(overview.tracks.is_empty());
+        assert!(overview.artists.is_empty());
+        assert!(overview.albums.is_empty());
+        assert!(overview.playlists.is_empty());
+    }
+
+    #[test]
+    fn recent_searches_round_trip() {
+        let (_dir, core) = core_with_user(None);
+        core.add_recent_search("daft punk".into()).unwrap();
+        core.add_recent_search("muse".into()).unwrap();
+        assert_eq!(
+            core.get_recent_searches().unwrap(),
+            vec!["muse", "daft punk"]
+        );
+        core.remove_recent_search("muse".into()).unwrap();
+        assert_eq!(core.get_recent_searches().unwrap(), vec!["daft punk"]);
+        core.clear_recent_searches().unwrap();
+        assert!(core.get_recent_searches().unwrap().is_empty());
+    }
+
+    #[test]
+    fn clear_deezer_user_clears_saved_albums() {
+        let (_dir, core) = core_with_user(Some("42"));
+        core.set_album_saved(
+            album("deezer:1"),
+            true,
+            FakeTransport::new(vec![Ok(OK.into())]),
+        )
+        .unwrap();
+        core.clear_deezer_user().unwrap();
+        assert!(core.get_saved_albums().unwrap().is_empty());
     }
 }
