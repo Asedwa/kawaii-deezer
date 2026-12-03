@@ -1,4 +1,16 @@
 Projekt Better Deezer — AGENTS.md
+0. Quick reference
+- Repo root (`plasmawave/`): `rust/` Cargo workspace (edition 2021, rust-version 1.80), `android/` Gradle (single module `:app`), `scripts/`, `themes/`, `docs/`.
+- Crates: core-domain (models, ids, errors), core-queue (queue order/shuffle/repeat), core-library (tracks, favorites, playlists), core-storage (SQLite + migrations), core-settings, core-downloads, core-themes, core-mods (Wasmi sandbox), core-lyrics (LRCLIB), core-updater, core-providers (registry, capability gating), provider-deezer, provider-local, provider-dev (fixtures), android-ffi (UniFFI exports, lib `plasmawave_core`).
+- Generated UniFFI bindings: `android/app/src/main/java/uniffi/plasmawave_core/plasmawave_core.kt` — never edit by hand.
+- Regenerate bindings: `cd rust && cargo build -p android-ffi && cargo run -p android-ffi --bin uniffi-bindgen -- generate --library target/debug/libplasmawave_core.so --language kotlin --out-dir ../android/app/src/main/java`
+- Native libs: `cd rust && cargo ndk -t arm64-v8a -t x86_64 -o ../android/app/src/main/jniLibs build -p android-ffi --release --locked`
+- Checks: `cd rust && cargo check -p <crate>`, `cargo fmt -p <crate> -- --check`, `cargo clippy -p <crate>`.
+- Android build: `. ~/Android/env.sh && cd android && ./gradlew :app:assembleDebug` (toolchain from `scripts/setup-android-toolchain.sh`).
+- Desktop: no desktop target in this repository; desktop work lives in a separate project.
+- Release: `scripts/publish-apk.sh` only on explicit user request (section 9).
+- Tests (always ask first): `cargo test` (any scope), `./gradlew testDebugUnitTest` / `test`, `./gradlew connectedAndroidTest`.
+- Code navigation: section 11. Migration status and change log: `STATUS.md` (section 13).
 1. Primary objective
 This project follows a Rust-first development policy. The long-term goal is to implement all technically feasible application logic in Rust, with a shared core for Android and desktop. Platform-specific code must remain minimal. These rules apply to all new features, fixes, refactors and optimizations.
 - Rust is the default and mandatory language for new application logic.
@@ -87,3 +99,20 @@ Report in Turkish:
 - GitHub/APK publication status, when applicable.
 - Any limitations, risks or unverified behavior.
 Never claim completion of an action that was not performed.
+11. Code navigation (Graphify)
+- A local, code-only Graphify graph lives in `plasmawave/graphify-out/` (git-ignored). Exclusions are in `plasmawave/.graphifyignore`.
+- For architecture, "where is X?" or "how does A reach B?", query the graph first: from the repo root `graphify query "<question>" --budget 800` (from the parent folder add `--graph plasmawave/graphify-out/graph.json`). Also useful: `graphify path "A" "B"`, `graphify explain "X"`, `graphify-out/GRAPH_REPORT.md`. Fall back to grep only when the graph has no answer (exit code 4) or is stale.
+- The graph is a hint; always read the actual file before editing it.
+- After every code-changing task, before committing: `GRAPHIFY_BACKEND=none graphify update .` from the repo root. It is AST-only and needs no LLM or API key.
+- Never run LLM-backed extraction (`graphify extract` without `--code-only`, `/graphify` on docs/papers/images, `graphify label`, `--mode deep`) or a full rebuild without asking the user. Full code-only rebuild if ever needed: `GRAPHIFY_BACKEND=none graphify extract . --code-only --cargo && GRAPHIFY_BACKEND=none graphify cluster-only . --no-label`.
+- Never commit `graphify-out/`. Generated files that appear in results (section 5) are still never edited by hand.
+- Git hooks (`graphify hook install`) are intentionally not installed: they modify the tracked `.gitattributes`.
+12. Plans and Superpowers workflows
+- Specs and plans live in `docs/superpowers/plans/` inside the repository, as existing plans do.
+- At the start of plan execution, ask the user once which test commands from the plan may run; approved commands may then run for the rest of that plan without asking again.
+- Each plan task is one task in the sense of section 8: compilation checks, assembleDebug, graph update (section 11), STATUS.md update (section 13) and one Turkish commit.
+- If a skill or workflow conflicts with this file, this file wins.
+13. Change log and migration status
+- `STATUS.md` in the repository root tracks what is in Rust, what is still in Kotlin/Java and why, recent changes and known needs.
+- After every code-changing task, in the same commit: add a line under "Done" (date, short description, commit subject; the hash is not known before committing), remove completed items from "Needed", add newly found gaps, and update the migration lists if a subsystem moved.
+- Do not load the whole file every session; read only the section relevant to the task.
