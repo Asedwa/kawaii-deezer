@@ -17,8 +17,9 @@ use core_providers::{AuthorizedDownload, MusicProvider};
 use core_queue::{AdvanceReason, PreviousOutcome, Queue, RepeatMode};
 use core_settings::{
     home_widget_catalog, library_widget_catalog, HomeWidgetCatalogEntry, HomeWidgetItem,
-    HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle, Language, LibrarySortOrder, LibraryViewMode,
-    LibraryViewPrefs, PlaylistAppearance, PlaylistCardForm, Settings, SettingsService,
+    HomeWidgetPatch, HomeWidgetSize, HomeWidgetStyle, KeyValueStore, Language, LibrarySortOrder,
+    LibraryViewMode, LibraryViewPrefs, PlaylistAppearance, PlaylistCardForm, Settings,
+    SettingsService,
 };
 use core_storage::{
     now_epoch_ms, AlbumStatSummary, ArtistStatSummary, DailyListeningPoint, Database,
@@ -35,6 +36,10 @@ use provider_dev::DevProvider;
 use provider_local::{LocalProvider, LocalSortOrder, LocalSyncStats, LocalTrackInput};
 
 uniffi::setup_scaffolding!();
+
+/// Settings-table key holding the Deezer user id the saved-album cache
+/// belongs to.
+const SAVED_ALBUMS_OWNER_KEY: &str = "deezer.saved_albums_owner";
 
 mod catalog;
 mod jam_relay;
@@ -335,6 +340,8 @@ pub struct FfiArtist {
 pub trait DeezerGwTransport: Send + Sync {
     /// `body_json` gw gövdesi; dönüş: açılmış `results` JSON metni.
     fn call(&self, method: String, body_json: String) -> Result<String, FfiError>;
+    /// Aktif oturumun Deezer kullanıcı kimliği; oturum yoksa `NotAuthenticated`.
+    fn user_id(&self) -> Result<String, FfiError>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -1408,6 +1415,10 @@ pub struct PlasmaWaveCore {
     private_session_until_ms: Mutex<Option<u64>>,
     local_tz_offset_ms: Mutex<i64>,
     local_tracks_loaded: std::sync::Once,
+    /// Serializes every saved-album cache mutation (save, sync, clear) so a
+    /// logout clear always runs after, never interleaved with, an in-flight
+    /// gw operation.
+    saved_albums_lock: Mutex<()>,
 }
 
 impl PlasmaWaveCore {
@@ -1463,14 +1474,34 @@ impl PlasmaWaveCore {
         Ok(self.database.replace_saved_albums(&rows)?)
     }
 
-    /// Logged-in Deezer user id, or `NotAuthenticated`.
-    fn require_deezer_user_id(&self) -> FfiResult<String> {
-        self.settings_service
-            .load()?
-            .deezer_user_id
-            .map(|id| id.trim().to_owned())
-            .filter(|id| !id.is_empty())
-            .ok_or(FfiError::NotAuthenticated)
+    /// Deezer user id of the transport's active session, or `NotAuthenticated`.
+    fn transport_user_id(transport: &dyn DeezerGwTransport) -> FfiResult<String> {
+        let id = transport.user_id()?;
+        let id = id.trim();
+        if id.is_empty() {
+            return Err(FfiError::NotAuthenticated);
+        }
+        Ok(id.to_owned())
+    }
+
+    fn lock_saved_albums(&self) -> FfiResult<std::sync::MutexGuard<'_, ()>> {
+        self.saved_albums_lock
+            .lock()
+            .map_err(|_| FfiError::OperationFailed {
+                reason: "saved album lock poisoned".into(),
+            })
+    }
+
+    /// Ensures the saved-album cache belongs to `user_id`; a cache written
+    /// for another account is dropped before anything new is written.
+    /// Caller must hold `saved_albums_lock`.
+    fn claim_saved_album_cache(&self, user_id: &str) -> FfiResult<()> {
+        let owner = KeyValueStore::get(self.database.as_ref(), SAVED_ALBUMS_OWNER_KEY)?;
+        if owner.as_deref() != Some(user_id) {
+            self.database.clear_saved_albums()?;
+            KeyValueStore::set(self.database.as_ref(), SAVED_ALBUMS_OWNER_KEY, user_id)?;
+        }
+        Ok(())
     }
 
     fn ensure_local_tracks_loaded(&self) {
@@ -1540,6 +1571,7 @@ impl PlasmaWaveCore {
             private_session_until_ms: Mutex::new(None),
             local_tz_offset_ms: Mutex::new(3 * 3_600_000),
             local_tracks_loaded: std::sync::Once::new(),
+            saved_albums_lock: Mutex::new(()),
         }))
     }
 
@@ -2558,9 +2590,6 @@ impl PlasmaWaveCore {
             s.deezer_user_id = None;
             s.deezer_access_token = None;
         })?;
-        if let Err(e) = self.database.clear_saved_albums() {
-            log::warn!("clear_deezer_user: saved album cache not cleared: {e}");
-        }
         Ok(())
     }
 
@@ -2928,12 +2957,14 @@ impl PlasmaWaveCore {
         saved: bool,
         transport: Box<dyn DeezerGwTransport>,
     ) -> FfiResult<bool> {
-        let user_id = self.require_deezer_user_id()?;
+        let _guard = self.lock_saved_albums()?;
+        let user_id = Self::transport_user_id(transport.as_ref())?;
         let num =
             catalog::parse_deezer_num_id(&album.id).ok_or_else(|| FfiError::OperationFailed {
                 reason: format!("Invalid album id `{}`", album.id),
             })?;
         let key = format!("deezer:{num}");
+        self.claim_saved_album_cache(&user_id)?;
 
         let previous = if self.database.is_album_saved(&key)? {
             self.database
@@ -2991,15 +3022,27 @@ impl PlasmaWaveCore {
     }
 
     /// Replaces the saved-album cache with the user's Deezer favorites.
-    /// On any page failure the cache is left untouched.
+    /// On any page failure the cache is left untouched (unless it belonged
+    /// to another account, in which case it is dropped first).
     pub fn sync_saved_albums(
         &self,
         transport: Box<dyn DeezerGwTransport>,
     ) -> FfiResult<Vec<FfiAlbum>> {
-        let user_id = self.require_deezer_user_id()?;
+        let _guard = self.lock_saved_albums()?;
+        let user_id = Self::transport_user_id(transport.as_ref())?;
+        self.claim_saved_album_cache(&user_id)?;
         let albums = catalog::fetch_all_favorite_albums(transport.as_ref(), &user_id)?;
         self.replace_saved_album_cache(&albums)?;
         Ok(albums.into_iter().map(FfiAlbum::from).collect())
+    }
+
+    /// Drops the saved-album cache and its owner tag (Deezer logout).
+    /// Waits for any in-flight save/sync, so the cache always ends empty.
+    pub fn clear_saved_albums(&self) -> FfiResult<()> {
+        let _guard = self.lock_saved_albums()?;
+        self.database.clear_saved_albums()?;
+        KeyValueStore::remove(self.database.as_ref(), SAVED_ALBUMS_OWNER_KEY)?;
+        Ok(())
     }
 
     // ------------------------------------------------------------------------
@@ -5342,13 +5385,20 @@ mod tests {
     struct FakeTransport {
         responses: Mutex<Vec<Result<String, FfiError>>>,
         calls: Mutex<Vec<String>>,
+        /// `None` simulates a missing Deezer session.
+        user: Option<String>,
     }
 
     impl FakeTransport {
         fn new(responses: Vec<Result<String, FfiError>>) -> Box<Self> {
+            Self::for_user(Some("42"), responses)
+        }
+
+        fn for_user(user: Option<&str>, responses: Vec<Result<String, FfiError>>) -> Box<Self> {
             Box::new(Self {
                 responses: Mutex::new(responses),
                 calls: Mutex::new(Vec::new()),
+                user: user.map(str::to_owned),
             })
         }
     }
@@ -5364,15 +5414,15 @@ mod tests {
             }
             responses.remove(0)
         }
+
+        fn user_id(&self) -> Result<String, FfiError> {
+            self.user.clone().ok_or(FfiError::NotAuthenticated)
+        }
     }
 
-    fn core_with_user(user: Option<&str>) -> (tempfile::TempDir, Arc<PlasmaWaveCore>) {
+    fn new_core() -> (tempfile::TempDir, Arc<PlasmaWaveCore>) {
         let dir = tempfile::tempdir().unwrap();
         let core = PlasmaWaveCore::new(dir.path().to_string_lossy().into()).unwrap();
-        let user = user.map(str::to_owned);
-        core.settings_service
-            .update(|s| s.deezer_user_id = user.clone())
-            .unwrap();
         (dir, core)
     }
 
@@ -5392,7 +5442,7 @@ mod tests {
 
     #[test]
     fn set_album_saved_rolls_back_on_transport_error() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         let transport = FakeTransport::new(vec![Err(FfiError::OperationFailed {
             reason: "boom".into(),
         })]);
@@ -5403,7 +5453,7 @@ mod tests {
 
     #[test]
     fn set_album_saved_rolls_back_removal_on_unsuccessful_result() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         let ok = FakeTransport::new(vec![Ok(OK.into())]);
         core.set_album_saved(album("deezer:7"), true, ok).unwrap();
         let before = core.get_saved_albums().unwrap();
@@ -5417,7 +5467,7 @@ mod tests {
 
     #[test]
     fn set_album_saved_twice_is_idempotent() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         assert!(core
             .set_album_saved(
                 album("deezer:302127"),
@@ -5458,7 +5508,7 @@ mod tests {
 
     #[test]
     fn set_album_saved_already_saved_remotely_is_success() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         let transport = FakeTransport::new(vec![boom(), favorites_page(&[5, 302127])]);
         let result = core.set_album_saved(album("deezer:302127"), true, transport);
         assert!(result.unwrap());
@@ -5470,7 +5520,7 @@ mod tests {
 
     #[test]
     fn set_album_saved_verify_fetch_fails_rolls_back() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         let transport = FakeTransport::new(vec![
             Err(FfiError::OperationFailed {
                 reason: "original".into(),
@@ -5487,7 +5537,7 @@ mod tests {
 
     #[test]
     fn set_album_saved_not_in_requested_state_rolls_back() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         let transport = FakeTransport::new(vec![boom(), favorites_page(&[5])]);
         assert!(core
             .set_album_saved(album("deezer:302127"), true, transport)
@@ -5498,7 +5548,7 @@ mod tests {
 
     #[test]
     fn remove_already_absent_remotely_is_success() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         core.set_album_saved(
             album("deezer:7"),
             true,
@@ -5515,16 +5565,37 @@ mod tests {
 
     #[test]
     fn set_album_saved_requires_login() {
-        let (_dir, core) = core_with_user(None);
-        let transport = FakeTransport::new(vec![Ok(OK.into())]);
+        let (_dir, core) = new_core();
+        let transport = FakeTransport::for_user(None, vec![Ok(OK.into())]);
         let result = core.set_album_saved(album("deezer:1"), true, transport);
+        assert!(matches!(result, Err(FfiError::NotAuthenticated)));
+        assert!(!core.is_album_saved("deezer:1".into()).unwrap());
+
+        let blank = FakeTransport::for_user(Some("  "), vec![Ok(OK.into())]);
+        let result = core.set_album_saved(album("deezer:1"), true, blank);
         assert!(matches!(result, Err(FfiError::NotAuthenticated)));
         assert!(!core.is_album_saved("deezer:1".into()).unwrap());
     }
 
     #[test]
+    fn saved_albums_ignore_settings_user_id() {
+        let (_dir, core) = new_core();
+        core.settings_service
+            .update(|s| s.deezer_user_id = None)
+            .unwrap();
+        assert!(core
+            .set_album_saved(
+                album("deezer:1"),
+                true,
+                FakeTransport::new(vec![Ok(OK.into())])
+            )
+            .unwrap());
+        assert!(core.is_album_saved("deezer:1".into()).unwrap());
+    }
+
+    #[test]
     fn set_album_saved_rejects_non_numeric_id() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         let transport = FakeTransport::new(vec![Ok(OK.into())]);
         let result = core.set_album_saved(album("deezer:abc"), true, transport);
         assert!(matches!(result, Err(FfiError::OperationFailed { .. })));
@@ -5532,7 +5603,7 @@ mod tests {
 
     #[test]
     fn sync_failure_keeps_cache() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         for id in ["deezer:1", "deezer:2"] {
             core.set_album_saved(album(id), true, FakeTransport::new(vec![Ok(OK.into())]))
                 .unwrap();
@@ -5544,7 +5615,7 @@ mod tests {
 
     #[test]
     fn sync_empty_list_clears_cache() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         core.set_album_saved(
             album("deezer:1"),
             true,
@@ -5560,7 +5631,7 @@ mod tests {
 
     #[test]
     fn sync_saved_albums_paginates_and_keeps_order() {
-        let (_dir, core) = core_with_user(Some("42"));
+        let (_dir, core) = new_core();
         let page = |range: std::ops::Range<u32>, total: u32| {
             let data: Vec<String> = range
                 .map(|i| format!(r#"{{"ALB_ID":"{i}","ALB_TITLE":"A{i}","ART_NAME":"X"}}"#))
@@ -5581,8 +5652,8 @@ mod tests {
 
     #[test]
     fn sync_requires_login() {
-        let (_dir, core) = core_with_user(None);
-        let transport = FakeTransport::new(vec![]);
+        let (_dir, core) = new_core();
+        let transport = FakeTransport::for_user(None, vec![]);
         assert!(matches!(
             core.sync_saved_albums(transport),
             Err(FfiError::NotAuthenticated)
@@ -5591,7 +5662,7 @@ mod tests {
 
     #[test]
     fn overview_blank_query_is_empty() {
-        let (_dir, core) = core_with_user(None);
+        let (_dir, core) = new_core();
         let overview = core.search_deezer_overview("  ".into()).unwrap();
         assert!(overview.top_result.is_none());
         assert!(overview.tracks.is_empty());
@@ -5602,7 +5673,7 @@ mod tests {
 
     #[test]
     fn recent_searches_round_trip() {
-        let (_dir, core) = core_with_user(None);
+        let (_dir, core) = new_core();
         core.add_recent_search("daft punk".into()).unwrap();
         core.add_recent_search("muse".into()).unwrap();
         assert_eq!(
@@ -5616,8 +5687,8 @@ mod tests {
     }
 
     #[test]
-    fn clear_deezer_user_clears_saved_albums() {
-        let (_dir, core) = core_with_user(Some("42"));
+    fn clear_deezer_user_keeps_saved_albums() {
+        let (_dir, core) = new_core();
         core.set_album_saved(
             album("deezer:1"),
             true,
@@ -5625,6 +5696,103 @@ mod tests {
         )
         .unwrap();
         core.clear_deezer_user().unwrap();
+        assert!(core.is_album_saved("deezer:1".into()).unwrap());
+    }
+
+    #[test]
+    fn clear_saved_albums_after_sync_leaves_cache_empty() {
+        let (_dir, core) = new_core();
+        let synced = core
+            .sync_saved_albums(FakeTransport::new(vec![favorites_page(&[1, 2])]))
+            .unwrap();
+        assert_eq!(synced.len(), 2);
+        core.clear_saved_albums().unwrap();
+        assert!(core.get_saved_albums().unwrap().is_empty());
+        assert_eq!(
+            KeyValueStore::get(core.database.as_ref(), SAVED_ALBUMS_OWNER_KEY).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn owner_switch_drops_previous_accounts_albums() {
+        let (_dir, core) = new_core();
+        core.sync_saved_albums(FakeTransport::for_user(
+            Some("42"),
+            vec![favorites_page(&[1, 2])],
+        ))
+        .unwrap();
+
+        // A failed sync for another account still drops the old cache.
+        let failing = FakeTransport::for_user(Some("77"), vec![boom()]);
+        assert!(core.sync_saved_albums(failing).is_err());
+        assert!(core.get_saved_albums().unwrap().is_empty());
+
+        core.sync_saved_albums(FakeTransport::for_user(
+            Some("42"),
+            vec![favorites_page(&[1, 2])],
+        ))
+        .unwrap();
+        // Saving as another account clears the old cache before writing.
+        core.set_album_saved(
+            album("deezer:9"),
+            true,
+            FakeTransport::for_user(Some("77"), vec![Ok(OK.into())]),
+        )
+        .unwrap();
+        let cached = core.get_saved_albums().unwrap();
+        assert_eq!(cached.len(), 1);
+        assert_eq!(cached[0].id, "deezer:9");
+        assert_eq!(
+            KeyValueStore::get(core.database.as_ref(), SAVED_ALBUMS_OWNER_KEY)
+                .unwrap()
+                .as_deref(),
+            Some("77")
+        );
+    }
+
+    #[test]
+    fn clear_waits_for_in_flight_sync() {
+        use std::sync::mpsc;
+
+        /// Blocks inside the gw call until released, holding the sync open.
+        struct GatedTransport {
+            entered: Mutex<Option<mpsc::Sender<()>>>,
+            release: Mutex<mpsc::Receiver<()>>,
+        }
+        impl DeezerGwTransport for GatedTransport {
+            fn call(&self, _method: String, _body_json: String) -> Result<String, FfiError> {
+                if let Some(tx) = self.entered.lock().unwrap().take() {
+                    tx.send(()).unwrap();
+                }
+                self.release.lock().unwrap().recv().unwrap();
+                favorites_page(&[1, 2])
+            }
+            fn user_id(&self) -> Result<String, FfiError> {
+                Ok("42".into())
+            }
+        }
+
+        let (_dir, core) = new_core();
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let transport = Box::new(GatedTransport {
+            entered: Mutex::new(Some(entered_tx)),
+            release: Mutex::new(release_rx),
+        });
+        let sync_core = Arc::clone(&core);
+        let sync = std::thread::spawn(move || sync_core.sync_saved_albums(transport));
+        entered_rx.recv().unwrap();
+
+        let clear_core = Arc::clone(&core);
+        let clear = std::thread::spawn(move || clear_core.clear_saved_albums());
+        // Give the clear a chance to run; it must block on the in-flight sync.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!(!clear.is_finished());
+
+        release_tx.send(()).unwrap();
+        assert_eq!(sync.join().unwrap().unwrap().len(), 2);
+        clear.join().unwrap().unwrap();
         assert!(core.get_saved_albums().unwrap().is_empty());
     }
 }

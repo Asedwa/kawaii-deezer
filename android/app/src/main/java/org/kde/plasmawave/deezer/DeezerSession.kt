@@ -152,6 +152,20 @@ class DeezerSession private constructor(context: Context) {
                 throw FfiException.OperationFailed(reason = "Deezer isteği başarısız oldu")
             }
         }
+
+        override fun userId(): String {
+            if (gateway == null && !hasSavedSession) throw FfiException.NotAuthenticated()
+            try {
+                return activeGateway().getAccount().id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: DeezerException) {
+                // Oturum yok ya da doğrulanamadı.
+                throw FfiException.NotAuthenticated()
+            } catch (_: Exception) {
+                throw FfiException.OperationFailed(reason = "Deezer isteği başarısız oldu")
+            }
+        }
     }
 
     @Synchronized

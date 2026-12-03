@@ -171,7 +171,9 @@ pub(crate) fn fetch_all_favorite_albums(
     for _ in 0..FAVORITE_ALBUMS_MAX_PAGES {
         let call = gw_albums::list_favorite_albums(user_id, start, FAVORITE_ALBUMS_PAGE_SIZE);
         let page = gw_albums::parse_favorite_albums(&call_gw(transport, call)?)?;
-        let page_len = page.albums.len();
+        // Stop on a short page by raw row count: rows dropped by the parser
+        // must not end pagination early.
+        let page_len = page.raw_count;
         all.extend(
             page.albums
                 .into_iter()

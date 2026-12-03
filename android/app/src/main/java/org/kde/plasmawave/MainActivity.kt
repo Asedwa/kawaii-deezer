@@ -185,6 +185,7 @@ class MainActivity : ComponentActivity() {
                 currentSubScreen = target
             }
             val popSubScreen: () -> Unit = {
+                resolveJob?.cancel()
                 val previous = if (currentSubScreen.isDetail) detailStack.removeLastOrNull() else null
                 lastPoppedDetail[0] = previous
                 currentSubScreen = previous ?: SubScreen.None
@@ -362,7 +363,7 @@ class MainActivity : ComponentActivity() {
                                 listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                     NavigationRailItem(
                                         selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
-                                        onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
+                                        onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None },
                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
                                         label = { Text(screen.title, maxLines = 1) },
                                         colors = NavigationRailItemDefaults.colors(
@@ -403,7 +404,7 @@ class MainActivity : ComponentActivity() {
                                     label = screen.title,
                                     icon = screen.icon,
                                     selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
-                                    onClick = { currentScreen = screen; currentSubScreen = SubScreen.None }
+                                    onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None }
                                 )
                                 val floatingMiniPlayer: (@Composable () -> Unit)? =
                                     if (hasCurrentEntry) ({ LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() }, embedded = true) }) else null
@@ -450,7 +451,7 @@ class MainActivity : ComponentActivity() {
                                                 listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                                     NavigationBarItem(
                                                         selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail),
-                                                        onClick = { currentScreen = screen; currentSubScreen = SubScreen.None },
+                                                        onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None },
                                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
                                                         label = { Text(screen.title, maxLines = 1) },
                                                         colors = NavigationBarItemDefaults.colors(

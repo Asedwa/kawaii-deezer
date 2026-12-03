@@ -85,7 +85,7 @@ import uniffi.plasmawave_core.FfiPlaylistAppearance
 import uniffi.plasmawave_core.FfiAlbum
 import uniffi.plasmawave_core.FfiTrack
 
-private val LIBRARY_BLOCK_KINDS = setOf("lib_flow", "lib_downloads", "lib_device_music", "lib_playlists")
+private val LIBRARY_BLOCK_KINDS = setOf("lib_flow", "lib_downloads", "lib_device_music", "lib_playlists", "lib_saved_albums")
 
 private enum class PlaylistFilter(val label: String) { ALL("Tümü"), DEEZER("Deezer"), LOCAL("Bu cihaz"), PINNED("Sabitlenenler") }
 

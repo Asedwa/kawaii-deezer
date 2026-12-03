@@ -657,22 +657,31 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 internal interface UniffiCallbackInterfaceDeezerGwTransportMethod0 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`method`: RustBuffer.ByValue,`bodyJson`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("call", "uniffiFree")
+internal interface UniffiCallbackInterfaceDeezerGwTransportMethod1 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("call", "userId", "uniffiFree")
 internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
     @JvmField internal var `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
+    @JvmField internal var `userId`: UniffiCallbackInterfaceDeezerGwTransportMethod1? = null,
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
 ) : Structure() {
     class UniffiByValue(
         `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
+        `userId`: UniffiCallbackInterfaceDeezerGwTransportMethod1? = null,
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
-    ): UniffiVTableCallbackInterfaceDeezerGwTransport(`call`,`uniffiFree`,), Structure.ByValue
+    ): UniffiVTableCallbackInterfaceDeezerGwTransport(`call`,`userId`,`uniffiFree`,), Structure.ByValue
 
    internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceDeezerGwTransport) {
         `call` = other.`call`
+        `userId` = other.`userId`
         `uniffiFree` = other.`uniffiFree`
     }
 
 }
+
+
+
 
 
 
@@ -1171,6 +1180,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_resume_playback_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_saved_albums(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_create_playlist(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_customize_home_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,`patch`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1661,6 +1672,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_resume_playback_state(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_saved_albums(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_create_playlist(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_customize_home_widget(
@@ -1967,6 +1980,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_deezergwtransport_call(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_deezergwtransport_user_id(
+    ): Short
     fun ffi_plasmawave_core_uniffi_contract_version(
     ): Int
     
@@ -2069,6 +2084,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_resume_playback_state() != 23611.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_saved_albums() != 40669.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_create_playlist() != 7138.toShort()) {
@@ -2503,7 +2521,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_local_tracks() != 27315.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_saved_albums() != 52871.toShort()) {
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_saved_albums() != 56316.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_toggle_favorite() != 63653.toShort()) {
@@ -2528,6 +2546,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_deezergwtransport_call() != 42384.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_deezergwtransport_user_id() != 65515.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -3271,6 +3292,12 @@ public interface PlasmaWaveCoreInterface {
     
     fun `clearResumePlaybackState`()
     
+    /**
+     * Drops the saved-album cache and its owner tag (Deezer logout).
+     * Waits for any in-flight save/sync, so the cache always ends empty.
+     */
+    fun `clearSavedAlbums`()
+    
     fun `createPlaylist`(`name`: kotlin.String): FfiPlaylist
     
     fun `customizeHomeWidget`(`instanceId`: kotlin.String, `patch`: FfiHomeWidgetPatch): List<FfiHomeWidgetItem>
@@ -3568,7 +3595,8 @@ public interface PlasmaWaveCoreInterface {
     
     /**
      * Replaces the saved-album cache with the user's Deezer favorites.
-     * On any page failure the cache is left untouched.
+     * On any page failure the cache is left untouched (unless it belonged
+     * to another account, in which case it is dropped first).
      */
     fun `syncSavedAlbums`(`transport`: DeezerGwTransport): List<FfiAlbum>
     
@@ -3878,6 +3906,22 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_resume_playback_state(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Drops the saved-album cache and its owner tag (Deezer logout).
+     * Waits for any in-flight save/sync, so the cache always ends empty.
+     */
+    @Throws(FfiException::class)override fun `clearSavedAlbums`()
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_saved_albums(
         it, _status)
 }
     }
@@ -5716,7 +5760,8 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
     /**
      * Replaces the saved-album cache with the user's Deezer favorites.
-     * On any page failure the cache is left untouched.
+     * On any page failure the cache is left untouched (unless it belonged
+     * to another account, in which case it is dropped first).
      */
     @Throws(FfiException::class)override fun `syncSavedAlbums`(`transport`: DeezerGwTransport): List<FfiAlbum> {
             return FfiConverterSequenceTypeFfiAlbum.lift(
@@ -9045,6 +9090,11 @@ public interface DeezerGwTransport {
      */
     fun `call`(`method`: kotlin.String, `bodyJson`: kotlin.String): kotlin.String
     
+    /**
+     * Aktif oturumun Deezer kullanıcı kimliği; oturum yoksa `NotAuthenticated`.
+     */
+    fun `userId`(): kotlin.String
+    
     companion object
 }
 
@@ -9101,6 +9151,22 @@ internal object uniffiCallbackInterfaceDeezerGwTransport {
             )
         }
     }
+    internal object `userId`: UniffiCallbackInterfaceDeezerGwTransportMethod1 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeDeezerGwTransport.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`userId`(
+                )
+            }
+            val writeReturn = { value: kotlin.String -> uniffiOutReturn.setValue(FfiConverterString.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: FfiException -> FfiConverterTypeFfiError.lower(e) }
+            )
+        }
+    }
 
     internal object uniffiFree: UniffiCallbackInterfaceFree {
         override fun callback(handle: Long) {
@@ -9110,6 +9176,7 @@ internal object uniffiCallbackInterfaceDeezerGwTransport {
 
     internal var vtable = UniffiVTableCallbackInterfaceDeezerGwTransport.UniffiByValue(
         `call`,
+        `userId`,
         uniffiFree,
     )
 

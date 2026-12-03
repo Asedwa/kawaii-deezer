@@ -1988,6 +1988,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val savedAlbums: StateFlow<List<FfiAlbum>> = _savedAlbums.asStateFlow()
     private val _savedAlbumIds = MutableStateFlow<Set<String>>(emptySet())
     val savedAlbumIds: StateFlow<Set<String>> = _savedAlbumIds.asStateFlow()
+    /** Kaydetme/kaldırma isteği sürmekte olan albüm kimlikleri. */
+    private val _savingAlbumIds = MutableStateFlow<Set<String>>(emptySet())
 
     private val _recentSearches = MutableStateFlow<List<String>>(emptyList())
     val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
@@ -2747,6 +2749,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 deezerSession.logout()
                 try { core.clearDeezerUser() } catch (_: Exception) { }
+                // Süren bir kaydetme/eşitleme varsa Rust tarafı bitmesini bekler.
+                try { core.clearSavedAlbums() } catch (e: Exception) {
+                    Log.w("MainViewModel", "Saved albums clear failed: ${e.javaClass.simpleName}")
+                }
             } finally {
                 if (generation == deezerGeneration.get()) _deezerBusy.value = false
             }
@@ -2902,9 +2908,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun syncSavedAlbums() {
+        val generation = deezerGeneration.get()
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                applySavedAlbums(core.syncSavedAlbums(deezerSession.gwTransport()))
+                val albums = core.syncSavedAlbums(deezerSession.gwTransport())
+                // Oturum bu arada kapandıysa/değiştiyse eski sonuç uygulanmaz.
+                if (generation == deezerGeneration.get()) applySavedAlbums(albums)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2915,6 +2924,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleAlbumSaved(album: FfiAlbum) {
+        // Aynı albüm için süren istek varsa dokunuş yok sayılır.
+        var claimed = false
+        _savingAlbumIds.update { ids ->
+            claimed = album.id !in ids
+            if (claimed) ids + album.id else ids
+        }
+        if (!claimed) return
+        val generation = deezerGeneration.get()
         val nextSaved = album.id !in _savedAlbumIds.value
         val previous = _savedAlbums.value
         applySavedAlbums(
@@ -2924,17 +2941,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 core.setAlbumSaved(album, nextSaved, deezerSession.gwTransport())
+                // Doğrulama yolu tüm önbelleği yenileyebilir; Rust önbelleği esas alınır.
+                if (generation == deezerGeneration.get()) reloadSavedAlbumsFromCache()
                 _statusMessage.value = if (nextSaved) "Kitaplığa eklendi" else "Kitaplıktan kaldırıldı"
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                reloadSavedAlbumsFromCache()
+                if (generation == deezerGeneration.get()) reloadSavedAlbumsFromCache()
                 _statusMessage.value = if (e is FfiException.NotAuthenticated) {
                     "Albüm kaydetmek için Deezer'a giriş yap"
                 } else {
                     "Albüm kaydedilemedi"
                 }
                 Log.w("MainViewModel", "Album save failed: ${e.javaClass.simpleName}")
+            } finally {
+                _savingAlbumIds.update { it - album.id }
             }
         }
     }

@@ -39,6 +39,9 @@ pub struct GwAlbum {
 pub struct GwAlbumPage {
     pub albums: Vec<GwAlbum>,
     pub total: Option<u32>,
+    /// Rows the page returned before invalid entries were dropped; drives
+    /// the pagination stop condition.
+    pub raw_count: usize,
 }
 
 pub fn add_favorite_album(album_num_id: u64) -> GwCall {
@@ -94,7 +97,6 @@ struct RawTab {
 
 #[derive(Deserialize)]
 struct RawAlbums {
-    #[serde(default)]
     data: Vec<RawAlbum>,
     #[serde(default)]
     total: Option<Value>,
@@ -158,10 +160,17 @@ fn value_to_text(v: Option<&Value>) -> Option<String> {
 pub fn parse_favorite_albums(results_json: &str) -> DomainResult<GwAlbumPage> {
     let raw: RawResults = serde_json::from_str(results_json)
         .map_err(|e| DomainError::Provider(format!("unexpected gw album response: {e}")))?;
+    // A missing albums tab is a malformed response, not an empty library:
+    // treating it as empty would wipe the saved-album cache on sync.
     let (data, total) = match raw.tab.albums {
         Some(a) => (a.data, a.total),
-        None => (Vec::new(), None),
+        None => {
+            return Err(DomainError::Provider(
+                "gw album response has no albums tab".into(),
+            ))
+        }
     };
+    let raw_count = data.len();
     let albums = data
         .into_iter()
         .filter_map(|a| {
@@ -178,7 +187,11 @@ pub fn parse_favorite_albums(results_json: &str) -> DomainResult<GwAlbumPage> {
         })
         .collect();
     let total = total.as_ref().and_then(value_to_u32);
-    Ok(GwAlbumPage { albums, total })
+    Ok(GwAlbumPage {
+        albums,
+        total,
+        raw_count,
+    })
 }
 
 #[cfg(test)]
@@ -229,10 +242,20 @@ mod tests {
     }
 
     #[test]
-    fn parse_favorite_albums_missing_albums_is_empty_but_wrong_shape_errs() {
-        let page = parse_favorite_albums(r#"{"TAB":{}}"#).unwrap();
-        assert!(page.albums.is_empty());
+    fn parse_favorite_albums_missing_albums_or_data_errs() {
+        assert!(parse_favorite_albums(r#"{"TAB":{}}"#).is_err());
+        assert!(parse_favorite_albums(r#"{"TAB":{"albums":{"total":0}}}"#).is_err());
         assert!(parse_favorite_albums("{}").is_err());
+    }
+
+    #[test]
+    fn parse_favorite_albums_raw_count_includes_dropped_rows() {
+        let json = r#"{"TAB":{"albums":{"data":[
+          {"ALB_ID": "1"}, {"ALB_ID": "x"}, {"ALB_ID": null}
+        ], "total": 3}}}"#;
+        let page = parse_favorite_albums(json).unwrap();
+        assert_eq!(page.albums.len(), 1);
+        assert_eq!(page.raw_count, 3);
     }
 
     #[test]
@@ -244,6 +267,7 @@ mod tests {
     fn parse_favorite_albums_empty_list_is_ok() {
         let page = parse_favorite_albums(r#"{"TAB":{"albums":{"data":[],"total":0}}}"#).unwrap();
         assert!(page.albums.is_empty());
+        assert_eq!(page.raw_count, 0);
     }
 
     #[test]
