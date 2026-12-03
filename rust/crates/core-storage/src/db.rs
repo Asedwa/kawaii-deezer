@@ -375,6 +375,38 @@ impl Database {
                 .map_err(|e| DomainError::Storage(format!("commit migration v8 error: {e}")))?;
         }
 
+        if version < 9 {
+            let tx = conn.transaction().map_err(|e| {
+                DomainError::Storage(format!("migration v9 transaction error: {e}"))
+            })?;
+
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS saved_albums (
+                    album_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    artist_name TEXT NOT NULL,
+                    cover_url TEXT,
+                    release_date TEXT,
+                    nb_tracks INTEGER NOT NULL DEFAULT 0,
+                    record_type TEXT,
+                    saved_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_saved_albums_saved_at
+                    ON saved_albums(saved_at DESC);
+
+                CREATE TABLE IF NOT EXISTS recent_searches (
+                    query TEXT PRIMARY KEY,
+                    searched_at INTEGER NOT NULL
+                );
+
+                PRAGMA user_version = 9;",
+            )
+            .map_err(|e| DomainError::Storage(format!("failed to execute migration v9: {e}")))?;
+
+            tx.commit()
+                .map_err(|e| DomainError::Storage(format!("commit migration v9 error: {e}")))?;
+        }
+
         Ok(())
     }
 }
@@ -390,6 +422,6 @@ mod tests {
         let version: i32 = conn
             .query_row("PRAGMA user_version;", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
     }
 }
