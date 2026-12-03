@@ -1453,6 +1453,16 @@ impl PlasmaWaveCore {
         Ok(results)
     }
 
+    /// Replaces the saved-album cache with a freshly fetched remote list,
+    /// keeping the server order.
+    fn replace_saved_album_cache(
+        &self,
+        albums: &[provider_deezer::gw_albums::GwAlbum],
+    ) -> FfiResult<()> {
+        let rows = catalog::stored_from_synced(albums, now_epoch_ms());
+        Ok(self.database.replace_saved_albums(&rows)?)
+    }
+
     /// Logged-in Deezer user id, or `NotAuthenticated`.
     fn require_deezer_user_id(&self) -> FfiResult<String> {
         self.settings_service
@@ -2918,7 +2928,7 @@ impl PlasmaWaveCore {
         saved: bool,
         transport: Box<dyn DeezerGwTransport>,
     ) -> FfiResult<bool> {
-        self.require_deezer_user_id()?;
+        let user_id = self.require_deezer_user_id()?;
         let num =
             catalog::parse_deezer_num_id(&album.id).ok_or_else(|| FfiError::OperationFailed {
                 reason: format!("Invalid album id `{}`", album.id),
@@ -2958,6 +2968,16 @@ impl PlasmaWaveCore {
         });
 
         if let Err(err) = outcome {
+            // The call may fail because the album already is in the requested
+            // state on Deezer (stale cache). Verify against the remote list.
+            if let Ok(remote) = catalog::fetch_all_favorite_albums(transport.as_ref(), &user_id) {
+                if remote.iter().any(|a| a.id == key) == saved {
+                    if let Err(e) = self.replace_saved_album_cache(&remote) {
+                        log::warn!("set_album_saved: cache refresh after verify failed: {e}");
+                    }
+                    return Ok(saved);
+                }
+            }
             let restored = match &previous {
                 Some(row) => self.database.upsert_saved_album(row),
                 None => self.database.delete_saved_album(&key),
@@ -2978,8 +2998,7 @@ impl PlasmaWaveCore {
     ) -> FfiResult<Vec<FfiAlbum>> {
         let user_id = self.require_deezer_user_id()?;
         let albums = catalog::fetch_all_favorite_albums(transport.as_ref(), &user_id)?;
-        let rows = catalog::stored_from_synced(&albums, now_epoch_ms());
-        self.database.replace_saved_albums(&rows)?;
+        self.replace_saved_album_cache(&albums)?;
         Ok(albums.into_iter().map(FfiAlbum::from).collect())
     }
 
@@ -5417,6 +5436,81 @@ mod tests {
         assert_eq!(saved.len(), 1);
         assert_eq!(saved[0].id, "deezer:302127");
         assert_eq!(saved[0].record_type.as_deref(), Some("album"));
+    }
+
+    fn boom() -> Result<String, FfiError> {
+        Err(FfiError::OperationFailed {
+            reason: "boom".into(),
+        })
+    }
+
+    fn favorites_page(ids: &[u32]) -> Result<String, FfiError> {
+        let data: Vec<String> = ids
+            .iter()
+            .map(|i| format!(r#"{{"ALB_ID":"{i}","ALB_TITLE":"A{i}","ART_NAME":"X"}}"#))
+            .collect();
+        Ok(format!(
+            r#"{{"TAB":{{"albums":{{"data":[{}],"total":{}}}}}}}"#,
+            data.join(","),
+            ids.len()
+        ))
+    }
+
+    #[test]
+    fn set_album_saved_already_saved_remotely_is_success() {
+        let (_dir, core) = core_with_user(Some("42"));
+        let transport = FakeTransport::new(vec![boom(), favorites_page(&[5, 302127])]);
+        let result = core.set_album_saved(album("deezer:302127"), true, transport);
+        assert!(result.unwrap());
+        assert!(core.is_album_saved("deezer:302127".into()).unwrap());
+        let cached = core.get_saved_albums().unwrap();
+        assert_eq!(cached.len(), 2);
+        assert_eq!(cached[0].id, "deezer:5");
+    }
+
+    #[test]
+    fn set_album_saved_verify_fetch_fails_rolls_back() {
+        let (_dir, core) = core_with_user(Some("42"));
+        let transport = FakeTransport::new(vec![
+            Err(FfiError::OperationFailed {
+                reason: "original".into(),
+            }),
+            boom(),
+        ]);
+        let result = core.set_album_saved(album("deezer:302127"), true, transport);
+        match result {
+            Err(FfiError::OperationFailed { reason }) => assert_eq!(reason, "original"),
+            other => panic!("unexpected result: {other:?}"),
+        }
+        assert!(!core.is_album_saved("deezer:302127".into()).unwrap());
+    }
+
+    #[test]
+    fn set_album_saved_not_in_requested_state_rolls_back() {
+        let (_dir, core) = core_with_user(Some("42"));
+        let transport = FakeTransport::new(vec![boom(), favorites_page(&[5])]);
+        assert!(core
+            .set_album_saved(album("deezer:302127"), true, transport)
+            .is_err());
+        assert!(!core.is_album_saved("deezer:302127".into()).unwrap());
+        assert!(!core.is_album_saved("deezer:5".into()).unwrap());
+    }
+
+    #[test]
+    fn remove_already_absent_remotely_is_success() {
+        let (_dir, core) = core_with_user(Some("42"));
+        core.set_album_saved(
+            album("deezer:7"),
+            true,
+            FakeTransport::new(vec![Ok(OK.into())]),
+        )
+        .unwrap();
+        let transport = FakeTransport::new(vec![boom(), favorites_page(&[9])]);
+        assert!(!core
+            .set_album_saved(album("deezer:7"), false, transport)
+            .unwrap());
+        assert!(!core.is_album_saved("deezer:7".into()).unwrap());
+        assert!(core.is_album_saved("deezer:9".into()).unwrap());
     }
 
     #[test]
