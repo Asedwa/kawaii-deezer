@@ -320,6 +320,8 @@ fun LibraryScreen(
         val pinnedSet = pinnedVisible.map { it.playlist.id }.toSet()
         visible.filter { it.playlist.id !in quickIds && it.playlist.id !in pinnedSet }
     }
+    // Separates the playlist grid from the horizontal saved-albums row above it.
+    val showPlaylistsHeader = enabledLayout.any { it.kind == "lib_saved_albums" }
     if (enabledLayout.any { it.kind == "lib_summary" }) {
         LaunchedEffect(Unit) { viewModel.refreshStorageBreakdown() }
     }
@@ -914,6 +916,9 @@ fun LibraryScreen(
                                 if (restVisible.isNotEmpty()) {
                                     item(key = "library_all_header", span = fullSpan) { LibrarySectionHeader("Tüm listeler") }
                                 }
+                            }
+                            if (pinnedVisible.isEmpty() && restVisible.isNotEmpty() && showPlaylistsHeader) {
+                                item(key = "library_playlists_header", span = fullSpan) { LibrarySectionHeader("Çalma listeleri") }
                             }
                             playlistItems(editMode = false, list = restVisible)
                             if (filter == PlaylistFilter.LOCAL && filteredDownloadedTracks.isNotEmpty()) {

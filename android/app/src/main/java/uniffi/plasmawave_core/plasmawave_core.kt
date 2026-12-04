@@ -2521,7 +2521,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_local_tracks() != 27315.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_saved_albums() != 56316.toShort()) {
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_sync_saved_albums() != 22560.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_toggle_favorite() != 63653.toShort()) {
@@ -3595,8 +3595,11 @@ public interface PlasmaWaveCoreInterface {
     
     /**
      * Replaces the saved-album cache with the user's Deezer favorites.
-     * On any page failure the cache is left untouched (unless it belonged
-     * to another account, in which case it is dropped first).
+     * On failure the cache is left untouched (unless it belonged to another
+     * account, in which case it is dropped first). An empty remote list does
+     * not wipe a non-empty cache: gw has been seen to answer an albums
+     * request successfully but with no rows, which used to erase albums the
+     * user had saved. The cached list is returned instead.
      */
     fun `syncSavedAlbums`(`transport`: DeezerGwTransport): List<FfiAlbum>
     
@@ -5760,8 +5763,11 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
     /**
      * Replaces the saved-album cache with the user's Deezer favorites.
-     * On any page failure the cache is left untouched (unless it belonged
-     * to another account, in which case it is dropped first).
+     * On failure the cache is left untouched (unless it belonged to another
+     * account, in which case it is dropped first). An empty remote list does
+     * not wipe a non-empty cache: gw has been seen to answer an albums
+     * request successfully but with no rows, which used to erase albums the
+     * user had saved. The cached list is returned instead.
      */
     @Throws(FfiException::class)override fun `syncSavedAlbums`(`transport`: DeezerGwTransport): List<FfiAlbum> {
             return FfiConverterSequenceTypeFfiAlbum.lift(

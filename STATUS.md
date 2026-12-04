@@ -26,6 +26,7 @@ Migration status and change log. Rules: AGENTS.md section 13. Read only the sect
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-04 — Library: "Çalma listeleri" header separates the playlist grid from the horizontal saved-albums row; UniFFI bindings regenerated (stale `sync_saved_albums` checksum crashed the debug build at startup) (`android: kitaplıkta albümler ve listeler ayrıldı`).
 - 2026-12-04 — Library: saved-albums header in widget layout opens the full-screen albums list (`android: widget albüm başlığı tam listeyi açıyor`). assembleDebug not run (no Android SDK in the cloud session).
 - 2026-12-04 — Saved albums: Deezer favorite-album request matches deezer-py (no offset), unparsable rows are an error, an empty remote list no longer wipes the cache (`android: kayıtlı albüm eşitlemesi düzeltildi`). assembleDebug not run (no Android SDK in the cloud session).
 - 2026-12-03 — Version 1.1.1.
