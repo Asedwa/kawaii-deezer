@@ -99,7 +99,7 @@ pub fn library_widget_catalog() -> Vec<LibraryWidgetCatalogEntry> {
         ),
         entry(
             "lib_saved_albums",
-            "block",
+            "widget",
             "Albümler",
             "Kaydettiğin albümler; Deezer ile senkron",
             HomeWidgetStyle::Minimal,

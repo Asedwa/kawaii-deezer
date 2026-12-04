@@ -86,7 +86,7 @@ import uniffi.plasmawave_core.FfiPlaylistAppearance
 import uniffi.plasmawave_core.FfiAlbum
 import uniffi.plasmawave_core.FfiTrack
 
-private val LIBRARY_BLOCK_KINDS = setOf("lib_flow", "lib_downloads", "lib_device_music", "lib_playlists", "lib_saved_albums")
+private val LIBRARY_BLOCK_KINDS = setOf("lib_flow", "lib_downloads", "lib_device_music", "lib_playlists")
 
 private enum class PlaylistFilter(val label: String) { ALL("Tümü"), DEEZER("Deezer"), LOCAL("Bu cihaz"), PINNED("Sabitlenenler") }
 
@@ -321,7 +321,7 @@ fun LibraryScreen(
         visible.filter { it.playlist.id !in quickIds && it.playlist.id !in pinnedSet }
     }
     // Separates the playlist grid from the horizontal saved-albums row above it.
-    val showPlaylistsHeader = enabledLayout.any { it.kind == "lib_saved_albums" }
+    val showPlaylistsHeader = showExtraWidgets && enabledLayout.any { it.kind == "lib_saved_albums" }
     if (enabledLayout.any { it.kind == "lib_summary" }) {
         LaunchedEffect(Unit) { viewModel.refreshStorageBreakdown() }
     }
@@ -891,9 +891,6 @@ fun LibraryScreen(
                                 onEditAppearance = { appearanceTargetId = LOCAL_DEVICE_MUSIC_ID },
                                 showSubtitle = viewPrefs.showSubtitles
                             )
-                        }
-                        "lib_saved_albums" -> item(key = "library_saved_albums", span = fullSpan) {
-                            SavedAlbumsBlock(savedAlbums, onAlbumClick, onHeaderClick = onSavedAlbumsClick)
                         }
                         "lib_playlists" -> {
                             if (nothingVisible) {
