@@ -635,7 +635,7 @@ fun LibraryScreen(
                     "lib_most_played" -> MostPlayedWidget(item, mostPlayedTracks, currentTrackId) { tracks, index ->
                         viewModel.playbackManager.playTrackList(tracks, index)
                     }
-                    "lib_saved_albums" -> SavedAlbumsBlock(savedAlbums, onAlbumClick, onHeaderClick = {})
+                    "lib_saved_albums" -> SavedAlbumsBlock(savedAlbums, onAlbumClick, onHeaderClick = onSavedAlbumsClick)
                     "lib_recent_playlists" -> RecentPlaylistsWidget(
                         item = item,
                         playlists = recentPlaylistRecords.mapNotNull { entriesById[it.playlistId]?.playlist },
