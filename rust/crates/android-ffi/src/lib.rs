@@ -3022,8 +3022,11 @@ impl PlasmaWaveCore {
     }
 
     /// Replaces the saved-album cache with the user's Deezer favorites.
-    /// On any page failure the cache is left untouched (unless it belonged
-    /// to another account, in which case it is dropped first).
+    /// On failure the cache is left untouched (unless it belonged to another
+    /// account, in which case it is dropped first). An empty remote list does
+    /// not wipe a non-empty cache: gw has been seen to answer an albums
+    /// request successfully but with no rows, which used to erase albums the
+    /// user had saved. The cached list is returned instead.
     pub fn sync_saved_albums(
         &self,
         transport: Box<dyn DeezerGwTransport>,
@@ -3032,6 +3035,16 @@ impl PlasmaWaveCore {
         let user_id = Self::transport_user_id(transport.as_ref())?;
         self.claim_saved_album_cache(&user_id)?;
         let albums = catalog::fetch_all_favorite_albums(transport.as_ref(), &user_id)?;
+        if albums.is_empty() {
+            let cached = self.database.list_saved_albums()?;
+            if !cached.is_empty() {
+                log::warn!(
+                    "sync_saved_albums: empty remote list, keeping {} cached albums",
+                    cached.len()
+                );
+                return Ok(cached.into_iter().map(FfiAlbum::from).collect());
+            }
+        }
         self.replace_saved_album_cache(&albums)?;
         Ok(albums.into_iter().map(FfiAlbum::from).collect())
     }
@@ -5614,7 +5627,7 @@ mod tests {
     }
 
     #[test]
-    fn sync_empty_list_clears_cache() {
+    fn sync_empty_list_keeps_cache() {
         let (_dir, core) = new_core();
         core.set_album_saved(
             album("deezer:1"),
@@ -5625,23 +5638,16 @@ mod tests {
         let transport = FakeTransport::new(vec![Ok(
             r#"{"TAB":{"albums":{"data":[],"total":0}}}"#.into()
         )]);
-        assert!(core.sync_saved_albums(transport).unwrap().is_empty());
-        assert!(core.get_saved_albums().unwrap().is_empty());
+        let synced = core.sync_saved_albums(transport).unwrap();
+        assert_eq!(synced.len(), 1);
+        assert!(core.is_album_saved("deezer:1".into()).unwrap());
     }
 
     #[test]
-    fn sync_saved_albums_paginates_and_keeps_order() {
+    fn sync_saved_albums_single_request_keeps_order() {
         let (_dir, core) = new_core();
-        let page = |range: std::ops::Range<u32>, total: u32| {
-            let data: Vec<String> = range
-                .map(|i| format!(r#"{{"ALB_ID":"{i}","ALB_TITLE":"A{i}","ART_NAME":"X"}}"#))
-                .collect();
-            Ok(format!(
-                r#"{{"TAB":{{"albums":{{"data":[{}],"total":{total}}}}}}}"#,
-                data.join(",")
-            ))
-        };
-        let transport = FakeTransport::new(vec![page(1..101, 130), page(101..131, 130)]);
+        let ids: Vec<u32> = (1..131).collect();
+        let transport = FakeTransport::new(vec![favorites_page(&ids)]);
         let synced = core.sync_saved_albums(transport).unwrap();
         assert_eq!(synced.len(), 130);
         let cached = core.get_saved_albums().unwrap();

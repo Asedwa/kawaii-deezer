@@ -58,15 +58,16 @@ pub fn remove_favorite_album(album_num_id: u64) -> GwCall {
     }
 }
 
-pub fn list_favorite_albums(user_id: &str, start: u32, nb: u32) -> GwCall {
+/// Lists the user's favorite albums in one request. The body matches the
+/// widely used deezer-py client exactly (`USER_ID`, `tab`, `nb`); the profile
+/// page has no verified offset parameter, so callers fetch everything at once.
+pub fn list_favorite_albums(user_id: &str, nb: u32) -> GwCall {
     GwCall {
         method: "deezer.pageProfile",
         body: json!({
             "USER_ID": user_id,
-            "user_id": user_id,
             "tab": "albums",
             "nb": nb,
-            "start": start,
         }),
     }
 }
@@ -171,7 +172,7 @@ pub fn parse_favorite_albums(results_json: &str) -> DomainResult<GwAlbumPage> {
         }
     };
     let raw_count = data.len();
-    let albums = data
+    let albums: Vec<GwAlbum> = data
         .into_iter()
         .filter_map(|a| {
             let id = value_to_id(&a.id)?;
@@ -186,6 +187,13 @@ pub fn parse_favorite_albums(results_json: &str) -> DomainResult<GwAlbumPage> {
             })
         })
         .collect();
+    // Rows that all fail to parse mean an unknown row shape, not an empty
+    // library; reporting it as empty would wipe the saved-album cache.
+    if raw_count > 0 && albums.is_empty() {
+        return Err(DomainError::Provider(
+            "gw album response has no parsable album rows".into(),
+        ));
+    }
     let total = total.as_ref().and_then(value_to_u32);
     Ok(GwAlbumPage {
         albums,
@@ -256,6 +264,22 @@ mod tests {
         let page = parse_favorite_albums(json).unwrap();
         assert_eq!(page.albums.len(), 1);
         assert_eq!(page.raw_count, 3);
+    }
+
+    #[test]
+    fn parse_favorite_albums_all_rows_invalid_errs() {
+        let json = r#"{"TAB":{"albums":{"data":[{"ALB_ID": null}, {"X": 1}]}}}"#;
+        assert!(parse_favorite_albums(json).is_err());
+    }
+
+    #[test]
+    fn list_favorite_albums_body_has_no_offset() {
+        let call = list_favorite_albums("42", 2000);
+        assert_eq!(call.method, "deezer.pageProfile");
+        assert_eq!(
+            call.body,
+            json!({"USER_ID": "42", "tab": "albums", "nb": 2000})
+        );
     }
 
     #[test]

@@ -2917,8 +2917,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Yalnızca tür loglanır; ileti çerez/token ayrıntısı taşıyabilir.
-                Log.w("MainViewModel", "Saved albums sync failed: ${e.javaClass.simpleName}")
+                // Rust nedeni yalnızca sabit veya ayrıştırma iletisi taşır;
+                // başka istisnaların iletisi çerez/token içerebileceği için loglanmaz.
+                val reason = (e as? FfiException.OperationFailed)?.reason.orEmpty()
+                Log.w("MainViewModel", "Saved albums sync failed: ${e.javaClass.simpleName} $reason")
             }
         }
     }

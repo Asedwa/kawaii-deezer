@@ -1,6 +1,6 @@
 //! Pure helpers for the search overview, artist profile and saved-album
 //! FFI: domain-to-FFI conversions, id parsing and the gw favorite-album
-//! pagination loop.
+//! fetch.
 
 use std::collections::HashSet;
 
@@ -15,10 +15,8 @@ use crate::{
     FfiSearchTopResult, FfiTrack,
 };
 
-/// Page size of one `deezer.pageProfile` albums request.
-pub(crate) const FAVORITE_ALBUMS_PAGE_SIZE: u32 = 100;
-/// Hard upper bound on pages fetched by one sync (2000 albums).
-pub(crate) const FAVORITE_ALBUMS_MAX_PAGES: u32 = 20;
+/// Maximum albums requested by one `deezer.pageProfile` albums call.
+pub(crate) const FAVORITE_ALBUMS_LIMIT: u32 = 2000;
 
 impl From<Album> for FfiAlbum {
     fn from(a: Album) -> Self {
@@ -159,35 +157,23 @@ pub(crate) fn call_gw(transport: &dyn DeezerGwTransport, call: GwCall) -> FfiRes
     transport.call(call.method.to_owned(), call.body.to_string())
 }
 
-/// Fetches every favorite album page. Stops on a short page, on reaching
-/// `total`, or after `FAVORITE_ALBUMS_MAX_PAGES`. Any page error aborts.
+/// Fetches the user's favorite albums with a single request of up to
+/// `FAVORITE_ALBUMS_LIMIT` rows, dropping duplicate ids. Any error aborts.
 pub(crate) fn fetch_all_favorite_albums(
     transport: &dyn DeezerGwTransport,
     user_id: &str,
 ) -> FfiResult<Vec<GwAlbum>> {
-    let mut all: Vec<GwAlbum> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut start: u32 = 0;
-    for _ in 0..FAVORITE_ALBUMS_MAX_PAGES {
-        let call = gw_albums::list_favorite_albums(user_id, start, FAVORITE_ALBUMS_PAGE_SIZE);
-        let page = gw_albums::parse_favorite_albums(&call_gw(transport, call)?)?;
-        // Stop on a short page by raw row count: rows dropped by the parser
-        // must not end pagination early.
-        let page_len = page.raw_count;
-        all.extend(
-            page.albums
-                .into_iter()
-                .filter(|a| seen.insert(a.id.clone())),
-        );
-        if page_len < FAVORITE_ALBUMS_PAGE_SIZE as usize {
-            break;
-        }
-        if page.total.is_some_and(|total| all.len() >= total as usize) {
-            break;
-        }
-        start = start.saturating_add(FAVORITE_ALBUMS_PAGE_SIZE);
+    let call = gw_albums::list_favorite_albums(user_id, FAVORITE_ALBUMS_LIMIT);
+    let page = gw_albums::parse_favorite_albums(&call_gw(transport, call)?)?;
+    if page.raw_count >= FAVORITE_ALBUMS_LIMIT as usize {
+        log::warn!("favorite albums: limit of {FAVORITE_ALBUMS_LIMIT} reached, list may be cut");
     }
-    Ok(all)
+    let mut seen: HashSet<String> = HashSet::new();
+    Ok(page
+        .albums
+        .into_iter()
+        .filter(|a| seen.insert(a.id.clone()))
+        .collect())
 }
 
 /// Error for a gw call whose result did not report success.
