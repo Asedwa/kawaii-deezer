@@ -31,6 +31,3 @@ Thumbs.db
 *.key
 key.properties
 credentials.json
-
-# Graphify local code graph
-graphify-out/
