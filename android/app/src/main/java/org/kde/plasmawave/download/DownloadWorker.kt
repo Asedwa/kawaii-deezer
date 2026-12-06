@@ -110,17 +110,21 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val taskId = task.id
                 val cleanId = DownloadStorage.normalizeTrackId(task.track.id)
 
-                // Fast-skip 1: Completed previously in another task with a valid URI
+                // Fast-skip 1: Completed previously in another task with the same quality and a valid URI
                 val existingRecord = downloads.items.value.firstOrNull {
-                    it.id != taskId && it.state == "completed" && it.uri != null && DownloadStorage.normalizeTrackId(it.track.id) == cleanId
+                    it.id != taskId &&
+                        it.state == "completed" &&
+                        it.uri != null &&
+                        it.quality == task.quality &&
+                        DownloadStorage.normalizeTrackId(it.track.id) == cleanId
                 }
                 if (existingRecord?.uri != null) {
                     downloads.complete(taskId, existingRecord.uri)
                     continue
                 }
 
-                // Fast-skip 2: Already on disk in Music/PlasmaWave or in MediaStore
-                val existingDiskUri = DownloadStorage.findExistingTrack(applicationContext, cleanId)
+                // Fast-skip 2: Already on disk in Music/PlasmaWave or in MediaStore at matching quality
+                val existingDiskUri = DownloadStorage.findExistingTrack(applicationContext, cleanId, task.quality)
                 if (existingDiskUri != null) {
                     downloads.complete(taskId, existingDiskUri.toString())
                     continue
@@ -150,7 +154,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     val nextTask = downloads.nextPending(taskId)
                     if (nextTask != null && !prefetched.containsKey(nextTask.id)) {
                         val nextCleanId = DownloadStorage.normalizeTrackId(nextTask.track.id)
-                        if (DownloadStorage.findExistingTrack(applicationContext, nextCleanId) == null) {
+                        if (DownloadStorage.findExistingTrack(applicationContext, nextCleanId, nextTask.quality) == null) {
                             prefetched[nextTask.id] = CoroutineScope(currentCoroutineContext()).async(Dispatchers.IO) {
                                 runCatching {
                                     resolveWithFallback(nextCleanId, nextTask.quality)

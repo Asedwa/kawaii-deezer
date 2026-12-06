@@ -38,11 +38,14 @@ import org.kde.plasmawave.BuildConfig
 import org.kde.plasmawave.deezer.DeezerLoginDialog
 import org.kde.plasmawave.deezer.StreamingQuality
 import org.kde.plasmawave.download.DownloadQuality
+import org.kde.plasmawave.download.DownloadedPlaylistSummary
 import org.kde.plasmawave.theme.LocalPlasmaColors
 import org.kde.plasmawave.ui.MainViewModel
 import org.kde.plasmawave.ui.components.HomeWidgetType
 import org.kde.plasmawave.ui.components.NavBarStyle
 import org.kde.plasmawave.ui.components.ScreenTransition
+import org.kde.plasmawave.ui.components.formatStorageSizeTr
+import org.kde.plasmawave.ui.components.shortLabel
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
@@ -967,6 +970,178 @@ fun SettingsScreen(
                     }
 
                     SettingsCategory.DOWNLOADS_AND_STORAGE -> {
+                        LaunchedEffect(Unit) { viewModel.refreshStorageBreakdown() }
+                        var pendingDeletePlaylist by remember { mutableStateOf<DownloadedPlaylistSummary?>(null) }
+                        var showDeleteAllConfirm by remember { mutableStateOf(false) }
+
+                        pendingDeletePlaylist?.let { target ->
+                            AlertDialog(
+                                onDismissRequest = { pendingDeletePlaylist = null },
+                                title = { Text("İndirilen Listeyi Sil", fontWeight = FontWeight.Bold) },
+                                text = {
+                                    Text(
+                                        "\"${target.name}\" (${target.completedCount} şarkı • ${formatStorageSizeTr(target.sizeBytes)}) cihazdan silinecek. Başka indirilen listelerde ortak kullanılan şarkılar korunur."
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            viewModel.deleteDownloadedPlaylist(target.taskIds, target.name)
+                                            pendingDeletePlaylist = null
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                    ) { Text("Sil") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { pendingDeletePlaylist = null }) { Text("İptal") }
+                                }
+                            )
+                        }
+                        if (showDeleteAllConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showDeleteAllConfirm = false },
+                                title = { Text("Tüm İndirilen Müzikleri Sil", fontWeight = FontWeight.Bold) },
+                                text = {
+                                    Text(
+                                        "${storageBreakdown.downloadedTrackCount} indirilen şarkı (${formatStorageSizeTr(storageBreakdown.downloadsBytes)}) cihazdan kalıcı olarak silinecek."
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            viewModel.deleteAllDownloadedMusic()
+                                            showDeleteAllConfirm = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                    ) { Text("Tümünü Sil") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showDeleteAllConfirm = false }) { Text("İptal") }
+                                }
+                            )
+                        }
+
+                        PhoneSettingsGroupLabel("DEPOLAMA KULLANIMI")
+                        PhoneSettingsCard {
+                            val totalBytes = storageBreakdown.totalBytes.coerceAtLeast(1L)
+                            val musicFraction = (storageBreakdown.downloadsBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                            val cacheBytes = storageBreakdown.mediaCacheBytes + storageBreakdown.imageCacheBytes
+                            val cacheFraction = (cacheBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f - musicFraction)
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "İndirilen Müzikler: ${formatStorageSizeTr(storageBreakdown.downloadsBytes)}",
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            "${storageBreakdown.downloadedTrackCount} şarkı • ${storageBreakdown.downloadedPlaylistCount} liste • Toplam uygulama: ${formatStorageSizeTr(storageBreakdown.totalBytes)}",
+                                            color = colors.textSecondary,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(colors.border.copy(alpha = 0.4f))
+                                ) {
+                                    if (musicFraction > 0f) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxHeight()
+                                                .weight(musicFraction.coerceAtLeast(0.01f))
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        )
+                                    }
+                                    if (cacheFraction > 0f) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxHeight()
+                                                .weight(cacheFraction.coerceAtLeast(0.01f))
+                                                .background(Color(0xFF14B8A6))
+                                        )
+                                    }
+                                    val rest = (1f - musicFraction - cacheFraction).coerceAtLeast(0f)
+                                    if (rest > 0f) {
+                                        Box(Modifier.fillMaxHeight().weight(rest.coerceAtLeast(0.01f)))
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "Önbellek: ${formatStorageSizeTr(cacheBytes)} • Veritabanı: ${formatStorageSizeTr(storageBreakdown.dbBytes)}",
+                                    color = colors.textSecondary,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            PhoneSettingsDivider()
+                            SettingsLink(
+                                icon = Icons.Default.CleaningServices,
+                                title = "Medya ve kapak önbelleğini temizle",
+                                subtitle = "İndirilen şarkılarınız ve listeleriniz etkilenmez",
+                                onClick = { viewModel.clearAppCaches() }
+                            )
+                        }
+
+                        if (storageBreakdown.downloadedPlaylists.isNotEmpty() || storageBreakdown.downloadedTrackCount > 0) {
+                            PhoneSettingsGroupLabel("İNDİRİLEN LİSTELER (${storageBreakdown.downloadedPlaylists.size})")
+                            PhoneSettingsCard {
+                                storageBreakdown.downloadedPlaylists.forEachIndexed { index, summary ->
+                                    if (index > 0) PhoneSettingsDivider()
+                                    val qualityText = summary.qualities.joinToString("/") { it.shortLabel() }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LibraryMusic,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                summary.name,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                "${summary.completedCount}/${summary.trackCount} şarkı • $qualityText • ${formatStorageSizeTr(summary.sizeBytes)}",
+                                                color = colors.textSecondary,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(onClick = { pendingDeletePlaylist = summary }) {
+                                            Icon(
+                                                Icons.Default.DeleteOutline,
+                                                contentDescription = "Listeyi cihazdan sil",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
+                                if (storageBreakdown.downloadedPlaylists.isNotEmpty()) PhoneSettingsDivider()
+                                SettingsLink(
+                                    icon = Icons.Default.DeleteSweep,
+                                    title = "Tüm indirilen müzikleri sil",
+                                    subtitle = "${storageBreakdown.downloadedTrackCount} şarkı (${formatStorageSizeTr(storageBreakdown.downloadsBytes)}) kaldırılır",
+                                    onClick = { showDeleteAllConfirm = true }
+                                )
+                            }
+                        }
+
                         PhoneSettingsGroupLabel("İNDİRME YÖNETİMİ VE DEPOLAMA")
                         PhoneSettingsCard {
                             SettingsLink(

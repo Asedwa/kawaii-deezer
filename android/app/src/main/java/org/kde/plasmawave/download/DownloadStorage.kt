@@ -15,10 +15,20 @@ object DownloadStorage {
     fun normalizeTrackId(id: String): String =
         id.removePrefix("deezer:").removePrefix("local:download-").trim()
 
+    private fun matchesQualityExtension(fileName: String, quality: DownloadQuality?): Boolean {
+        if (quality == null) return true
+        return when (quality) {
+            DownloadQuality.FLAC -> fileName.endsWith(".flac", ignoreCase = true)
+            // MP3_128 and MP3_320 share the .mp3 extension, so filenames alone cannot prove bitrate.
+            DownloadQuality.MP3_320, DownloadQuality.MP3_128 -> false
+        }
+    }
+
     /** Find an existing audio file on disk or in MediaStore for a given Deezer track ID. */
-    fun findExistingTrack(context: Context, trackId: String): Uri? {
+    fun findExistingTrack(context: Context, trackId: String, quality: DownloadQuality? = null): Uri? {
         val cleanId = normalizeTrackId(trackId)
         if (cleanId.isEmpty() || !cleanId.all(Char::isDigit)) return null
+        if (quality == DownloadQuality.MP3_320 || quality == DownloadQuality.MP3_128) return null
 
         // 1. Direct file check in Music/PlasmaWave (including playlist subfolders)
         try {
@@ -26,7 +36,10 @@ object DownloadStorage {
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "PlasmaWave")
             if (dir.isDirectory) {
                 val match = dir.walkTopDown().maxDepth(2).firstOrNull { file ->
-                    file.isFile && file.name.contains("[$cleanId]") && file.length() > 0
+                    file.isFile &&
+                        file.name.contains("[$cleanId]") &&
+                        matchesQualityExtension(file.name, quality) &&
+                        file.length() > 0
                 }
                 if (match != null) return Uri.fromFile(match)
             }
@@ -44,8 +57,12 @@ object DownloadStorage {
                 selectionArgs,
                 null
             )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID))
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameCol) ?: continue
+                    if (!matchesQualityExtension(name, quality)) continue
+                    val id = cursor.getLong(idCol)
                     return ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                 }
             }
@@ -55,7 +72,8 @@ object DownloadStorage {
     }
 
     /** Fast scan of all Deezer track IDs already saved in Music/PlasmaWave or MediaStore. */
-    fun scanDownloadedTrackIds(context: Context): Set<String> {
+    fun scanDownloadedTrackIds(context: Context, quality: DownloadQuality? = null): Set<String> {
+        if (quality == DownloadQuality.MP3_320 || quality == DownloadQuality.MP3_128) return emptySet()
         val ids = mutableSetOf<String>()
 
         // 1. Direct directory scan (including playlist subfolders)
@@ -64,7 +82,7 @@ object DownloadStorage {
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "PlasmaWave")
             if (dir.isDirectory) {
                 dir.walkTopDown().maxDepth(2).forEach { file ->
-                    if (file.isFile) {
+                    if (file.isFile && matchesQualityExtension(file.name, quality)) {
                         bracketIdRegex.find(file.name)?.groupValues?.get(1)?.let { ids.add(it) }
                     }
                 }
@@ -86,12 +104,51 @@ object DownloadStorage {
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameCol) ?: continue
+                    if (!matchesQualityExtension(name, quality)) continue
                     bracketIdRegex.find(name)?.groupValues?.get(1)?.let { ids.add(it) }
                 }
             }
         } catch (_: Exception) {}
 
         return ids
+    }
+
+    fun resolveUriSizeBytes(context: Context, uriStr: String?): Long {
+        if (uriStr.isNullOrBlank()) return 0L
+        return runCatching {
+            val uri = Uri.parse(uriStr)
+            if (uri.scheme == "file") {
+                uri.path?.let { File(it).takeIf(File::isFile)?.length() } ?: 0L
+            } else {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                    afd.length.coerceAtLeast(0L)
+                } ?: 0L
+            }
+        }.getOrDefault(0L)
+    }
+
+    fun deleteDownloadedUri(context: Context, uriStr: String?): Boolean {
+        if (uriStr.isNullOrBlank()) return false
+        return runCatching {
+            val uri = Uri.parse(uriStr)
+            if (uri.scheme == "file") {
+                uri.path?.let { File(it).delete() } == true
+            } else {
+                context.contentResolver.delete(uri, null, null) > 0
+            }
+        }.getOrDefault(false)
+    }
+
+    fun pruneEmptyPlaylistDir(playlistName: String?) {
+        if (playlistName.isNullOrBlank()) return
+        runCatching {
+            @Suppress("DEPRECATION")
+            val rootDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "PlasmaWave")
+            val targetDir = DownloadWorker.resolveSafeDownloadDirectory(rootDir, playlistName)
+            if (targetDir != rootDir && targetDir.isDirectory && targetDir.list().isNullOrEmpty()) {
+                targetDir.delete()
+            }
+        }
     }
 
     /**

@@ -17,11 +17,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.kde.plasmawave.ui.components.DownloadQualityPickerSheet
 import org.kde.plasmawave.ui.components.bottomBarClearance
+import org.kde.plasmawave.ui.components.formatStorageSizeTr
+import org.kde.plasmawave.ui.components.shortLabel
 import org.kde.plasmawave.download.DownloadQuality
 import org.kde.plasmawave.download.SavedDownload
 import org.kde.plasmawave.theme.LocalPlasmaColors
+import org.kde.plasmawave.ui.DEEZER_FAVORITES_ID
 import org.kde.plasmawave.ui.MainViewModel
+import uniffi.plasmawave_core.FfiPlaylist
 
 private data class PlaylistDownloadGroup(
     val key: String,
@@ -29,15 +34,191 @@ private data class PlaylistDownloadGroup(
     val tasks: List<SavedDownload>
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val downloads by viewModel.fullDownloads.collectAsState()
     val oldDownloads by viewModel.downloads.collectAsState()
     val quality by viewModel.downloadQuality.collectAsState()
     val mobileAllowed by viewModel.mobileDownloadsAllowed.collectAsState()
+    val storageBreakdown by viewModel.storageBreakdown.collectAsState()
+    val deezerUser by viewModel.deezerUser.collectAsState()
+    val deezerPlaylists by viewModel.deezerPlaylists.collectAsState()
+    val deezerFavorites by viewModel.deezerFavorites.collectAsState()
     val colors = LocalPlasmaColors.current
     var showQuality by remember { mutableStateOf(false) }
+    var showBulkPlaylistPicker by remember { mutableStateOf(false) }
+    var bulkSelectedPlaylists by remember { mutableStateOf<List<FfiPlaylist>>(emptyList()) }
+    var showBulkQualitySheet by remember { mutableStateOf(false) }
+    var pendingDeleteGroup by remember { mutableStateOf<PlaylistDownloadGroup?>(null) }
+    var pendingDeleteSingle by remember { mutableStateOf<SavedDownload?>(null) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+
+    LaunchedEffect(downloads.size) { viewModel.refreshStorageBreakdown() }
+    val storageByPlaylistKey = remember(storageBreakdown.downloadedPlaylists) {
+        storageBreakdown.downloadedPlaylists.associateBy { it.key }
+    }
+
+    val downloadablePlaylists = remember(deezerUser, deezerPlaylists, deezerFavorites) {
+        buildList {
+            if (deezerUser != null || deezerFavorites.isNotEmpty()) {
+                add(
+                    FfiPlaylist(
+                        id = DEEZER_FAVORITES_ID,
+                        name = "Sevdiğim Şarkılar",
+                        description = null,
+                        isLocal = false,
+                        trackCount = deezerFavorites.size.toUInt(),
+                        artworkUrl = null,
+                        origin = "real"
+                    )
+                )
+            }
+            addAll(deezerPlaylists.map { it.playlist })
+        }
+    }
+
+    pendingDeleteGroup?.let { target ->
+        val sizeText = storageByPlaylistKey[target.key]?.let { " • ${formatStorageSizeTr(it.sizeBytes)}" }.orEmpty()
+        AlertDialog(
+            onDismissRequest = { pendingDeleteGroup = null },
+            title = { Text("İndirilen Listeyi Sil", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "\"${target.name}\" (${target.tasks.size} şarkı$sizeText) cihazdan silinecek. Başka indirilen listelerde ortak kullanılan şarkılar korunur."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteDownloadedPlaylist(target.tasks.map { it.id }, target.name)
+                        pendingDeleteGroup = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Cihazdan Sil") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteGroup = null }) { Text("İptal") } }
+        )
+    }
+
+    pendingDeleteSingle?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteSingle = null },
+            title = { Text("İndirilen Şarkıyı Sil", fontWeight = FontWeight.Bold) },
+            text = { Text("\"${target.track.title}\" cihazdan silinecek.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteSingleDownload(target.id)
+                        pendingDeleteSingle = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Sil") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteSingle = null }) { Text("İptal") } }
+        )
+    }
+
+    if (showBulkPlaylistPicker) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var pickedIds by remember { mutableStateOf(setOf<String>()) }
+        ModalBottomSheet(
+            onDismissRequest = { showBulkPlaylistPicker = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp)
+                    .navigationBarsPadding()
+            ) {
+                Text("Liste Halinde İndir", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "İndirmek istediğin Deezer listelerini seç, ardından kalitesini belirle.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                Spacer(Modifier.height(12.dp))
+                if (deezerUser == null) {
+                    Text(
+                        "Liste indirmek için önce Deezer hesabına giriş yap.",
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                } else if (downloadablePlaylists.isEmpty()) {
+                    Text(
+                        "İndirilebilir Deezer çalma listesi bulunamadı.",
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                        items(downloadablePlaylists, key = { it.id }) { pl ->
+                            val checked = pl.id in pickedIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        pickedIds = if (checked) pickedIds - pl.id else pickedIds + pl.id
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = {
+                                        pickedIds = if (it) pickedIds + pl.id else pickedIds - pl.id
+                                    }
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(pl.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${pl.trackCount} şarkı", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            bulkSelectedPlaylists = downloadablePlaylists.filter { it.id in pickedIds }
+                            showBulkPlaylistPicker = false
+                            if (bulkSelectedPlaylists.isNotEmpty()) showBulkQualitySheet = true
+                        },
+                        enabled = pickedIds.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Kalite Seç (${pickedIds.size} liste)", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBulkQualitySheet && bulkSelectedPlaylists.isNotEmpty()) {
+        val label = if (bulkSelectedPlaylists.size == 1) bulkSelectedPlaylists.first().name
+        else "${bulkSelectedPlaylists.size} çalma listesi"
+        val totalTracks = bulkSelectedPlaylists.sumOf { it.trackCount.toInt() }
+        DownloadQualityPickerSheet(
+            title = label,
+            trackCount = totalTracks,
+            defaultQuality = quality,
+            onConfirm = { chosen ->
+                bulkSelectedPlaylists.forEach { pl ->
+                    viewModel.downloadDeezerPlaylistById(pl, chosen)
+                }
+                bulkSelectedPlaylists = emptyList()
+            },
+            onDismiss = { showBulkQualitySheet = false }
+        )
+    }
 
     val totalPending = remember(downloads) { downloads.count { it.state == "running" || it.state == "queued" } }
     val playlistGroups = remember(downloads) {
@@ -67,10 +248,18 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
         item {
             Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }
-                Text("İndirmeler", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("İndirmeler", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                FilledTonalButton(
+                    onClick = { showBulkPlaylistPicker = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Liste İndir", style = MaterialTheme.typography.labelLarge)
+                }
             }
             Text(
-                "Müzik / PlasmaWave • Listeler klasör olarak kaydedilir",
+                "${storageBreakdown.downloadedTrackCount} şarkı • ${formatStorageSizeTr(storageBreakdown.downloadsBytes)} • Müzik / PlasmaWave",
                 color = colors.textSecondary,
                 modifier = Modifier.padding(start = 12.dp),
                 style = MaterialTheme.typography.bodySmall
@@ -137,10 +326,14 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
             }
             items(playlistGroups, key = { "pl:${it.key}" }) { group ->
                 val expanded = expandedGroups[group.key] == true
+                val sizeBytes = storageByPlaylistKey[group.key]?.sizeBytes ?: 0L
                 PlaylistDownloadCard(
                     group = group,
+                    sizeBytes = sizeBytes,
                     expanded = expanded,
                     onToggleExpand = { expandedGroups[group.key] = !expanded },
+                    onDeleteGroup = { pendingDeleteGroup = group },
+                    onDeleteSingle = { pendingDeleteSingle = it },
                     viewModel = viewModel
                 )
             }
@@ -158,7 +351,9 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
                 )
                 Spacer(Modifier.height(6.dp))
             }
-            itemsIndexed(singlePending, key = { _, it -> it.id }) { index, task -> DownloadCard(task, index + 1, viewModel) }
+            itemsIndexed(singlePending, key = { _, it -> it.id }) { index, task ->
+                DownloadCard(task, index + 1, viewModel, onDeleteSingle = { pendingDeleteSingle = task })
+            }
         }
 
         if (singleFinished.isNotEmpty()) {
@@ -171,7 +366,9 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            items(singleFinished, key = { it.id }) { task -> DownloadCard(task, null, viewModel) }
+            items(singleFinished, key = { it.id }) { task ->
+                DownloadCard(task, null, viewModel, onDeleteSingle = { pendingDeleteSingle = task })
+            }
         }
 
         if (downloads.isEmpty() && oldDownloads.isEmpty()) item {
@@ -209,8 +406,11 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
 @Composable
 private fun PlaylistDownloadCard(
     group: PlaylistDownloadGroup,
+    sizeBytes: Long,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
+    onDeleteGroup: () -> Unit,
+    onDeleteSingle: (SavedDownload) -> Unit,
     viewModel: MainViewModel
 ) {
     val colors = LocalPlasmaColors.current
@@ -221,6 +421,10 @@ private fun PlaylistDownloadCard(
     val activeCount = activeTasks.size
     val failedCount = remember(group.tasks) { group.tasks.count { it.state == "failed" } }
     val runningTask = remember(group.tasks) { group.tasks.firstOrNull { it.state == "running" } }
+    val qualityLabel = remember(group.tasks) {
+        group.tasks.map { it.quality }.distinct().joinToString("/") { it.shortLabel() }
+    }
+    val sizeSuffix = if (sizeBytes > 0L) " • ${formatStorageSizeTr(sizeBytes)}" else ""
 
     val progressFraction = if (totalCount > 0) {
         val currentFraction = (runningTask?.progress ?: 0) / 100f
@@ -228,10 +432,10 @@ private fun PlaylistDownloadCard(
     } else 0f
 
     val statusText = when {
-        activeCount > 0 -> "$completedCount / $totalCount indirildi • $activeCount sırada"
-        failedCount > 0 -> "$completedCount / $totalCount indirildi • $failedCount başarısız"
-        completedCount == totalCount -> "$totalCount şarkı indirildi • Çevrimdışı hazır"
-        else -> "$completedCount / $totalCount şarkı indirildi"
+        activeCount > 0 -> "$completedCount/$totalCount • $activeCount sırada • $qualityLabel"
+        failedCount > 0 -> "$completedCount/$totalCount • $failedCount başarısız • $qualityLabel"
+        completedCount == totalCount -> "$totalCount şarkı • $qualityLabel$sizeSuffix"
+        else -> "$completedCount/$totalCount şarkı • $qualityLabel$sizeSuffix"
     }
 
     Card(
@@ -283,8 +487,12 @@ private fun PlaylistDownloadCard(
                         Icon(Icons.Default.Cancel, contentDescription = "Liste indirmesini iptal et")
                     }
                 } else {
-                    IconButton(onClick = { viewModel.forgetDownloadGroup(group.tasks.map { it.id }) }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Listeyi geçmişten kaldır")
+                    IconButton(onClick = onDeleteGroup) {
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            contentDescription = "İndirilen listeyi cihazdan sil",
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
                 IconButton(onClick = onToggleExpand) {
@@ -316,7 +524,8 @@ private fun PlaylistDownloadCard(
                         viewModel = viewModel,
                         onPlayOverride = if (completedIndex >= 0) {
                             { viewModel.playDownloadedPlaylist(completedTasks, completedIndex) }
-                        } else null
+                        } else null,
+                        onDeleteSingle = { onDeleteSingle(task) }
                     )
                 }
             }
@@ -329,7 +538,8 @@ private fun DownloadCard(
     task: SavedDownload,
     queuePosition: Int?,
     viewModel: MainViewModel,
-    onPlayOverride: (() -> Unit)? = null
+    onPlayOverride: (() -> Unit)? = null,
+    onDeleteSingle: (() -> Unit)? = null
 ) {
     val colors = LocalPlasmaColors.current
     Card(
@@ -363,8 +573,8 @@ private fun DownloadCard(
                     }
                 }
                 if (task.state !in listOf("queued", "running")) {
-                    IconButton(onClick = { viewModel.forgetFullDownload(task.id) }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Geçmişten kaldır; dosyayı silme")
+                    IconButton(onClick = { onDeleteSingle?.invoke() ?: viewModel.deleteSingleDownload(task.id) }) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Cihazdan sil")
                     }
                 }
             }

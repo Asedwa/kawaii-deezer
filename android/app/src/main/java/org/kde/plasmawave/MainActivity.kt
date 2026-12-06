@@ -47,6 +47,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.kde.plasmawave.download.DownloadQuality
 import org.kde.plasmawave.player.summaryLabel
 import org.kde.plasmawave.theme.LocalPlasmaColors
 import org.kde.plasmawave.theme.PlasmaTheme
@@ -175,19 +176,36 @@ class MainActivity : ComponentActivity() {
 
             var trackForPlaylist by remember { mutableStateOf<FfiTrack?>(null) }
             var showSleepTimerDialog by remember { mutableStateOf(false) }
-            var requestedDownloads by remember { mutableStateOf<Triple<List<FfiTrack>, String?, String?>?>(null) }
+            data class PendingDownloadRequest(
+                val tracks: List<FfiTrack>,
+                val playlistId: String?,
+                val playlistName: String?,
+                val quality: DownloadQuality?
+            )
+            var requestedDownloads by remember { mutableStateOf<PendingDownloadRequest?>(null) }
             val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 val request = requestedDownloads
-                if (granted && request != null) viewModel.downloadFullTracks(request.first, request.second, request.third)
-                else if (!granted) Toast.makeText(this@MainActivity, "Şarkıları kaydetmek için depolama izni gerekli", Toast.LENGTH_LONG).show()
+                if (granted && request != null) {
+                    viewModel.downloadFullTracks(
+                        tracks = request.tracks,
+                        playlistId = request.playlistId,
+                        playlistName = request.playlistName,
+                        quality = request.quality ?: viewModel.downloadQuality.value
+                    )
+                } else if (!granted) Toast.makeText(this@MainActivity, "Şarkıları kaydetmek için depolama izni gerekli", Toast.LENGTH_LONG).show()
                 requestedDownloads = null
             }
-            val requestDownload: (List<FfiTrack>, String?, String?) -> Unit = { tracks, playlistId, playlistName ->
+            val requestDownload: (List<FfiTrack>, String?, String?, DownloadQuality?) -> Unit = { tracks, playlistId, playlistName, quality ->
                 if (deezerUser == null) Toast.makeText(this@MainActivity, "Şarkıları indirmek için Deezer'a giriş yap", Toast.LENGTH_LONG).show()
                 else if (Build.VERSION.SDK_INT <= 28 && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                    requestedDownloads = Triple(tracks, playlistId, playlistName)
+                    requestedDownloads = PendingDownloadRequest(tracks, playlistId, playlistName, quality)
                     storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                } else viewModel.downloadFullTracks(tracks, playlistId, playlistName)
+                } else viewModel.downloadFullTracks(
+                    tracks = tracks,
+                    playlistId = playlistId,
+                    playlistName = playlistName,
+                    quality = quality ?: viewModel.downloadQuality.value
+                )
             }
 
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
@@ -554,7 +572,7 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel,
                         sheetState = menuSheetState,
                         onAddToPlaylist = { trackForPlaylist = it },
-                        onRequestDownload = { requestDownload(listOf(it), null, null) },
+                        onRequestDownload = { requestDownload(listOf(it), null, null, null) },
                         onShowSleepTimer = { showSleepTimerDialog = true }
                     )
 

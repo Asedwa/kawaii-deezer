@@ -54,4 +54,33 @@ class DownloadQueueTest {
         assertTrue("Should skip all 500 tracks", selected.isEmpty())
         assertTrue("Execution should be near-instant (< 50ms), was ${elapsed}ms", elapsed < 50)
     }
+
+    @Test fun sameTrackCanBeEnqueuedInDifferentQualityForAnotherPlaylist() {
+        val t = track("deezer:101")
+        val existing = listOf(
+            SavedDownload(
+                id = "d1",
+                track = t,
+                quality = DownloadQuality.MP3_128,
+                state = "completed",
+                progress = 100,
+                uri = "file:///music/101.mp3",
+                playlistId = "pl1",
+                playlistName = "Liste A"
+            )
+        )
+        assertEquals(listOf(t), selectTracksToEnqueue(listOf(t), DownloadQuality.FLAC, existing))
+        assertTrue(selectTracksToEnqueue(listOf(t), DownloadQuality.MP3_128, existing).isEmpty())
+    }
+
+    @Test fun deleteGroupPreservesSharedUriReferencedByAnotherPlaylist() {
+        val t1 = track("deezer:1")
+        val t2 = track("deezer:2")
+        val items = listOf(
+            SavedDownload("a1", t1, DownloadQuality.MP3_320, "completed", 100, "file:///shared.mp3", playlistId = "p1", playlistName = "A"),
+            SavedDownload("a2", t2, DownloadQuality.MP3_320, "completed", 100, "file:///only_a.mp3", playlistId = "p1", playlistName = "A"),
+            SavedDownload("b1", t1, DownloadQuality.MP3_320, "completed", 100, "file:///shared.mp3", playlistId = "p2", playlistName = "B")
+        )
+        assertEquals(setOf("file:///only_a.mp3"), selectUrisSafeToDelete(setOf("a1", "a2"), items))
+    }
 }

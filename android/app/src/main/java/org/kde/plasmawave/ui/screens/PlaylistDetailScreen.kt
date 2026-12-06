@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -96,6 +97,8 @@ import org.kde.plasmawave.ui.PlaylistTrackEntry
 import org.kde.plasmawave.ui.PlaylistTrackSort
 import org.kde.plasmawave.ui.sortPlaylistTracks
 import org.kde.plasmawave.ui.components.ArtworkImage
+import org.kde.plasmawave.download.DownloadQuality
+import org.kde.plasmawave.ui.components.DownloadQualityPickerSheet
 import org.kde.plasmawave.ui.components.LocalDownloadStatus
 import org.kde.plasmawave.ui.components.TrackListItem
 import uniffi.plasmawave_core.FfiPlaylist
@@ -113,7 +116,7 @@ fun PlaylistDetailScreen(
     playlist: FfiPlaylist,
     viewModel: MainViewModel,
     onBack: () -> Unit,
-    onDownloadPlaylist: (List<FfiTrack>, String?, String?) -> Unit,
+    onDownloadPlaylist: (List<FfiTrack>, String?, String?, DownloadQuality?) -> Unit,
     dynamicColorEnabled: Boolean,
     ambientBackgroundEnabled: Boolean,
     ambientBackdropStyle: AmbientBackdropStyle,
@@ -136,6 +139,10 @@ fun PlaylistDetailScreen(
     var showSort by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showOverflow by remember { mutableStateOf(false) }
+    var showDownloadQualityPicker by remember { mutableStateOf(false) }
+    var showDownloadedOptions by remember { mutableStateOf(false) }
+    val defaultDownloadQuality by viewModel.downloadQuality.collectAsState()
+    val fullDownloads by viewModel.fullDownloads.collectAsState()
     var query by rememberSaveable(playlist.id) { mutableStateOf("") }
     var searchOpen by rememberSaveable(playlist.id) { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
@@ -413,10 +420,51 @@ fun PlaylistDetailScreen(
                         Spacer(Modifier.height(14.dp))
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             if (hasDeezerTracks) {
-                                val onDownload = { onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name) }
+                                val playlistTaskIds = remember(fullDownloads, playlist.id, playlist.name) {
+                                    fullDownloads.filter {
+                                        it.playlistId == playlist.id || it.playlistName == playlist.name
+                                    }.map { it.id }
+                                }
+                                if (showDownloadQualityPicker) {
+                                    DownloadQualityPickerSheet(
+                                        title = playlist.name,
+                                        trackCount = downloadableEntries.size,
+                                        defaultQuality = defaultDownloadQuality,
+                                        onConfirm = { chosen ->
+                                            onDownloadPlaylist(downloadableEntries.map { it.track }, playlist.id, playlist.name, chosen)
+                                        },
+                                        onDismiss = { showDownloadQualityPicker = false }
+                                    )
+                                }
+                                if (showDownloadedOptions) {
+                                    AlertDialog(
+                                        onDismissRequest = { showDownloadedOptions = false },
+                                        title = { Text(playlist.name, fontWeight = FontWeight.Bold) },
+                                        text = { Text("Bu liste çevrimdışı için indirildi. Farklı kalitede yeniden indirebilir veya cihazdan silebilirsin.") },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                showDownloadedOptions = false
+                                                showDownloadQualityPicker = true
+                                            }) { Text("Farklı Kalitede İndir") }
+                                        },
+                                        dismissButton = {
+                                            if (playlistTaskIds.isNotEmpty()) {
+                                                TextButton(
+                                                    onClick = {
+                                                        showDownloadedOptions = false
+                                                        viewModel.deleteDownloadedPlaylist(playlistTaskIds, playlist.name)
+                                                    },
+                                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                                ) { Text("Cihazdan Sil") }
+                                            } else {
+                                                TextButton(onClick = { showDownloadedOptions = false }) { Text("Kapat") }
+                                            }
+                                        }
+                                    )
+                                }
                                 when {
                                     isFullyDownloaded -> FilledTonalButton(
-                                        onClick = onDownload,
+                                        onClick = { showDownloadedOptions = true },
                                         contentPadding = PaddingValues(horizontal = 14.dp),
                                         colors = ButtonDefaults.filledTonalButtonColors(
                                             containerColor = Color(0xFF10B981).copy(alpha = 0.16f),
@@ -428,7 +476,7 @@ fun PlaylistDetailScreen(
                                         Text("İndirildi")
                                     }
                                     activeDownloadCount > 0 -> OutlinedButton(
-                                        onClick = onDownload,
+                                        onClick = { showDownloadQualityPicker = true },
                                         colors = glassOutlinedColors,
                                         border = glassOutlinedBorder,
                                         contentPadding = PaddingValues(horizontal = 14.dp)
@@ -438,7 +486,7 @@ fun PlaylistDetailScreen(
                                         Text("İndiriliyor")
                                     }
                                     else -> OutlinedButton(
-                                        onClick = onDownload,
+                                        onClick = { showDownloadQualityPicker = true },
                                         colors = glassOutlinedColors,
                                         border = glassOutlinedBorder,
                                         contentPadding = PaddingValues(horizontal = 14.dp)

@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
 import org.kde.plasmawave.ui.components.AddHomeWidgetBottomSheet
 import org.kde.plasmawave.ui.components.CustomizeHomeWidgetBottomSheet
+import org.kde.plasmawave.ui.components.DownloadQualityPickerSheet
 import org.kde.plasmawave.ui.components.FavoritesShuffleWidget
 import org.kde.plasmawave.ui.components.HomeEditHoldIndicatorPill
 import org.kde.plasmawave.ui.components.HomeEditToolbar
@@ -170,6 +171,8 @@ fun LibraryScreen(
     }
     var showViewSheet by remember { mutableStateOf(false) }
     var actionsTargetId by remember { mutableStateOf<String?>(null) }
+    var downloadQualityTarget by remember { mutableStateOf<FfiPlaylist?>(null) }
+    val defaultDownloadQuality by viewModel.downloadQuality.collectAsState()
     LaunchedEffect(viewPrefs.showSourceChips) { if (!viewPrefs.showSourceChips) filter = PlaylistFilter.ALL }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -371,13 +374,24 @@ fun LibraryScreen(
     }
     val actionsTarget = actionsTargetId?.let { id -> entriesById[id]?.playlist }
     if (actionsTarget != null) {
+        val canDownloadPlaylist = deezerUser != null && !actionsTarget.isLocal
         LibraryPlaylistActionsSheet(
             title = actionsTarget.name,
             pinned = "playlist:${actionsTarget.id}" in pinnedIds,
             onOpen = { onPlaylistClick(actionsTarget) },
             onEditAppearance = { appearanceTargetId = actionsTarget.id },
             onTogglePin = { viewModel.togglePinnedPlaylist(actionsTarget) },
+            onDownload = if (canDownloadPlaylist) ({ downloadQualityTarget = actionsTarget }) else null,
             onDismiss = { actionsTargetId = null }
+        )
+    }
+    downloadQualityTarget?.let { target ->
+        DownloadQualityPickerSheet(
+            title = target.name,
+            trackCount = target.trackCount.toInt(),
+            defaultQuality = defaultDownloadQuality,
+            onConfirm = { chosen -> viewModel.downloadDeezerPlaylistById(target, chosen) },
+            onDismiss = { downloadQualityTarget = null }
         )
     }
     val appearanceTarget = appearanceTargetId?.let { id ->

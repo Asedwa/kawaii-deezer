@@ -48,6 +48,7 @@ import org.kde.plasmawave.deezer.StreamingQuality
 import org.kde.plasmawave.download.Downloads
 import org.kde.plasmawave.download.DownloadQuality
 import org.kde.plasmawave.download.DownloadStorage
+import org.kde.plasmawave.download.DownloadedPlaylistSummary
 import org.kde.plasmawave.download.SavedDownload
 import org.kde.plasmawave.ui.components.SeekbarStyle
 import org.kde.plasmawave.ui.components.AlbumCoverFrame
@@ -212,7 +213,12 @@ data class StorageBreakdown(
     val dbBytes: Long = 0L,
     val mediaCacheBytes: Long = 0L,
     val imageCacheBytes: Long = 0L,
-    val downloadsBytes: Long = 0L
+    val downloadsBytes: Long = 0L,
+    val downloadedTrackCount: Int = 0,
+    val downloadedPlaylistCount: Int = 0,
+    val downloadedPlaylists: List<DownloadedPlaylistSummary> = emptyList(),
+    val singleDownloadedCount: Int = 0,
+    val singleDownloadedBytes: Long = 0L
 ) {
     val totalBytes: Long get() = dbBytes + mediaCacheBytes + imageCacheBytes + downloadsBytes
 }
@@ -1774,16 +1780,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 (if (dbWal.exists()) dbWal.length() else 0L)
             val mediaCacheBytes = dirSizeBytes(File(app.cacheDir, "media_cache"))
             val imageCacheBytes = dirSizeBytes(File(app.cacheDir, "image_cache"))
+            @Suppress("DEPRECATION")
             val downloadsDir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
                 "PlasmaWave"
             )
-            val downloadsBytes = dirSizeBytes(downloadsDir)
+            val dirDownloadsBytes = dirSizeBytes(downloadsDir)
+
+            val allItems = fullDownloadManager.items.value
+            val uriSizeCache = HashMap<String, Long>()
+            fun sizeOf(uri: String?): Long {
+                if (uri.isNullOrBlank()) return 0L
+                return uriSizeCache.getOrPut(uri) { DownloadStorage.resolveUriSizeBytes(app, uri) }
+            }
+
+            val playlistSummaries = allItems
+                .filter { !it.playlistName.isNullOrBlank() }
+                .groupBy { it.playlistId ?: it.playlistName!! }
+                .map { (key, tasks) ->
+                    val completed = tasks.filter { it.state == "completed" && !it.uri.isNullOrBlank() }
+                    val uniqueUris = completed.mapNotNull { it.uri }.distinct()
+                    val bytes = uniqueUris.sumOf { sizeOf(it) }
+                    DownloadedPlaylistSummary(
+                        key = key,
+                        playlistId = tasks.firstNotNullOfOrNull { it.playlistId },
+                        name = tasks.firstNotNullOfOrNull { it.playlistName } ?: key,
+                        trackCount = tasks.size,
+                        completedCount = completed.size,
+                        activeCount = tasks.count { it.state == "queued" || it.state == "running" },
+                        sizeBytes = bytes,
+                        qualities = tasks.map { it.quality }.toSet(),
+                        taskIds = tasks.map { it.id }
+                    )
+                }
+                .sortedByDescending { it.sizeBytes }
+
+            val singleCompleted = allItems.filter {
+                it.playlistName.isNullOrBlank() && it.state == "completed" && !it.uri.isNullOrBlank()
+            }
+            val singleUniqueUris = singleCompleted.mapNotNull { it.uri }.distinct()
+            val singleBytes = singleUniqueUris.sumOf { sizeOf(it) }
+
+            val allCompletedUris = allItems
+                .filter { it.state == "completed" && !it.uri.isNullOrBlank() }
+                .mapNotNull { it.uri }
+                .distinct()
+            val trackedDownloadsBytes = allCompletedUris.sumOf { sizeOf(it) }
+            val totalDownloadsBytes = maxOf(dirDownloadsBytes, trackedDownloadsBytes)
+            val totalDownloadedTracks = maxOf(
+                allItems
+                    .filter { it.state == "completed" && !it.uri.isNullOrBlank() }
+                    .map { DownloadStorage.normalizeTrackId(it.track.id) }
+                    .distinct()
+                    .size,
+                _downloadedTracks.value.size
+            )
+
             _storageBreakdown.value = StorageBreakdown(
                 dbBytes = dbBytes,
                 mediaCacheBytes = mediaCacheBytes,
                 imageCacheBytes = imageCacheBytes,
-                downloadsBytes = downloadsBytes
+                downloadsBytes = totalDownloadsBytes,
+                downloadedTrackCount = totalDownloadedTracks,
+                downloadedPlaylistCount = playlistSummaries.size,
+                downloadedPlaylists = playlistSummaries,
+                singleDownloadedCount = singleUniqueUris.size,
+                singleDownloadedBytes = singleBytes
             )
         }
     }
@@ -1941,8 +2003,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelFullDownload(id: String) { viewModelScope.launch(Dispatchers.IO) { fullDownloadManager.cancel(id) } }
     fun cancelDownloadGroup(ids: List<String>) { viewModelScope.launch(Dispatchers.IO) { fullDownloadManager.cancelGroup(ids) } }
     fun cancelAllDownloads() { viewModelScope.launch(Dispatchers.IO) { fullDownloadManager.cancelAll() } }
-    fun forgetFullDownload(id: String) { viewModelScope.launch(Dispatchers.IO) { fullDownloadManager.forget(id) } }
-    fun forgetDownloadGroup(ids: List<String>) { viewModelScope.launch(Dispatchers.IO) { fullDownloadManager.forgetGroup(ids) } }
+    fun forgetFullDownload(id: String) { viewModelScope.launch(Dispatchers.IO) { fullDownloadManager.forget(id); refreshStorageBreakdown() } }
+    fun forgetDownloadGroup(ids: List<String>) { viewModelScope.launch(Dispatchers.IO) { fullDownloadManager.forgetGroup(ids); refreshStorageBreakdown() } }
+
+    fun deleteSingleDownload(taskId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val deleted = fullDownloadManager.deleteSingle(taskId)
+            refreshDownloadedTracks()
+            refreshStorageBreakdown()
+            _statusMessage.value = if (deleted > 0) "İndirilen şarkı cihazdan silindi" else "İndirme kaydı kaldırıldı"
+        }
+    }
+
+    fun deleteDownloadedPlaylist(taskIds: List<String>, playlistName: String?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val deleted = fullDownloadManager.deleteGroup(taskIds, playlistName)
+            refreshDownloadedTracks()
+            refreshStorageBreakdown()
+            val label = playlistName?.takeIf { it.isNotBlank() }?.let { "\"$it\"" } ?: "Liste"
+            _statusMessage.value = if (deleted > 0) "$label cihazdan silindi ($deleted dosya)" else "$label indirilenlerden kaldırıldı"
+        }
+    }
+
+    fun deleteAllDownloadedMusic() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val deleted = fullDownloadManager.deleteAllDownloaded()
+            refreshDownloadedTracks()
+            refreshStorageBreakdown()
+            _statusMessage.value = if (deleted > 0) "Tüm indirilen müzikler silindi ($deleted dosya)" else "İndirme kayıtları temizlendi"
+        }
+    }
     val pins = pinnedItems.items
     fun togglePinnedTrack(track: FfiTrack) = pinnedItems.toggle(PinnedItem.Track(track))
     fun togglePinnedPlaylist(playlist: FfiPlaylist) = pinnedItems.toggle(PinnedItem.Playlist(playlist))
@@ -3128,21 +3218,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun downloadFullTracks(tracks: List<FfiTrack>, playlistId: String? = null, playlistName: String? = null) {
+    fun downloadFullTracks(
+        tracks: List<FfiTrack>,
+        playlistId: String? = null,
+        playlistName: String? = null,
+        quality: DownloadQuality = downloadQuality.value
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val result = fullDownloadManager.enqueueAll(
                     tracks = tracks,
-                    quality = downloadQuality.value,
+                    quality = quality,
                     playlistId = playlistId,
                     playlistName = playlistName
                 )
-                val prefix = if (!playlistName.isNullOrBlank()) "\"$playlistName\": " else ""
+                val prefix = if (!playlistName.isNullOrBlank()) "\"$playlistName\" (${quality.label}): " else ""
                 _statusMessage.value = if (result.added > 0) "${prefix}${result.added} şarkı indirme sırasına eklendi" +
-                    if (result.skipped > 0) " • ${result.skipped} zaten cihazda mevcut" else ""
-                    else if (result.skipped > 0) "${prefix}Seçilen şarkıların tümü (${result.skipped}) zaten indirildi veya cihazda mevcut"
+                    if (result.skipped > 0) " • ${result.skipped} zaten bu kalitede mevcut" else ""
+                    else if (result.skipped > 0) "${prefix}Seçilen şarkıların tümü (${result.skipped}) zaten bu kalitede indirildi"
                     else "İndirilecek şarkı bulunamadı"
+                refreshStorageBreakdown()
             } catch (_: Exception) { _statusMessage.value = "İndirme başlatılamadı" }
+        }
+    }
+
+    fun downloadDeezerPlaylistById(
+        playlist: FfiPlaylist,
+        quality: DownloadQuality = downloadQuality.value
+    ) {
+        if (_deezerUser.value == null) {
+            _statusMessage.value = "Şarkıları indirmek için Deezer'a giriş yap"
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val tracks = getPlaylistTracks(playlist.id).filter { it.provider == "deezer" }
+                if (tracks.isEmpty()) {
+                    _statusMessage.value = "\"${playlist.name}\" içinde indirilebilir Deezer şarkısı bulunamadı"
+                    return@launch
+                }
+                val result = fullDownloadManager.enqueueAll(
+                    tracks = tracks,
+                    quality = quality,
+                    playlistId = playlist.id,
+                    playlistName = playlist.name
+                )
+                _statusMessage.value = if (result.added > 0) {
+                    "\"${playlist.name}\" (${quality.label}): ${result.added} şarkı sıraya eklendi" +
+                        if (result.skipped > 0) " • ${result.skipped} zaten mevcut" else ""
+                } else {
+                    "\"${playlist.name}\" (${quality.label}) zaten indirildi"
+                }
+                refreshStorageBreakdown()
+            } catch (_: Exception) {
+                _statusMessage.value = "\"${playlist.name}\" indirilemedi"
+            }
         }
     }
 

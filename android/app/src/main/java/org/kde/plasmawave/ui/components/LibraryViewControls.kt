@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PushPin
@@ -276,6 +277,7 @@ fun LibraryPlaylistActionsSheet(
     onOpen: () -> Unit,
     onEditAppearance: () -> Unit,
     onTogglePin: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -314,6 +316,15 @@ fun LibraryPlaylistActionsSheet(
                 colors = itemColors,
                 modifier = Modifier.clickable { onDismiss(); onTogglePin() }
             )
+            if (onDownload != null) {
+                ListItem(
+                    headlineContent = { Text("Listeyi indir") },
+                    supportingContent = { Text("Kalite seçerek çevrimdışı kaydet") },
+                    leadingContent = { Icon(Icons.Default.Download, contentDescription = null) },
+                    colors = itemColors,
+                    modifier = Modifier.clickable { onDismiss(); onDownload() }
+                )
+            }
         }
     }
 }

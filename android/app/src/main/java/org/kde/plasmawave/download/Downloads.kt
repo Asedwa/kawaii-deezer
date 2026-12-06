@@ -31,6 +31,35 @@ data class SavedDownload(
 
 data class EnqueueResult(val added: Int, val skipped: Int)
 
+data class DownloadedPlaylistSummary(
+    val key: String,
+    val playlistId: String?,
+    val name: String,
+    val trackCount: Int,
+    val completedCount: Int,
+    val activeCount: Int,
+    val sizeBytes: Long,
+    val qualities: Set<DownloadQuality>,
+    val taskIds: List<String>
+)
+
+/** Returns URIs owned by [deletingIds] that are no longer referenced by any remaining item. */
+internal fun selectUrisSafeToDelete(
+    deletingIds: Set<String>,
+    allItems: List<SavedDownload>
+): Set<String> {
+    if (deletingIds.isEmpty()) return emptySet()
+    val keptUris = allItems.asSequence()
+        .filter { it.id !in deletingIds }
+        .mapNotNull { it.uri?.takeIf(String::isNotBlank) }
+        .toSet()
+    return allItems.asSequence()
+        .filter { it.id in deletingIds }
+        .mapNotNull { it.uri?.takeIf(String::isNotBlank) }
+        .filter { it !in keptUris }
+        .toSet()
+}
+
 internal fun selectTracksToEnqueue(
     tracks: List<FfiTrack>,
     quality: DownloadQuality,
@@ -90,7 +119,7 @@ class Downloads private constructor(private val context: Context) {
     ): EnqueueResult {
         val cleanPlaylistName = playlistName?.trim()?.takeIf { it.isNotBlank() }
         val cleanPlaylistId = playlistId?.trim()?.takeIf { it.isNotBlank() }
-        val diskIds = DownloadStorage.scanDownloadedTrackIds(context)
+        val diskIds = DownloadStorage.scanDownloadedTrackIds(context, quality)
         val toDownload = selectTracksToEnqueue(tracks, quality, _items.value, diskIds)
             .map {
                 SavedDownload(
@@ -102,12 +131,13 @@ class Downloads private constructor(private val context: Context) {
                 )
             }
 
-        // For playlist downloads, also link already-downloaded tracks into the playlist group
-        // without re-downloading them, so the downloaded playlist is complete and playable offline.
+        // For playlist downloads, also link already-downloaded tracks of the same quality
+        // into the playlist group without re-downloading them.
         val linkedExisting = if (cleanPlaylistName != null) {
             val existingInThisPlaylist = _items.value
                 .filter {
                     ((cleanPlaylistId != null && it.playlistId == cleanPlaylistId) || it.playlistName == cleanPlaylistName) &&
+                        it.quality == quality &&
                         it.state in listOf("queued", "running", "completed")
                 }
                 .map { DownloadStorage.normalizeTrackId(it.track.id) }
@@ -116,8 +146,8 @@ class Downloads private constructor(private val context: Context) {
             tracks.mapNotNull { track ->
                 val cleanId = DownloadStorage.normalizeTrackId(track.id)
                 if (cleanId.isBlank() || !existingInThisPlaylist.add(cleanId)) return@mapNotNull null
-                val existingUri = findCompletedTrack(track.id)?.uri
-                    ?: DownloadStorage.findExistingTrack(context, cleanId)?.toString()
+                val existingUri = findCompletedTrack(track.id, quality)?.uri
+                    ?: DownloadStorage.findExistingTrack(context, cleanId, quality)?.toString()
                     ?: return@mapNotNull null
                 SavedDownload(
                     id = UUID.randomUUID().toString(),
@@ -176,11 +206,14 @@ class Downloads private constructor(private val context: Context) {
     }
 
     @Synchronized fun find(id: String): SavedDownload? = _items.value.firstOrNull { it.id == id }
-    fun findCompletedTrack(trackId: String): SavedDownload? {
+    fun findCompletedTrack(trackId: String, quality: DownloadQuality? = null): SavedDownload? {
         val cleanId = DownloadStorage.normalizeTrackId(trackId)
         if (cleanId.isBlank()) return null
         val match = _items.value.firstOrNull {
-            it.state == "completed" && !it.uri.isNullOrBlank() && DownloadStorage.normalizeTrackId(it.track.id) == cleanId
+            it.state == "completed" &&
+                !it.uri.isNullOrBlank() &&
+                (quality == null || it.quality == quality) &&
+                DownloadStorage.normalizeTrackId(it.track.id) == cleanId
         } ?: return null
         val uriStr = match.uri ?: return null
         val exists = runCatching {
@@ -278,5 +311,49 @@ class Downloads private constructor(private val context: Context) {
         if (removable.isEmpty()) return
         removable.forEach { database.remove(it) }
         _items.value = _items.value.filterNot { it.id in removable }
+    }
+
+    /** Cancels if active, deletes the physical file when no other entry references it, and removes the DB row. */
+    @Synchronized fun deleteSingle(id: String): Int = deleteGroup(listOf(id), playlistName = null)
+
+    /**
+     * Cancels active items in [ids], deletes unshared downloaded files from disk/MediaStore,
+     * removes DB rows, and prunes the empty playlist folder if applicable.
+     */
+    @Synchronized fun deleteGroup(ids: List<String>, playlistName: String? = null): Int {
+        val targetSet = ids.toSet()
+        if (targetSet.isEmpty()) return 0
+        val currentItems = _items.value
+        val targets = currentItems.filter { it.id in targetSet }
+        if (targets.isEmpty()) return 0
+
+        val activeIds = targets.filter { it.state == "queued" || it.state == "running" }.map { it.id }
+        if (activeIds.isNotEmpty()) {
+            cancelGroup(activeIds)
+        }
+
+        val urisToDelete = selectUrisSafeToDelete(targetSet, _items.value)
+        val partialUris = targets.mapNotNull { it.partialUri?.takeIf(String::isNotBlank) }.toSet()
+        var deletedFiles = 0
+        (urisToDelete + partialUris).forEach { uriStr ->
+            if (DownloadStorage.deleteDownloadedUri(context, uriStr)) {
+                deletedFiles++
+            }
+        }
+
+        targetSet.forEach { database.remove(it) }
+        _items.value = _items.value.filterNot { it.id in targetSet }
+        val effectivePlaylistName = playlistName ?: targets.firstNotNullOfOrNull { it.playlistName }
+        DownloadStorage.pruneEmptyPlaylistDir(effectivePlaylistName)
+        return deletedFiles
+    }
+
+    /** Cancels all active downloads and removes every tracked downloaded file and DB entry. */
+    @Synchronized fun deleteAllDownloaded(): Int {
+        val allIds = _items.value.map { it.id }
+        val playlistNames = _items.value.mapNotNull { it.playlistName }.distinct()
+        val deleted = deleteGroup(allIds, playlistName = null)
+        playlistNames.forEach { DownloadStorage.pruneEmptyPlaylistDir(it) }
+        return deleted
     }
 }
