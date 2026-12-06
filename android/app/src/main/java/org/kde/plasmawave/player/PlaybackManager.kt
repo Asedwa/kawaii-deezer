@@ -804,6 +804,37 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
+    internal fun resumeCurrentIfIdle(): Job {
+        return launchQueueOperation {
+            val player = playbackPlayer ?: return@launchQueueOperation
+            if (player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED) {
+                player.play()
+                return@launchQueueOperation
+            }
+            val entry = _uiState.value.currentEntry ?: run {
+                val snapshot = withContext(queueDispatcher) { readSnapshot() }
+                applySnapshot(snapshot)
+                snapshot.currentIndex?.let { snapshot.entries.getOrNull(it.toInt()) }
+            } ?: return@launchQueueOperation
+            val resumePos = if (player.playbackState == Player.STATE_IDLE && lastKnownTrackId == entry.track.id) {
+                lastKnownPositionMs
+            } else {
+                0L
+            }
+            prepareAndPlay(entry, resumePos)
+        }
+    }
+
+    internal fun buildPlaybackResumptionItem(): Pair<MediaItem, Long>? {
+        val entry = _uiState.value.currentEntry ?: runCatching {
+            val snapshot = readSnapshot()
+            snapshot.currentIndex?.let { snapshot.entries.getOrNull(it.toInt()) }
+        }.getOrNull() ?: return null
+        val prepared = buildPreparedMediaItem(entry.track) ?: return null
+        val resumePos = if (lastKnownTrackId == entry.track.id) lastKnownPositionMs else 0L
+        return prepared.mediaItem to resumePos
+    }
+
     fun togglePlayPause() {
         val player = playbackPlayer ?: run {
             _uiState.value.currentEntry?.let { entry ->
@@ -862,7 +893,7 @@ class PlaybackManager private constructor(private val context: Context) {
                 if (next != null) {
                     prepareAndPlay(next)
                 } else {
-                    playbackPlayer?.stop()
+                    playbackPlayer?.pause()
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error skipping to next", e)

@@ -12,10 +12,11 @@ import uniffi.plasmawave_core.FfiRepeatMode
 /** Exposes the Rust queue's transport controls while ExoPlayer loads one stream at a time. */
 @UnstableApi
 internal class QueueSessionPlayer(
-    player: Player,
+    private val delegate: Player,
     private val skipNext: () -> Job,
-    private val skipPrevious: () -> Job
-) : ForwardingSimpleBasePlayer(player) {
+    private val skipPrevious: () -> Job,
+    private val resumeFromIdle: (() -> Job)? = null
+) : ForwardingSimpleBasePlayer(delegate) {
     private var canSkipNext = false
     private var canSkipPrevious = false
 
@@ -42,6 +43,20 @@ internal class QueueSessionPlayer(
             .addIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, hasMedia && canSkipPrevious)
             .build()
         return state.buildUpon().setAvailableCommands(commands).build()
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        if (playWhenReady && resumeFromIdle != null &&
+            (delegate.playbackState == Player.STATE_IDLE || delegate.playbackState == Player.STATE_ENDED)
+        ) {
+            val job = resumeFromIdle.invoke()
+            return SettableFuture.create<Void>().also { future ->
+                job.invokeOnCompletion { error ->
+                    if (error == null) future.set(null) else future.setException(error)
+                }
+            }
+        }
+        return super.handleSetPlayWhenReady(playWhenReady)
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {

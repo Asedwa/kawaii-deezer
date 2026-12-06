@@ -150,7 +150,24 @@ class MainActivity : ComponentActivity() {
                 viewModel.playbackManager.overview
                     .map { it.currentEntry != null }
                     .distinctUntilChanged()
-            }.collectAsState(initial = false)
+            }.collectAsState(initial = viewModel.playbackManager.overview.value.currentEntry != null)
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { }
+            LaunchedEffect(Unit) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    val prefs = getSharedPreferences("plasmawave_permissions", MODE_PRIVATE)
+                    if (!prefs.getBoolean("post_notifications_requested", false)) {
+                        prefs.edit().putBoolean("post_notifications_requested", true).apply()
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
             val deezerUser by viewModel.deezerUser.collectAsState()
             val downloadStatus by viewModel.downloadStatus.collectAsState()
             val statusMessage by viewModel.statusMessage.collectAsState()

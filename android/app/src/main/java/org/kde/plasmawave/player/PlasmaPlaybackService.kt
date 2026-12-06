@@ -29,6 +29,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.kde.plasmawave.MainActivity
 import org.kde.plasmawave.R
 import org.kde.plasmawave.deezer.DeezerDataSource
@@ -135,7 +137,12 @@ class PlasmaPlaybackService : MediaSessionService() {
 
         val manager = PlaybackManager.getInstance(this)
         playbackManager = manager
-        val sessionPlayer = QueueSessionPlayer(player!!, manager::skipNext, manager::skipPrevious)
+        val sessionPlayer = QueueSessionPlayer(
+            player!!,
+            manager::skipNext,
+            manager::skipPrevious,
+            manager::resumeCurrentIfIdle
+        )
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("open_full_player", true)
@@ -148,7 +155,7 @@ class PlasmaPlaybackService : MediaSessionService() {
         )
         mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(sessionActivity)
-            .setCallback(SessionCallback(manager))
+            .setCallback(SessionCallback(manager, serviceScope))
             .build()
         manager.attachPlayer(player!!, sessionPlayer::updateQueue)
         observeCustomLayout(manager)
@@ -181,7 +188,10 @@ class PlasmaPlaybackService : MediaSessionService() {
         return buttons
     }
 
-    private class SessionCallback(private val manager: PlaybackManager) : MediaSession.Callback {
+    private class SessionCallback(
+        private val manager: PlaybackManager,
+        private val scope: CoroutineScope
+    ) : MediaSession.Callback {
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo
@@ -193,6 +203,30 @@ class PlasmaPlaybackService : MediaSessionService() {
                 .add(COMMAND_TOGGLE_SHUFFLE)
                 .build()
             return MediaSession.ConnectionResult.accept(sessionCommands, base.availablePlayerCommands)
+        }
+
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            scope.launch {
+                val resumed = runCatching {
+                    withContext(Dispatchers.IO) { manager.buildPlaybackResumptionItem() }
+                }.getOrNull()
+                if (resumed != null) {
+                    future.set(
+                        MediaSession.MediaItemsWithStartPosition(
+                            listOf(resumed.first),
+                            0,
+                            resumed.second
+                        )
+                    )
+                } else {
+                    future.setException(UnsupportedOperationException("No persisted playback item"))
+                }
+            }
+            return future
         }
 
         override fun onCustomCommand(
@@ -228,7 +262,7 @@ class PlasmaPlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) {
+        if (p == null || (p.mediaItemCount == 0 && !p.playWhenReady)) {
             stopSelf()
         }
     }
