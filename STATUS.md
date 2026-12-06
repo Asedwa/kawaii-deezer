@@ -1,6 +1,6 @@
 # STATUS
 
-Migration status and change log. Rules: AGENTS.md section 13. Read only the section relevant to the task.
+Migration status and change log. Read only the section relevant to the task.
 
 ## Migrated to Rust
 - Domain models, identifiers, errors: `core-domain`.
@@ -26,14 +26,11 @@ Migration status and change log. Rules: AGENTS.md section 13. Read only the sect
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
-- 2026-12-06 — Graphify removed; AGENTS.md restored to its pre-Graphify version, CLAUDE.md trimmed (`chore: graphify kaldırıldı, eski AGENTS.md geri geldi`).
 - 2026-12-04 — Library: saved albums moved from blocks to the widget catalog; shown in the add sheet under widgets, previewed in edit mode and hidden with other widgets while filtering or searching (`android: kitaplık albümleri widget oldu`).
 - 2026-12-04 — Library: "Çalma listeleri" header separates the playlist grid from the horizontal saved-albums row; UniFFI bindings regenerated (stale `sync_saved_albums` checksum crashed the debug build at startup) (`android: kitaplıkta albümler ve listeler ayrıldı`).
 - 2026-12-04 — Library: saved-albums header in widget layout opens the full-screen albums list (`android: widget albüm başlığı tam listeyi açıyor`). assembleDebug not run (no Android SDK in the cloud session).
 - 2026-12-04 — Saved albums: Deezer favorite-album request matches deezer-py (no offset), unparsable rows are an error, an empty remote list no longer wipes the cache (`android: kayıtlı albüm eşitlemesi düzeltildi`). assembleDebug not run (no Android SDK in the cloud session).
 - 2026-12-03 — Version 1.1.1.
-- 2026-12-03 — `9de6332` Graphify code-only graph set up; AGENTS.md sections 0, 11-13 and STATUS.md added.
-- 2026-12-03 — `6ee2ed8` graphify output kept out of git (`.gitignore`, `.graphifyignore`).
 - 2026-12-03 — `9447fca` Android: full-list screen for saved albums.
 - 2026-12-03 — `0bd4370` version 1.1.0.
 - 2026-12-03 — `f229cca` saved albums bound to session id, races fixed.
