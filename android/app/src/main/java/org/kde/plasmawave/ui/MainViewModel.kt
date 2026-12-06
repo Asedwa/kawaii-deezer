@@ -1037,6 +1037,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _libraryLayout = MutableStateFlow<List<FfiHomeWidgetItem>>(emptyList())
     val libraryLayout: StateFlow<List<FfiHomeWidgetItem>> = _libraryLayout.asStateFlow()
+    private val _libraryLayoutLoaded = MutableStateFlow(false)
+    val libraryLayoutLoaded: StateFlow<Boolean> = _libraryLayoutLoaded.asStateFlow()
 
     @Volatile private var previousLibraryLayoutSnapshot: List<FfiHomeWidgetItem>? = null
     private val _canUndoLibraryLayout = MutableStateFlow(false)
@@ -1051,6 +1053,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _canUndoLibraryLayout.value = true
         }
         _libraryLayout.value = layout
+        _libraryLayoutLoaded.value = true
         // The layout is the source of truth for the legacy Library pin flags.
         applyFlowLibraryPin(layout.any { it.enabled && it.kind == "lib_flow" })
         applyDownloadsLibraryPin(layout.any { it.enabled && it.kind == "lib_downloads" })
@@ -1114,10 +1117,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun moveLibraryWidgetStep(instanceId: String, delta: Int) {
         val current = _libraryLayout.value
+        val enabled = current.filter { it.enabled }
+        val enabledFrom = enabled.indexOfFirst { it.instanceId == instanceId }
+        if (enabledFrom < 0) return
+        val enabledTo = (enabledFrom + delta).coerceIn(0, (enabled.size - 1).coerceAtLeast(0))
+        if (enabledTo == enabledFrom) return
+        val targetId = enabled[enabledTo].instanceId
         val fromIdx = current.indexOfFirst { it.instanceId == instanceId }
-        if (fromIdx < 0) return
-        val toIdx = (fromIdx + delta).coerceIn(0, (current.size - 1).coerceAtLeast(0))
-        if (toIdx == fromIdx) return
+        val toIdx = current.indexOfFirst { it.instanceId == targetId }
+        if (fromIdx < 0 || toIdx < 0 || toIdx == fromIdx) return
         mutateLibraryLayoutInRust(
             optimistic = { list ->
                 list.toMutableList().apply { add(toIdx, removeAt(fromIdx)) }
@@ -1166,11 +1174,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val libraryViewPrefs: StateFlow<FfiLibraryViewPrefs> = _libraryViewPrefs.asStateFlow()
     private val libraryViewMutex = Mutex()
+    @Volatile private var libraryViewPrefsMutated = false
 
     fun updateLibraryViewPrefs(transform: (FfiLibraryViewPrefs) -> FfiLibraryViewPrefs) {
         val prev = _libraryViewPrefs.value
         val next = transform(prev)
         if (next == prev) return
+        libraryViewPrefsMutated = true
         _libraryViewPrefs.value = next
         viewModelScope.launch(Dispatchers.IO) {
             libraryViewMutex.withLock {
@@ -1188,6 +1198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resetLibraryViewPrefs() {
+        libraryViewPrefsMutated = true
         viewModelScope.launch(Dispatchers.IO) {
             libraryViewMutex.withLock {
                 try {
@@ -1332,17 +1343,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadLibraryStateAsync() {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                core.getLibraryLayout(
-                    initialCoreSettings.flowLibraryPinned,
-                    initialCoreSettings.downloadsLibraryPinned
-                )
-            }.onSuccess { loaded ->
-                libraryLayoutMutex.withLock {
-                    if (_libraryLayout.value.isEmpty()) {
+            libraryLayoutMutex.withLock {
+                if (_libraryLayout.value.isEmpty()) {
+                    runCatching {
+                        core.getLibraryLayout(
+                            initialCoreSettings.flowLibraryPinned,
+                            initialCoreSettings.downloadsLibraryPinned
+                        )
+                    }.onSuccess { loaded ->
                         _libraryLayout.value = loaded
                     }
                 }
+                _libraryLayoutLoaded.value = true
             }
             runCatching { core.getPlaylistAppearances().associateBy { it.playlistId } }
                 .onSuccess { loaded ->
@@ -1350,19 +1362,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _playlistAppearances.value = loaded
                     }
                 }
-            runCatching {
-                val legacy = getApplication<Application>()
-                    .getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE)
-                core.getLibraryViewPrefs(
-                    legacy.getBoolean("library_grid", true),
-                    legacy.getString("library", null) ?: "DEFAULT"
-                )
-            }.onSuccess { loaded ->
-                libraryViewMutex.withLock {
-                    _libraryViewPrefs.value = loaded
+            libraryViewMutex.withLock {
+                if (!libraryViewPrefsMutated) {
+                    runCatching {
+                        val legacy = getApplication<Application>()
+                            .getSharedPreferences("playlist_sort", android.content.Context.MODE_PRIVATE)
+                        core.getLibraryViewPrefs(
+                            legacy.getBoolean("library_grid", true),
+                            legacy.getString("library", null) ?: "DEFAULT"
+                        )
+                    }.onSuccess { loaded ->
+                        if (!libraryViewPrefsMutated) {
+                            _libraryViewPrefs.value = loaded
+                        }
+                    }.onFailure {
+                        Log.e("MainViewModel", "Library view prefs load failed", it)
+                    }
                 }
-            }.onFailure {
-                Log.e("MainViewModel", "Library view prefs load failed", it)
             }
             refreshRecentPlaylists()
         }

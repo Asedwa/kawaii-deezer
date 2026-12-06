@@ -263,6 +263,7 @@ fun LibraryScreen(
 
     // --- Library layout & edit mode (Rust is the source of truth for widgets/appearance) ---
     val libraryLayout by viewModel.libraryLayout.collectAsState()
+    val libraryLayoutLoaded by viewModel.libraryLayoutLoaded.collectAsState()
     val canUndoLibraryLayout by viewModel.canUndoLibraryLayout.collectAsState()
     val appearances by viewModel.playlistAppearances.collectAsState()
     val coverVersion by viewModel.playlistCoverVersion.collectAsState()
@@ -281,8 +282,8 @@ fun LibraryScreen(
     var cropUri by remember { mutableStateOf<Uri?>(null) }
     var draggingId by remember { mutableStateOf<String?>(null) }
     var dragDeltaY by remember { mutableFloatStateOf(0f) }
-    var displayedLayout by remember { mutableStateOf(libraryLayout) }
-    LaunchedEffect(libraryLayout, draggingId) { if (draggingId == null) displayedLayout = libraryLayout }
+    var dragLayout by remember { mutableStateOf(libraryLayout) }
+    val activeLayout = if (draggingId != null) dragLayout else libraryLayout
     BackHandler(enabled = isEditMode) {
         isEditMode = false
         showAddWidget = false
@@ -301,7 +302,7 @@ fun LibraryScreen(
     fun coverUrlFor(playlistId: String): String? =
         viewModel.playlistCoverUrl(appearances[playlistId], coverVersion)
     val entriesById = remember(entries) { entries.associateBy { it.playlist.id } }
-    val enabledLayout = remember(displayedLayout) { displayedLayout.filter { it.enabled } }
+    val enabledLayout = remember(activeLayout) { activeLayout.filter { it.enabled } }
     val showExtraWidgets = filter == PlaylistFilter.ALL && query.isBlank()
     val allFavorites = remember(favorites, deezerFavorites) { (deezerFavorites + favorites).distinctBy { it.id } }
 
@@ -666,12 +667,13 @@ fun LibraryScreen(
                             onEnterEditMode = {},
                             onDragStart = {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                dragLayout = libraryLayout
                                 draggingId = widget.instanceId
                                 dragDeltaY = 0f
                             },
                             onDragDeltaY = { dy ->
                                 val activeId = draggingId ?: return@HomeEditableItemShell
-                                val live = displayedLayout.filter { it.enabled }
+                                val live = dragLayout.filter { it.enabled }
                                 var next = dragDeltaY + dy
                                 val visibleInfo = gridState.layoutInfo.visibleItemsInfo
                                 val cur = visibleInfo.find { it.key == activeId }
@@ -686,7 +688,7 @@ fun LibraryScreen(
                                         else center < info.offset.y + info.size.height * 0.5f
                                         if (passed) {
                                             val reordered = live.toMutableList().apply { add(neighbourIdx, removeAt(curIdx)) }
-                                            displayedLayout = reordered + displayedLayout.filter { !it.enabled }
+                                            dragLayout = reordered + dragLayout.filter { !it.enabled }
                                             next += if (next > 0f) -info.size.height.toFloat() else info.size.height.toFloat()
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
@@ -695,7 +697,7 @@ fun LibraryScreen(
                                 dragDeltaY = next
                             },
                             onDragEnd = {
-                                val finalOrder = displayedLayout.map { it.instanceId }
+                                val finalOrder = dragLayout.map { it.instanceId }
                                 draggingId = null
                                 dragDeltaY = 0f
                                 viewModel.reorderLibraryWidgets(finalOrder)
@@ -720,7 +722,7 @@ fun LibraryScreen(
                             }
                         }
                     }
-                    if (widget.kind == "lib_playlists" && draggingId == null) playlistItems(editMode = true)
+                    if (widget.kind == "lib_playlists") playlistItems(editMode = true)
                 }
                 item(key = "library_edit_add", span = fullSpan) {
                     OutlinedButton(
@@ -794,7 +796,7 @@ fun LibraryScreen(
                         }
                     }
                 }
-                if (enabledLayout.isEmpty()) {
+                if (libraryLayoutLoaded && enabledLayout.isEmpty()) {
                     item(key = "library_empty_recovery", span = fullSpan) {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = colors.card),
