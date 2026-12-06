@@ -148,7 +148,7 @@ impl ArtworkClient {
     pub fn new() -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(4))
-            .user_agent("PlasmaWave/1.0")
+            .user_agent("KawaiiDeezer/1.0")
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self { http }

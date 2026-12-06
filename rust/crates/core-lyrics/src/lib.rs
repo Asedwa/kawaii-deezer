@@ -52,7 +52,7 @@ impl LyricsClient {
     pub fn new() -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(7))
-            .user_agent("PlasmaWave/1.0 (Android)")
+            .user_agent("KawaiiDeezer/1.0 (Android)")
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self { http }

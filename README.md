@@ -1,11 +1,11 @@
 <!--markdownlint-disable MD013 MD033 MD041 -->
 <div align="center">
-  <img src="docs/images/logo.png" alt="projekt_b-d Logo" height="160" />
-  <h1>projekt_b-d</h1>
+  <img src="docs/images/logo.png" alt="Kawaii Deezer Logo" height="160" />
+  <h1>Kawaii Deezer</h1>
 
   <p>
-    <a href="https://github.com/Asedwa/projekt_b-d/releases/latest">
-      <img src="https://img.shields.io/github/v/release/Asedwa/projekt_b-d?label=Version&style=flat&color=3daee9" alt="Latest Release" />
+    <a href="https://github.com/Asedwa/kawaii-deezer/releases/latest">
+      <img src="https://img.shields.io/github/v/release/Asedwa/kawaii-deezer?label=Version&style=flat&color=3daee9" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat&logo=android&logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?style=flat&logo=kotlin&logoColor=white" alt="Kotlin Compose" />
@@ -18,7 +18,7 @@
   <br />
 
   <p>
-    <a href="https://github.com/Asedwa/projekt_b-d/releases/latest">
+    <a href="https://github.com/Asedwa/kawaii-deezer/releases/latest">
       <img src="https://img.shields.io/badge/Download%20APK-GitHub%20Releases-3daee9?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
     </a>
   </p>
@@ -28,7 +28,7 @@
 
 https://github.com/user-attachments/assets/0e7050b3-c3e0-490d-b5cc-8272c1c09e37
 
-Hey everyone! For a while I've been working on an open-source Android music player project out of personal need and curiosity, and now that it's ready to share, I wanted to post it here. It's called **projekt better deezer** (`projekt_b-d`).
+Hey everyone! For a while I've been working on an open-source Android music player project out of personal need and curiosity, and now that it's ready to share, I wanted to post it here. It's called **Kawaii Deezer**.
 
 In short, I wanted to bring local audio files on your phone and your Deezer library together in a single, clean, eye-friendly app that you can customize however you like. The UI is built with Kotlin and Jetpack Compose, while the core backend logic is written in Rust for high performance.
 
@@ -40,9 +40,9 @@ Here's what's inside:
 - **Highly Customizable UI:** Reorder home screen cards and widgets with drag-and-drop. Includes AMOLED black mode, a custom theme editor, a translucent glass player that adapts to album artwork colors, and 12 animated live backgrounds.
 - **Extra Tools:** Listening statistics, sleep timer, and private mode — all your data and stats stay 100% local on your device.
 
-If you'd like to try it out, you can download the APK directly from [GitHub Releases](https://github.com/Asedwa/projekt_b-d/releases/latest). For future updates, you don't even need to revisit GitHub — you can check for and install new versions with a single tap right from the app's settings.
+If you'd like to try it out, you can download the APK directly from [GitHub Releases](https://github.com/Asedwa/kawaii-deezer/releases/latest). For future updates, you don't even need to revisit GitHub — you can check for and install new versions with a single tap right from the app's settings.
 
-GitHub & APK Download: https://github.com/Asedwa/projekt_b-d
+GitHub & APK Download: https://github.com/Asedwa/kawaii-deezer
 
 If you try it and have feedback like "this part could be better" or run into any bugs, feel free to share them in the comments or issues. Leaving a star on GitHub also motivates us a lot. Thanks to everyone who gives it a try!
 
@@ -51,8 +51,8 @@ If you try it and have feedback like "this part could be better" or run into any
 Requirements: JDK 17, Android SDK & NDK, Rust, and [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk).
 
 ```bash
-git clone https://github.com/Asedwa/projekt_b-d.git
-cd projekt_b-d/rust
+git clone https://github.com/Asedwa/kawaii-deezer.git
+cd kawaii-deezer/rust
 cargo ndk -t arm64-v8a -t x86_64 -o ../android/app/src/main/jniLibs build -p android-ffi --release --locked
 cd ../android
 ./gradlew :app:assembleRelease

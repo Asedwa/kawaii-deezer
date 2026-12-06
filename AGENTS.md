@@ -1,4 +1,4 @@
-Projekt Better Deezer — AGENTS.md
+Kawaii Deezer — AGENTS.md
 1. Primary objective
 This project follows a Rust-first development policy. The long-term goal is to implement all technically feasible application logic in Rust, with a shared core for Android and desktop. Platform-specific code must remain minimal. These rules apply to all new features, fixes, refactors and optimizations.
 - Rust is the default and mandatory language for new application logic.
@@ -72,7 +72,7 @@ This project follows a Rust-first development policy. The long-term goal is to i
 9. GitHub publication and Android APK
 - When the user requests a GitHub update, publish an installable Android APK built from the same source commit as part of that update.
 - Use the repository's scripts/publish-apk.sh workflow. Inspect it before running; do not execute unauthorized test or destructive operations.
-- Include the actual Android version in the APK filename, such as projekt_b-d-0.4.apk. Do not invent or automatically bump the version unless required or approved.
+- Include the actual Android version in the APK filename, such as kawaii-deezer-1.1.1.apk. Do not invent or automatically bump the version unless required or approved.
 - Ensure the README download link remains correct and points to an available release asset.
 - Build from the exact intended commit using a clean working tree. Verify the APK asset and source commit correspondence before claiming success.
 - If publication or APK generation fails, report the failure and any partially completed remote actions. Do not claim a successful release.

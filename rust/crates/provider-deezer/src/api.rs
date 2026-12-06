@@ -255,7 +255,7 @@ impl DeezerClient {
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
             .https_only(!loopback)
-            .user_agent(concat!("PlasmaWave/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("KawaiiDeezer/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| DomainError::Internal(format!("http client: {e}")))?;
         Ok(Self {

@@ -40,18 +40,18 @@ if [[ ! "$version" =~ ^[[:alnum:]][[:alnum:]._-]*$ ]]; then
     echo "Could not read a safe Android version name." >&2
     exit 1
 fi
-artifact_dir="$(mktemp -d "${TMPDIR:-/tmp}/projekt-bd-apk.XXXXXX")"
+artifact_dir="$(mktemp -d "${TMPDIR:-/tmp}/kawaii-deezer-apk.XXXXXX")"
 trap 'rm -rf -- "$artifact_dir"' EXIT
-artifact_name="projekt_b-d-${version}.apk"
+artifact_name="kawaii-deezer-${version}.apk"
 cp android/app/build/outputs/apk/release/app-release.apk "$artifact_dir/$artifact_name"
 
 tag="v${version}"
 if gh release view "$tag" --repo "$repo_name" >/dev/null 2>&1; then
     tag="v${version}-$(date -u +%Y%m%d%H%M%S)"
 fi
-release_notes="${RELEASE_NOTES:-projekt_b-d v${version} Android release APK (kaynak commit: ${target}).}"
+release_notes="${RELEASE_NOTES:-Kawaii Deezer v${version} Android release APK (kaynak commit: ${target}).}"
 # Publish only after the upload succeeds, so the latest link never points at an empty release.
 gh release create "$tag" "$artifact_dir/$artifact_name" --repo "$repo_name" --target "$target" \
-    --title "projekt_b-d $version" --notes "$release_notes" --draft
+    --title "Kawaii Deezer $version" --notes "$release_notes" --draft
 gh release edit "$tag" --repo "$repo_name" --draft=false --latest
 echo "Published $repo_name release $tag for $target."

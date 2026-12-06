@@ -1519,7 +1519,7 @@ impl PlasmaWaveCore {
     pub fn new(storage_dir: String) -> FfiResult<Arc<Self>> {
         let path = PathBuf::from(&storage_dir);
         let _ = std::fs::create_dir_all(&path);
-        let db_path = path.join("plasmawave.db");
+        let db_path = path.join("kawaiideezer.db");
         let dl_dir = path.join("downloads");
 
         let database = Arc::new(Database::open(&db_path)?);
@@ -1576,7 +1576,7 @@ impl PlasmaWaveCore {
     }
 
     pub fn get_version(&self) -> String {
-        "PlasmaWave 0.1.0-alpha (Rust Core + KDE Breeze)".into()
+        "Kawaii Deezer (Rust Core)".into()
     }
 
     // ------------------------------------------------------------------------
@@ -2434,7 +2434,7 @@ impl PlasmaWaveCore {
     pub fn get_deezer_auth_url(&self, app_id: Option<String>) -> String {
         let aid = app_id.unwrap_or_else(|| "524482".into());
         format!(
-            "https://connect.deezer.com/oauth/auth.php?app_id={aid}&redirect_uri=plasmawave://auth/deezer&response_type=token&perms=basic_access,email,offline_access,manage_library,listening_history"
+            "https://connect.deezer.com/oauth/auth.php?app_id={aid}&redirect_uri=kawaiideezer://auth/deezer&response_type=token&perms=basic_access,email,offline_access,manage_library,listening_history"
         )
     }
 
@@ -2514,8 +2514,8 @@ impl PlasmaWaveCore {
 
         Ok(FfiDeezerUser {
             id: "5".into(),
-            name: "PlasmaWave Premium".into(),
-            email: Some("premium@deezer.plasmawave".into()),
+            name: "Kawaii Deezer Premium".into(),
+            email: Some("premium@kawaiideezer.app".into()),
             status_label: "Deezer Premium (HiFi)".into(),
             is_premium: true,
             link: Some("https://www.deezer.com/profile/5".into()),
@@ -3718,8 +3718,8 @@ impl PlasmaWaveCore {
         });
 
         let root = serde_json::json!({
-            "app": "projekt_b-d",
-            "engine": "PlasmaWave Rust Core (SQLite v3)",
+            "app": "kawaii-deezer",
+            "engine": "Kawaii Deezer Rust Core (SQLite v3)",
             "exportedAtEpochMs": exported_at_epoch_ms,
             "totalListeningTimeMs": total_ms,
             "totalListeningTimeFormatted": self.format_duration_tr(total_ms),
@@ -5207,7 +5207,7 @@ mod tests {
     fn core_initialization_and_basic_flows() {
         let dir = tempfile::tempdir().unwrap();
         let core = PlasmaWaveCore::new(dir.path().to_string_lossy().into()).unwrap();
-        assert!(core.get_version().contains("PlasmaWave"));
+        assert!(core.get_version().contains("Kawaii Deezer"));
 
         let providers = core.get_providers();
         assert_eq!(providers.len(), 3);

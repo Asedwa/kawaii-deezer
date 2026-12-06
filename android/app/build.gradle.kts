@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "org.kde.plasmawave"
+    namespace = "com.asedwa.kawaiideezer"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.kde.plasmawave"
+        applicationId = "com.asedwa.kawaiideezer"
         minSdk = 26
         targetSdk = 35
         versionCode = 38
@@ -22,13 +22,17 @@ android {
     }
 
     signingConfigs {
-        val storePath = System.getenv("PLASMAWAVE_RELEASE_STORE_FILE")?.takeIf { it.isNotBlank() }
+        val storePath = (System.getenv("KAWAII_DEEZER_RELEASE_STORE_FILE")
+            ?: System.getenv("PLASMAWAVE_RELEASE_STORE_FILE"))?.takeIf { it.isNotBlank() }
         if (storePath != null) {
             create("release") {
                 storeFile = file(storePath)
-                storePassword = System.getenv("PLASMAWAVE_RELEASE_STORE_PASSWORD")
-                keyAlias = System.getenv("PLASMAWAVE_RELEASE_KEY_ALIAS")
-                keyPassword = System.getenv("PLASMAWAVE_RELEASE_KEY_PASSWORD")
+                storePassword = System.getenv("KAWAII_DEEZER_RELEASE_STORE_PASSWORD")
+                    ?: System.getenv("PLASMAWAVE_RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("KAWAII_DEEZER_RELEASE_KEY_ALIAS")
+                    ?: System.getenv("PLASMAWAVE_RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("KAWAII_DEEZER_RELEASE_KEY_PASSWORD")
+                    ?: System.getenv("PLASMAWAVE_RELEASE_KEY_PASSWORD")
             }
         }
     }

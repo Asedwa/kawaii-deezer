@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Provision a user-local Android toolchain for PlasmaWave (no sudo required).
+# Provision a user-local Android toolchain for Kawaii Deezer (no sudo required).
 #
 # Installs into $PW_TOOLCHAIN (default: ~/Android):
 #   - Eclipse Temurin JDK 17

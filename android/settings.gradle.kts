@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PlasmaWave"
+rootProject.name = "KawaiiDeezer"
 include(":app")

@@ -8,8 +8,8 @@ use thiserror::Error;
 use url::Url;
 
 const REPO_OWNER: &str = "Asedwa";
-const REPO_NAME: &str = "projekt_b-d";
-pub const RELEASES_PAGE_URL: &str = "https://github.com/Asedwa/projekt_b-d/releases/latest";
+const REPO_NAME: &str = "kawaii-deezer";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/Asedwa/kawaii-deezer/releases/latest";
 
 const ALLOWED_DOWNLOAD_HOSTS: &[&str] = &[
     "github.com",
@@ -226,7 +226,7 @@ impl UpdaterClient {
             .http
             .get(&url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", format!("projekt_b-d/{current_version}"))
+            .header("User-Agent", format!("kawaii-deezer/{current_version}"))
             .send()
             .await
             .map_err(|e| UpdaterError::Message(e.to_string()))?;
@@ -328,13 +328,13 @@ mod tests {
     #[test]
     fn trusted_url_validation() {
         assert!(is_trusted_download_url(
-            "https://github.com/Asedwa/projekt_b-d/releases/download/v0.12.3/projekt_b-d-0.12.3.apk"
+            "https://github.com/Asedwa/kawaii-deezer/releases/download/v0.12.3/kawaii-deezer-0.12.3.apk"
         ));
         assert!(is_trusted_download_url(
             "https://objects.githubusercontent.com/github-production-release-asset/foo.apk"
         ));
         assert!(!is_trusted_download_url(
-            "http://github.com/Asedwa/projekt_b-d/app.apk"
+            "http://github.com/Asedwa/kawaii-deezer/app.apk"
         ));
         assert!(!is_trusted_download_url(
             "https://evil.example.com/app.apk"
@@ -350,11 +350,11 @@ mod tests {
         assert!(!is_remote_version_newer("0.12.2", "0.12.3"));
 
         assert_eq!(
-            extract_version(&[Some("projekt_b-d 0.12.4"), Some("v0.12.4")]),
+            extract_version(&[Some("Kawaii Deezer 0.12.4"), Some("v0.12.4")]),
             Some("0.12.4".into())
         );
         assert_eq!(
-            extract_version(&[None, Some("projekt_b-d-0.12.4.apk")]),
+            extract_version(&[None, Some("kawaii-deezer-0.12.4.apk")]),
             Some("0.12.4".into())
         );
     }
@@ -364,13 +364,13 @@ mod tests {
         let json = r#"{
             "draft": false,
             "tag_name": "v0.12.4",
-            "name": "projekt_b-d 0.12.4",
+            "name": "Kawaii Deezer 0.12.4",
             "body": "Release notes",
-            "html_url": "https://github.com/Asedwa/projekt_b-d/releases/tag/v0.12.4",
+            "html_url": "https://github.com/Asedwa/kawaii-deezer/releases/tag/v0.12.4",
             "assets": [
                 {
-                    "name": "projekt_b-d-0.12.4.apk",
-                    "browser_download_url": "https://github.com/Asedwa/projekt_b-d/releases/download/v0.12.4/projekt_b-d-0.12.4.apk",
+                    "name": "kawaii-deezer-0.12.4.apk",
+                    "browser_download_url": "https://github.com/Asedwa/kawaii-deezer/releases/download/v0.12.4/kawaii-deezer-0.12.4.apk",
                     "size": 123456
                 }
             ]
