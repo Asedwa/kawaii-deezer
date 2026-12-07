@@ -635,8 +635,7 @@ fun CustomizationScreen(
                                             painter = painterResource(R.drawable.ic_header_logo),
                                             contentDescription = null,
                                             modifier = Modifier.size(34.dp),
-                                            contentScale = ContentScale.Fit,
-                                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(primary)
+                                            contentScale = ContentScale.Fit
                                         )
                                     }
                                 }

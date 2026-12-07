@@ -47,7 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
@@ -1662,8 +1661,7 @@ private fun HeaderLogoView(
                 painter = painterResource(R.drawable.ic_header_logo),
                 contentDescription = "Kawaii Deezer",
                 modifier = Modifier.size(size * 0.85f),
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(headerTint)
+                contentScale = ContentScale.Fit
             )
         }
     }
