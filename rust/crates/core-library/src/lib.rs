@@ -27,6 +27,9 @@ pub trait LibraryRepository: Send + Sync {
         Ok(ids.len())
     }
     fn search_tracks(&self, query: &str, limit: u32) -> DomainResult<Vec<Track>>;
+    /// True when a favorite or a playlist entry points at this track, so
+    /// deleting the track row would cascade into user data.
+    fn is_track_referenced(&self, id: &TrackId) -> DomainResult<bool>;
 
     fn set_favorite(&self, id: &TrackId, favorite: bool) -> DomainResult<()>;
     fn is_favorite(&self, id: &TrackId) -> DomainResult<bool>;

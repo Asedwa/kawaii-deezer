@@ -1831,12 +1831,34 @@ impl PlasmaWaveCore {
             })
             .collect();
 
-        let (changed, removed_ids, stats) = self.local_provider.sync(core_inputs, min_duration_ms);
+        let (changed, removed_ids, dropped_downloads, mut stats) =
+            self.local_provider.sync(core_inputs, min_duration_ms);
         if !changed.is_empty() {
             self.database.upsert_tracks(&changed)?;
         }
         if !removed_ids.is_empty() {
             self.database.delete_tracks_batch(&removed_ids)?;
+        }
+        // Downloads indexed as device music by older builds: deleting a row that
+        // a favorite or playlist points at would cascade into user data, so those
+        // stay listed; unreferenced ones are deleted.
+        let mut unreferenced = Vec::with_capacity(dropped_downloads.len());
+        let mut kept = Vec::new();
+        for id in dropped_downloads {
+            if self.database.is_track_referenced(&id)? {
+                if let Some(track) = self.database.track(&id)? {
+                    kept.push(track);
+                }
+            } else {
+                unreferenced.push(id);
+            }
+        }
+        if !unreferenced.is_empty() {
+            self.database.delete_tracks_batch(&unreferenced)?;
+        }
+        if !kept.is_empty() {
+            self.local_provider.load(kept);
+            stats.total = self.local_provider.len() as u32;
         }
         Ok(FfiLocalSyncStats::from(stats))
     }
@@ -5208,19 +5230,19 @@ fn extract_numeric_id(input: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn classify_local_media_maps_download_folder() {
         assert_eq!(
-            super::classify_local_media(Some("Music/KawaiiDeezer/".into()), None),
-            super::FfiLocalMediaSource::AppDownload
+            classify_local_media(Some("Music/KawaiiDeezer/".into()), None),
+            FfiLocalMediaSource::AppDownload
         );
         assert_eq!(
-            super::classify_local_media(Some("Music/".into()), Some("A [Live].mp3".into())),
-            super::FfiLocalMediaSource::Device
+            classify_local_media(Some("Music/".into()), Some("A [Live].mp3".into())),
+            FfiLocalMediaSource::Device
         );
     }
-
-    use super::*;
 
     #[test]
     fn album_theme_is_named_and_readable() {
@@ -5476,6 +5498,51 @@ mod tests {
         fn user_id(&self) -> Result<String, FfiError> {
             self.user.clone().ok_or(FfiError::NotAuthenticated)
         }
+    }
+
+    fn local_input(n: u32, path: Option<&str>) -> FfiLocalTrackInput {
+        FfiLocalTrackInput {
+            uri: format!("content://media/external/audio/media/{n}"),
+            title: Some(format!("Song {n}")),
+            artist: Some("Artist".into()),
+            album: None,
+            duration_ms: 120_000,
+            artwork_uri: None,
+            file_name: Some(format!("Song {n}.mp3")),
+            relative_path: path.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn sync_keeps_referenced_downloads_and_drops_unreferenced() {
+        let (_dir, core) = new_core();
+        core.sync_local_tracks(vec![local_input(1, None), local_input(2, None)], 0)
+            .unwrap();
+        let tracks = core.get_local_tracks();
+        assert_eq!(tracks.len(), 2);
+        let fav = tracks.iter().find(|t| t.title == "Song 1").unwrap().clone();
+        core.toggle_favorite(fav.clone()).unwrap();
+        let pl = core.create_playlist("Mix".into()).unwrap();
+        core.add_tracks_to_playlist(pl.id.clone(), vec![fav.clone()])
+            .unwrap();
+
+        let dl = Some("Music/KawaiiDeezer/");
+        let stats = core
+            .sync_local_tracks(vec![local_input(1, dl), local_input(2, dl)], 0)
+            .unwrap();
+        assert_eq!(stats.skipped_downloads, 2);
+        assert_eq!(core.get_favorites().unwrap().len(), 1, "favorite lost");
+        assert_eq!(
+            core.get_playlist_tracks(pl.id).unwrap().len(),
+            1,
+            "playlist entry lost"
+        );
+        let left: Vec<String> = core
+            .get_local_tracks()
+            .into_iter()
+            .map(|t| t.title)
+            .collect();
+        assert_eq!(left, vec!["Song 1".to_string()]);
     }
 
     fn new_core() -> (tempfile::TempDir, Arc<PlasmaWaveCore>) {

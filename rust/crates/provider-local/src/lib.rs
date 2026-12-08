@@ -125,14 +125,19 @@ impl LocalProvider {
 
     /// Incrementally synchronizes scanned `content://` device tracks against the
     /// current index, filtering out clips shorter than `min_duration_ms`.
-    /// Returns `(changed_tracks_to_upsert, removed_track_ids, stats)`.
+    /// Returns `(changed_tracks_to_upsert, removed_track_ids,
+    /// dropped_download_ids, stats)`. `removed_track_ids` are files that left
+    /// the device; `dropped_download_ids` are tracks indexed earlier that are
+    /// now classified as app downloads. Both are gone from the index; the
+    /// caller decides whether a dropped download's stored row may be deleted.
     pub fn sync(
         &self,
         inputs: Vec<LocalTrackInput>,
         min_duration_ms: u64,
-    ) -> (Vec<Track>, Vec<TrackId>, LocalSyncStats) {
+    ) -> (Vec<Track>, Vec<TrackId>, Vec<TrackId>, LocalSyncStats) {
         let mut changed = Vec::new();
         let mut seen_ids = HashSet::with_capacity(inputs.len());
+        let mut dropped_downloads = Vec::new();
         let mut stats = LocalSyncStats::default();
 
         let mut map = self.tracks.write().unwrap_or_else(|e| e.into_inner());
@@ -141,6 +146,11 @@ impl LocalProvider {
                 == LocalMediaSource::AppDownload
             {
                 stats.skipped_downloads += 1;
+                if let Ok(id) = TrackId::new(ProviderId::local(), input.uri) {
+                    if map.remove(&id).is_some() {
+                        dropped_downloads.push(id);
+                    }
+                }
                 continue;
             }
             if min_duration_ms > 0 && input.duration_ms < min_duration_ms {
@@ -176,7 +186,7 @@ impl LocalProvider {
         }
         stats.removed = removed_ids.len() as u32;
         stats.total = map.len() as u32;
-        (changed, removed_ids, stats)
+        (changed, removed_ids, dropped_downloads, stats)
     }
 
     pub fn load(&self, tracks: Vec<Track>) {
@@ -386,7 +396,7 @@ mod tests {
         dl.duration_ms = 120_000;
         dl.relative_path = Some("Music/KawaiiDeezer/".into());
 
-        let (changed, removed, stats) = p.sync(vec![t1.clone(), short, dl], 10_000);
+        let (changed, removed, _, stats) = p.sync(vec![t1.clone(), short, dl], 10_000);
         assert_eq!(
             (
                 stats.added,
@@ -401,13 +411,13 @@ mod tests {
         assert!(removed.is_empty());
 
         // Resync with no changes -> 0 DB writes
-        let (changed2, removed2, stats2) = p.sync(vec![t1], 10_000);
+        let (changed2, removed2, _, stats2) = p.sync(vec![t1], 10_000);
         assert_eq!((stats2.added, stats2.updated, stats2.removed), (0, 0, 0));
         assert!(changed2.is_empty());
         assert!(removed2.is_empty());
 
         // Resync with content://media/1 deleted -> removed, file:// preserved
-        let (changed3, removed3, stats3) = p.sync(vec![], 10_000);
+        let (changed3, removed3, _, stats3) = p.sync(vec![], 10_000);
         assert!(changed3.is_empty());
         assert_eq!(removed3.len(), 1);
         assert_eq!(stats3.removed, 1);
@@ -427,14 +437,16 @@ mod tests {
             Some("Dl"),
             Some("b.mp3"),
         );
-        let (_, _, stats) = p.sync(vec![a.clone(), b.clone()], 0);
+        let (_, _, _, stats) = p.sync(vec![a.clone(), b.clone()], 0);
         assert_eq!(stats.added, 2);
 
         let mut b2 = b;
         b2.relative_path = Some("Music/KawaiiDeezer/".into());
-        let (_, removed, stats) = p.sync(vec![a, b2.clone()], 0);
+        let (_, removed, dropped, stats) = p.sync(vec![a, b2.clone()], 0);
         let b_id = b2.into_track().unwrap().id;
-        assert_eq!(removed, vec![b_id]);
+        assert!(removed.is_empty());
+        assert_eq!(dropped, vec![b_id]);
+        assert_eq!(stats.removed, 0);
         assert_eq!(stats.skipped_downloads, 1);
         assert_eq!(stats.total, 1);
         assert_eq!(p.all().len(), 1);

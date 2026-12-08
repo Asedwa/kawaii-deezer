@@ -234,6 +234,17 @@ impl LibraryRepository for Database {
         Ok(count > 0)
     }
 
+    fn is_track_referenced(&self, id: &TrackId) -> DomainResult<bool> {
+        let conn = self.lock()?;
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM favorites WHERE track_id = ?1)
+                 OR EXISTS(SELECT 1 FROM playlist_tracks WHERE track_id = ?1);",
+            params![id.to_string()],
+            |r| r.get::<_, bool>(0),
+        )
+        .map_err(|e| DomainError::Storage(format!("is_track_referenced error: {e}")))
+    }
+
     fn favorites(&self) -> DomainResult<Vec<Track>> {
         let conn = self.lock()?;
         let mut stmt = conn
