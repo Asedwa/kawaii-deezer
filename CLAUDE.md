@@ -4,6 +4,7 @@
 - `/graphify` and graph queries follow AGENTS.md section 11 (code-only, no LLM extraction).
 - Superpowers skills and plans are bound by AGENTS.md section 12; AGENTS.md wins on conflict.
 - Reply to the user in Turkish; write code, comments and repository files in English.
+- Standing user instruction (2026-12-04): after every code-changing update, commit without asking and install the debug build on the Android emulator on the user's computer (`./gradlew :app:installDebug`, package `org.kde.plasmawave.debug`). Do not ask for confirmation each time. Builds and installs run on the user's machine, where the Android toolchain lives; the cloud container has no Android SDK.
 
 ## graphify
 
