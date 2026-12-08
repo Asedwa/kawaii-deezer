@@ -16,6 +16,9 @@ use core_domain::{
 use core_providers::{AuthState, AuthorizedDownload, MusicProvider};
 use serde::{Deserialize, Serialize};
 
+mod source;
+pub use source::{classify_local_media, LocalMediaSource};
+
 /// Metadata for a local audio file as reported by the platform.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocalTrackInput {
@@ -27,6 +30,11 @@ pub struct LocalTrackInput {
     pub artwork_uri: Option<String>,
     /// Display name of the file, used as a fallback title.
     pub file_name: Option<String>,
+    /// Folder of the file relative to its storage volume (MediaStore
+    /// `RELATIVE_PATH`), or its absolute path on older Android versions.
+    /// Used to tell app downloads apart from device music.
+    #[serde(default)]
+    pub relative_path: Option<String>,
 }
 
 const ALLOWED_SCHEMES: [&str; 2] = ["content://", "file://"];
@@ -73,6 +81,8 @@ pub struct LocalSyncStats {
     pub updated: u32,
     pub removed: u32,
     pub skipped_short: u32,
+    /// Files downloaded by this app; they belong to the downloads list.
+    pub skipped_downloads: u32,
     pub total: u32,
 }
 
@@ -127,6 +137,12 @@ impl LocalProvider {
 
         let mut map = self.tracks.write().unwrap_or_else(|e| e.into_inner());
         for input in inputs {
+            if classify_local_media(input.relative_path.as_deref(), input.file_name.as_deref())
+                == LocalMediaSource::AppDownload
+            {
+                stats.skipped_downloads += 1;
+                continue;
+            }
             if min_duration_ms > 0 && input.duration_ms < min_duration_ms {
                 stats.skipped_short += 1;
                 continue;
@@ -305,6 +321,7 @@ mod tests {
             duration_ms: 1000,
             artwork_uri: None,
             file_name: file.map(Into::into),
+            relative_path: None,
         }
     }
 
@@ -350,18 +367,36 @@ mod tests {
     #[test]
     fn sync_diffs_filters_short_and_preserves_file_tracks() {
         let p = LocalProvider::new();
-        p.upsert(vec![input("file:///music/offline.mp3", Some("Offline"), None)]);
+        p.upsert(vec![input(
+            "file:///music/offline.mp3",
+            Some("Offline"),
+            None,
+        )]);
 
         let mut t1 = input("content://media/1", Some("Song 1"), None);
         t1.duration_ms = 120_000;
         let mut short = input("content://media/2", Some("Ringtone"), None);
         short.duration_ms = 4_000;
 
-        let (changed, removed, stats) = p.sync(vec![t1.clone(), short], 10_000);
+        let mut dl = input(
+            "content://media/3",
+            Some("Downloaded"),
+            Some("A - B [42].flac"),
+        );
+        dl.duration_ms = 120_000;
+        dl.relative_path = Some("Music/KawaiiDeezer/".into());
+
+        let (changed, removed, stats) = p.sync(vec![t1.clone(), short, dl], 10_000);
         assert_eq!(
-            (stats.added, stats.updated, stats.removed, stats.skipped_short),
+            (
+                stats.added,
+                stats.updated,
+                stats.removed,
+                stats.skipped_short
+            ),
             (1, 0, 0, 1)
         );
+        assert_eq!(stats.skipped_downloads, 1);
         assert_eq!(changed.len(), 1);
         assert!(removed.is_empty());
 
@@ -377,5 +412,31 @@ mod tests {
         assert_eq!(removed3.len(), 1);
         assert_eq!(stats3.removed, 1);
         assert_eq!(p.len(), 1);
+    }
+
+    #[test]
+    fn sync_drops_previously_indexed_downloads() {
+        let p = LocalProvider::new();
+        let a = input(
+            "content://media/external/audio/media/1",
+            Some("Device"),
+            Some("d.mp3"),
+        );
+        let b = input(
+            "content://media/external/audio/media/2",
+            Some("Dl"),
+            Some("b.mp3"),
+        );
+        let (_, _, stats) = p.sync(vec![a.clone(), b.clone()], 0);
+        assert_eq!(stats.added, 2);
+
+        let mut b2 = b;
+        b2.relative_path = Some("Music/KawaiiDeezer/".into());
+        let (_, removed, stats) = p.sync(vec![a, b2.clone()], 0);
+        let b_id = b2.into_track().unwrap().id;
+        assert_eq!(removed, vec![b_id]);
+        assert_eq!(stats.skipped_downloads, 1);
+        assert_eq!(stats.total, 1);
+        assert_eq!(p.all().len(), 1);
     }
 }

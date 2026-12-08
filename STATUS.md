@@ -26,6 +26,7 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-08 — Local music: `provider_local::classify_local_media` tells app downloads (`Music/KawaiiDeezer/`, legacy `Music/PlasmaWave/`, or `[id].ext` names without a path) from device music; device sync skips downloads and drops previously indexed ones (`provider-local: indirilen dosyalar cihaz müziğinden ayrıldı`).
 - 2026-12-08 — Header logo: transparent version of the Kawaii logo (black launcher square removed), tinted with the theme via Modulate on home and in the customization preview (`android: başlık logosu şeffaf yapıldı ve temaya uyduruldu`).
 - 2026-12-08 — Version 1.1.2.
 - 2026-12-04 — Library: saved albums moved from blocks to the widget catalog; shown in the add sheet under widgets, previewed in edit mode and hidden with other widgets while filtering or searching (`android: kitaplık albümleri widget oldu`).
@@ -41,4 +42,5 @@ Migration status and change log. Read only the section relevant to the task.
 - 2026-12-03 — `0889148` core-storage migration v9 (saved albums, recent searches).
 
 ## Needed
+- Downloads vs device music: Kotlin does not pass `relative_path` yet and the downloads list still matches any bracketed MediaStore file (plan 2026-12-08, Tasks 2-3).
 - Saved album sync: `deezer.pageProfile` albums request not verified against a live response; confirm on device (logcat `Saved albums sync`). Run assembleDebug for the 2026-12-04 fix.

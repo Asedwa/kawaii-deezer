@@ -1759,6 +1759,7 @@ impl PlasmaWaveCore {
                 duration_ms: i.duration_ms,
                 artwork_uri: i.artwork_uri,
                 file_name: i.file_name,
+                relative_path: None,
             })
             .collect();
 
@@ -1795,6 +1796,7 @@ impl PlasmaWaveCore {
                 duration_ms: i.duration_ms,
                 artwork_uri: i.artwork_uri,
                 file_name: i.file_name,
+                relative_path: None,
             })
             .collect();
 
