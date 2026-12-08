@@ -1108,6 +1108,8 @@ internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1484,6 +1486,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_init_callback_vtable_deezergwtransport(`vtable`: UniffiVTableCallbackInterfaceDeezerGwTransport,
     ): Unit
+    fun uniffi_plasmawave_core_fn_func_classify_local_media(`relativePath`: RustBuffer.ByValue,`fileName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_adaptive_text_palette(`backgroundArgb`: Int,`cardArgb`: Int,`primaryArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_ambient_backdrop_frame(`phase`: Float,`primaryArgb`: Int,`secondaryArgb`: Int,`backgroundArgb`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -1614,6 +1618,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_plasmawave_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_checksum_func_classify_local_media(
+    ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_adaptive_text_palette(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_ambient_backdrop_frame(
@@ -1999,6 +2005,9 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_plasmawave_core_checksum_func_classify_local_media() != 15889.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_func_compute_adaptive_text_palette() != 18662.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -7213,6 +7222,7 @@ data class FfiLocalSyncStats (
     var `updated`: kotlin.UInt, 
     var `removed`: kotlin.UInt, 
     var `skippedShort`: kotlin.UInt, 
+    var `skippedDownloads`: kotlin.UInt, 
     var `total`: kotlin.UInt
 ) {
     
@@ -7230,6 +7240,7 @@ public object FfiConverterTypeFfiLocalSyncStats: FfiConverterRustBuffer<FfiLocal
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
         )
     }
 
@@ -7238,6 +7249,7 @@ public object FfiConverterTypeFfiLocalSyncStats: FfiConverterRustBuffer<FfiLocal
             FfiConverterUInt.allocationSize(value.`updated`) +
             FfiConverterUInt.allocationSize(value.`removed`) +
             FfiConverterUInt.allocationSize(value.`skippedShort`) +
+            FfiConverterUInt.allocationSize(value.`skippedDownloads`) +
             FfiConverterUInt.allocationSize(value.`total`)
     )
 
@@ -7246,6 +7258,7 @@ public object FfiConverterTypeFfiLocalSyncStats: FfiConverterRustBuffer<FfiLocal
             FfiConverterUInt.write(value.`updated`, buf)
             FfiConverterUInt.write(value.`removed`, buf)
             FfiConverterUInt.write(value.`skippedShort`, buf)
+            FfiConverterUInt.write(value.`skippedDownloads`, buf)
             FfiConverterUInt.write(value.`total`, buf)
     }
 }
@@ -7259,7 +7272,11 @@ data class FfiLocalTrackInput (
     var `album`: kotlin.String?, 
     var `durationMs`: kotlin.ULong, 
     var `artworkUri`: kotlin.String?, 
-    var `fileName`: kotlin.String?
+    var `fileName`: kotlin.String?, 
+    /**
+     * MediaStore `RELATIVE_PATH` (API 29+) or absolute `DATA` path (API 26-28).
+     */
+    var `relativePath`: kotlin.String?
 ) {
     
     companion object
@@ -7278,6 +7295,7 @@ public object FfiConverterTypeFfiLocalTrackInput: FfiConverterRustBuffer<FfiLoca
             FfiConverterULong.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -7288,7 +7306,8 @@ public object FfiConverterTypeFfiLocalTrackInput: FfiConverterRustBuffer<FfiLoca
             FfiConverterOptionalString.allocationSize(value.`album`) +
             FfiConverterULong.allocationSize(value.`durationMs`) +
             FfiConverterOptionalString.allocationSize(value.`artworkUri`) +
-            FfiConverterOptionalString.allocationSize(value.`fileName`)
+            FfiConverterOptionalString.allocationSize(value.`fileName`) +
+            FfiConverterOptionalString.allocationSize(value.`relativePath`)
     )
 
     override fun write(value: FfiLocalTrackInput, buf: ByteBuffer) {
@@ -7299,6 +7318,7 @@ public object FfiConverterTypeFfiLocalTrackInput: FfiConverterRustBuffer<FfiLoca
             FfiConverterULong.write(value.`durationMs`, buf)
             FfiConverterOptionalString.write(value.`artworkUri`, buf)
             FfiConverterOptionalString.write(value.`fileName`, buf)
+            FfiConverterOptionalString.write(value.`relativePath`, buf)
     }
 }
 
@@ -8777,6 +8797,36 @@ public object FfiConverterTypeFfiLibraryViewMode: FfiConverterRustBuffer<FfiLibr
     override fun allocationSize(value: FfiLibraryViewMode) = 4UL
 
     override fun write(value: FfiLibraryViewMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiLocalMediaSource {
+    
+    DEVICE,
+    APP_DOWNLOAD;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiLocalMediaSource: FfiConverterRustBuffer<FfiLocalMediaSource> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiLocalMediaSource.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiLocalMediaSource) = 4UL
+
+    override fun write(value: FfiLocalMediaSource, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -10781,6 +10831,19 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
         }
     }
 }
+        /**
+         * Tells a file downloaded by this app apart from device music. Shared by the
+         * device-music scan and the downloads list so both use one rule.
+         */ fun `classifyLocalMedia`(`relativePath`: kotlin.String?, `fileName`: kotlin.String?): FfiLocalMediaSource {
+            return FfiConverterTypeFfiLocalMediaSource.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_classify_local_media(
+        FfiConverterOptionalString.lower(`relativePath`),FfiConverterOptionalString.lower(`fileName`),_status)
+}
+    )
+    }
+    
+
         /**
          * Pure-Rust WCAG 2.1 contrast-aware foreground text palette engine.
          * Automatically adapts primary/secondary text and icon colors to the effective

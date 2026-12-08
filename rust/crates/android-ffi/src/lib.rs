@@ -33,7 +33,9 @@ use core_themes::{
 };
 use provider_deezer::{DeezerAppConfig, DeezerProvider};
 use provider_dev::DevProvider;
-use provider_local::{LocalProvider, LocalSortOrder, LocalSyncStats, LocalTrackInput};
+use provider_local::{
+    LocalMediaSource, LocalProvider, LocalSortOrder, LocalSyncStats, LocalTrackInput,
+};
 
 uniffi::setup_scaffolding!();
 
@@ -1157,6 +1159,8 @@ pub struct FfiLocalTrackInput {
     pub duration_ms: u64,
     pub artwork_uri: Option<String>,
     pub file_name: Option<String>,
+    /// MediaStore `RELATIVE_PATH` (API 29+) or absolute `DATA` path (API 26-28).
+    pub relative_path: Option<String>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -1165,7 +1169,33 @@ pub struct FfiLocalSyncStats {
     pub updated: u32,
     pub removed: u32,
     pub skipped_short: u32,
+    pub skipped_downloads: u32,
     pub total: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiLocalMediaSource {
+    Device,
+    AppDownload,
+}
+
+impl From<LocalMediaSource> for FfiLocalMediaSource {
+    fn from(s: LocalMediaSource) -> Self {
+        match s {
+            LocalMediaSource::Device => Self::Device,
+            LocalMediaSource::AppDownload => Self::AppDownload,
+        }
+    }
+}
+
+/// Tells a file downloaded by this app apart from device music. Shared by the
+/// device-music scan and the downloads list so both use one rule.
+#[uniffi::export]
+pub fn classify_local_media(
+    relative_path: Option<String>,
+    file_name: Option<String>,
+) -> FfiLocalMediaSource {
+    provider_local::classify_local_media(relative_path.as_deref(), file_name.as_deref()).into()
 }
 
 impl From<LocalSyncStats> for FfiLocalSyncStats {
@@ -1175,6 +1205,7 @@ impl From<LocalSyncStats> for FfiLocalSyncStats {
             updated: s.updated,
             removed: s.removed,
             skipped_short: s.skipped_short,
+            skipped_downloads: s.skipped_downloads,
             total: s.total,
         }
     }
@@ -1759,7 +1790,7 @@ impl PlasmaWaveCore {
                 duration_ms: i.duration_ms,
                 artwork_uri: i.artwork_uri,
                 file_name: i.file_name,
-                relative_path: None,
+                relative_path: i.relative_path,
             })
             .collect();
 
@@ -1796,7 +1827,7 @@ impl PlasmaWaveCore {
                 duration_ms: i.duration_ms,
                 artwork_uri: i.artwork_uri,
                 file_name: i.file_name,
-                relative_path: None,
+                relative_path: i.relative_path,
             })
             .collect();
 
@@ -5177,6 +5208,18 @@ fn extract_numeric_id(input: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn classify_local_media_maps_download_folder() {
+        assert_eq!(
+            super::classify_local_media(Some("Music/KawaiiDeezer/".into()), None),
+            super::FfiLocalMediaSource::AppDownload
+        );
+        assert_eq!(
+            super::classify_local_media(Some("Music/".into()), Some("A [Live].mp3".into())),
+            super::FfiLocalMediaSource::Device
+        );
+    }
+
     use super::*;
 
     #[test]

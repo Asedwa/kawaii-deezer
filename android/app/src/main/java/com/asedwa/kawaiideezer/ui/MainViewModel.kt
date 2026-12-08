@@ -4002,7 +4002,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
                 MediaStore.Audio.Media.DURATION,
-                MediaStore.Audio.Media.DISPLAY_NAME
+                MediaStore.Audio.Media.DISPLAY_NAME,
+                com.asedwa.kawaiideezer.download.DownloadStorage.pathColumn()
             )
             val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
 
@@ -4016,6 +4017,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                     val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                     val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                    val pathCol = cursor.getColumnIndex(com.asedwa.kawaiideezer.download.DownloadStorage.pathColumn())
 
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(idCol)
@@ -4025,6 +4027,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         val album = cursor.getString(albumCol)
                         val duration = cursor.getLong(durationCol).coerceAtLeast(0L)
                         val displayName = cursor.getString(nameCol)
+                        val relativePath = if (pathCol >= 0) cursor.getString(pathCol) else null
 
                         inputs.add(
                             FfiLocalTrackInput(
@@ -4034,7 +4037,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 album = album,
                                 durationMs = duration.toULong(),
                                 artworkUri = com.asedwa.kawaiideezer.ui.components.AudioArtFetcher.uriFor(contentUri),
-                                fileName = displayName
+                                fileName = displayName,
+                                relativePath = relativePath
                             )
                         )
                     }

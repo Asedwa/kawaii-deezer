@@ -2,15 +2,31 @@ package com.asedwa.kawaiideezer.download
 
 import android.content.ContentUris
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
+import uniffi.plasmawave_core.FfiLocalMediaSource
 import uniffi.plasmawave_core.FfiTrack
+import uniffi.plasmawave_core.classifyLocalMedia
 
 object DownloadStorage {
 
     private val bracketIdRegex = Regex("""\[(\d+)\]""")
+
+    /** MediaStore column holding the file's folder: RELATIVE_PATH on API 29+, the absolute DATA path before. */
+    @Suppress("DEPRECATION")
+    internal fun pathColumn(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.Audio.Media.RELATIVE_PATH
+        else MediaStore.Audio.Media.DATA
+
+    /** True when the cursor row is a file downloaded by this app (rule lives in Rust). */
+    private fun Cursor.isAppDownload(pathCol: Int, displayName: String?): Boolean {
+        val path = if (pathCol >= 0) getString(pathCol) else null
+        return classifyLocalMedia(path, displayName) == FfiLocalMediaSource.APP_DOWNLOAD
+    }
 
     fun normalizeTrackId(id: String): String =
         id.removePrefix("deezer:").removePrefix("local:download-").trim()
@@ -47,7 +63,7 @@ object DownloadStorage {
 
         // 2. Query MediaStore
         try {
-            val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME)
+            val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME, pathColumn())
             val selection = "${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?"
             val selectionArgs = arrayOf("%[$cleanId].%")
             context.contentResolver.query(
@@ -59,9 +75,11 @@ object DownloadStorage {
             )?.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val pathCol = cursor.getColumnIndex(pathColumn())
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameCol) ?: continue
                     if (!matchesQualityExtension(name, quality)) continue
+                    if (!cursor.isAppDownload(pathCol, name)) continue
                     val id = cursor.getLong(idCol)
                     return ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                 }
@@ -91,7 +109,7 @@ object DownloadStorage {
 
         // 2. MediaStore query
         try {
-            val projection = arrayOf(MediaStore.Audio.Media.DISPLAY_NAME)
+            val projection = arrayOf(MediaStore.Audio.Media.DISPLAY_NAME, pathColumn())
             val selection = "${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?"
             val selectionArgs = arrayOf("%[%]%.%")
             context.contentResolver.query(
@@ -102,9 +120,11 @@ object DownloadStorage {
                 null
             )?.use { cursor ->
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val pathCol = cursor.getColumnIndex(pathColumn())
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameCol) ?: continue
                     if (!matchesQualityExtension(name, quality)) continue
+                    if (!cursor.isAppDownload(pathCol, name)) continue
                     bracketIdRegex.find(name)?.groupValues?.get(1)?.let { ids.add(it) }
                 }
             }
@@ -199,7 +219,7 @@ object DownloadStorage {
                 }
             }
 
-        // 2. Query MediaStore for files in PlasmaWave or with [trackId] pattern
+        // 2. Query MediaStore for files the shared Rust rule classifies as app downloads
         try {
             val projection = arrayOf(
                 MediaStore.Audio.Media._ID,
@@ -208,7 +228,8 @@ object DownloadStorage {
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
                 MediaStore.Audio.Media.ALBUM_ID,
-                MediaStore.Audio.Media.DURATION
+                MediaStore.Audio.Media.DURATION,
+                pathColumn()
             )
             val selection = "${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?"
             val selectionArgs = arrayOf("%[%]%.%")
@@ -226,9 +247,11 @@ object DownloadStorage {
                 val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val pathCol = cursor.getColumnIndex(pathColumn())
 
                 while (cursor.moveToNext()) {
                     val displayName = cursor.getString(nameCol) ?: continue
+                    if (!cursor.isAppDownload(pathCol, displayName)) continue
                     val cleanId = bracketIdRegex.find(displayName)?.groupValues?.get(1).orEmpty()
                     val mediaId = cursor.getLong(idCol)
                     val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId).toString()
