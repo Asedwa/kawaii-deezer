@@ -26,6 +26,7 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-08 — Version 1.1.3.
 - 2026-12-08 — Device scan no longer deletes rows of downloads that older builds indexed as device music when a favorite or playlist points at them (the delete cascaded into favorites/playlists); those stay in the device list, unreferenced ones are deleted. New `LibraryRepository::is_track_referenced` (`rust: favori ve listedeki indirmeler cihaz taramasında silinmiyor`).
 - 2026-12-08 — Downloads vs device music: device scan passes MediaStore `RELATIVE_PATH`/`DATA` to Rust; downloads list and download lookups keep only files `classify_local_media` marks as app downloads (bracketed device files no longer leak in); UniFFI export `classifyLocalMedia` (`android: cihaz müziği ve indirilenler ortak Rust kuralıyla ayrıldı`).
 - 2026-12-08 — Local music: `provider_local::classify_local_media` tells app downloads (`Music/KawaiiDeezer/`, legacy `Music/PlasmaWave/`, or `[id].ext` names without a path) from device music; device sync skips downloads and drops previously indexed ones (`provider-local: indirilen dosyalar cihaz müziğinden ayrıldı`).
