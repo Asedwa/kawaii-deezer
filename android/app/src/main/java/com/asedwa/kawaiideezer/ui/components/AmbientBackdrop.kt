@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.isActive
+import uniffi.plasmawave_core.ambientPalette
+import uniffi.plasmawave_core.ambientScene
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -36,7 +38,9 @@ import kotlin.math.sin
 enum class AmbientBackdropStyle(
     val id: String,
     val title: String,
-    val subtitle: String
+    val subtitle: String,
+    /** Scene comes from the Rust core and is drawn by [AmbientSceneRenderer]. */
+    val isShapedScene: Boolean = false
 ) {
     SILK_AURORA(
         id = "silk_aurora",
@@ -97,6 +101,54 @@ enum class AmbientBackdropStyle(
         id = "firefly_meadow",
         title = "Ateş Böcekleri",
         subtitle = "Organik yörüngelerde süzülen sıcak parıltılar"
+    ),
+    SUN_RAYS(
+        id = "sun_rays",
+        title = "Güneş Işınları",
+        subtitle = "Yavaşça dönen geniş ışınlar ve puantiyeler",
+        isShapedScene = true
+    ),
+    CLOUD_NIGHT(
+        id = "cloud_night",
+        title = "Bulut Gecesi",
+        subtitle = "Hilal, yıldızlar ve kayan bulut katmanları",
+        isShapedScene = true
+    ),
+    KAWAII_CONFETTI(
+        id = "kawaii_confetti",
+        title = "Kawaii Konfeti",
+        subtitle = "Süzülen kalpler, yıldızlar ve parıltılar",
+        isShapedScene = true
+    ),
+    NOTE_STAFF(
+        id = "note_staff",
+        title = "Nota Şeridi",
+        subtitle = "Dalgalanan portede zıplayan notalar",
+        isShapedScene = true
+    ),
+    SAKURA(
+        id = "sakura",
+        title = "Sakura",
+        subtitle = "Dönerek düşen kiraz çiçeği yaprakları",
+        isShapedScene = true
+    ),
+    BUBBLES(
+        id = "bubbles",
+        title = "Baloncuklar",
+        subtitle = "Yukarı süzülen parlak sabun köpükleri",
+        isShapedScene = true
+    ),
+    SHOOTING_STARS(
+        id = "shooting_stars",
+        title = "Kayan Yıldızlar",
+        subtitle = "Sakin gökte ara sıra geçen kuyruklu yıldızlar",
+        isShapedScene = true
+    ),
+    SNOW_NIGHT(
+        id = "snow_night",
+        title = "Kar Gecesi",
+        subtitle = "Üç derinlikte yavaşça yağan kar",
+        isShapedScene = true
     );
 
     companion object {
@@ -293,7 +345,7 @@ private val STARLIGHT_SEEDS = arrayOf(
     floatArrayOf(0.20f, 0.86f, 0.018f, 6.0f)
 )
 
-private fun blendArgb(a: Int, b: Int, t: Float): Int {
+internal fun blendArgb(a: Int, b: Int, t: Float): Int {
     val clamped = t.coerceIn(0f, 1f)
     val inv = 1f - clamped
     val ar = ((a ushr 16) and 0xFF).toFloat()
@@ -552,7 +604,7 @@ private fun fillAmbientFrame(
             }
             for (i in 0 until 8) {
                 val seed = STARLIGHT_SEEDS[i]
-                val drop = (((wrapped * 1.5f + i * 0.125f) % 1f) + 1f) % 1f
+                val drop = (((wrapped * 2f + i * 0.125f) % 1f) + 1f) % 1f
                 scratch.rings[i].set(
                     seed[0],
                     -0.05f + drop * 1.10f,
@@ -644,7 +696,7 @@ private fun fillAmbientFrame(
                 val offset = seed[3]
                 val glow = 0.5f + 0.5f * sin(tau * 2f + offset * 1.5f)
                 val x = seed[0] + 0.06f * sin(tau + offset)
-                val y = seed[1] + 0.05f * cos(tau * 1.3f + offset * 0.9f)
+                val y = seed[1] + 0.05f * cos(tau + offset * 0.9f)
                 scratch.rings[idx].set(
                     x,
                     y,
@@ -655,11 +707,18 @@ private fun fillAmbientFrame(
                 )
             }
         }
+        else -> {
+            // Shaped scenes are drawn by AmbientSceneRenderer.
+            scratch.orbCount = 0
+            scratch.ribbonCount = 0
+            scratch.ringCount = 0
+        }
     }
 }
 
 /**
- * Low-memory, zero-FFI animated ambient backdrop supporting 6 visual styles.
+ * Low-memory animated ambient backdrop. Shaped scenes are fetched from the Rust core once per
+ * style and drawn by [AmbientSceneRenderer]; the light effects are computed below.
  *
  * Uses zero offscreen bitmaps, zero blur buffers, and pre-allocated frame scratch
  * buffers: normalized orb, ribbon, and ring/particle geometry is computed in-place
@@ -695,7 +754,8 @@ fun AmbientBackdropLayer(
     style: AmbientBackdropStyle = AmbientBackdropStyle.SILK_AURORA,
     paused: Boolean = false,
     pauseDuringScroll: Boolean = false,
-    phaseOverride: Float? = null,
+    /** Read while drawing, so an animated phase redraws without recomposing. */
+    phaseOverride: (() -> Float)? = null,
     primaryOverride: Color? = null,
     secondaryOverride: Color? = null,
     backgroundOverride: Color? = null,
@@ -725,6 +785,14 @@ fun AmbientBackdropLayer(
     }
 
     val scratch = remember { AmbientFrameScratch() }
+    val sceneRenderer = remember(style) {
+        if (style.isShapedScene) ambientScene(style.id)?.let(::AmbientSceneRenderer) else null
+    }
+    val scenePalette = remember(sceneRenderer, primaryArgb, secondaryArgb, backgroundArgb) {
+        sceneRenderer?.let {
+            ambientPalette(primaryArgb.toUInt(), secondaryArgb.toUInt(), backgroundArgb.toUInt())
+        }
+    }
     val canvasModifier = if (phaseOverride == null) {
         modifier
             .fillMaxSize()
@@ -738,7 +806,22 @@ fun AmbientBackdropLayer(
 
     Canvas(modifier = canvasModifier) {
         if (paused || intensityMultiplier <= 0f) return@Canvas
-        val currentPhase = phaseOverride ?: phaseState.floatValue
+        val currentPhase = phaseOverride?.invoke() ?: phaseState.floatValue
+        if (sceneRenderer != null && scenePalette != null) {
+            drawIntoCanvas { canvas ->
+                sceneRenderer.draw(
+                    canvas = canvas.nativeCanvas,
+                    width = size.width,
+                    height = size.height,
+                    phase = currentPhase,
+                    palette = scenePalette,
+                    backgroundArgb = backgroundArgb,
+                    gain = intensityMultiplier.coerceIn(0f, 2.2f),
+                    glowShaders = scratch
+                )
+            }
+            return@Canvas
+        }
         drawAmbientBackdrop(
             style = style,
             phase = currentPhase,

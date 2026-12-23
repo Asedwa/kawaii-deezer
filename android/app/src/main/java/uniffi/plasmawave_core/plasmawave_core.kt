@@ -1110,6 +1110,12 @@ internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
 
 
 
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1486,6 +1492,12 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_init_callback_vtable_deezergwtransport(`vtable`: UniffiVTableCallbackInterfaceDeezerGwTransport,
     ): Unit
+    fun uniffi_plasmawave_core_fn_func_ambient_palette(`primary`: Int,`secondary`: Int,`background`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_ambient_scene(`styleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_ambient_wrap_margin(uniffi_out_err: UniffiRustCallStatus, 
+    ): Float
     fun uniffi_plasmawave_core_fn_func_classify_local_media(`relativePath`: RustBuffer.ByValue,`fileName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_adaptive_text_palette(`backgroundArgb`: Int,`cardArgb`: Int,`primaryArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1618,6 +1630,12 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_plasmawave_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_checksum_func_ambient_palette(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_ambient_scene(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_ambient_wrap_margin(
+    ): Short
     fun uniffi_plasmawave_core_checksum_func_classify_local_media(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_adaptive_text_palette(
@@ -2005,6 +2023,15 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_plasmawave_core_checksum_func_ambient_palette() != 22346.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_ambient_scene() != 38443.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_ambient_wrap_margin() != 31215.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_func_classify_local_media() != 15889.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2650,6 +2677,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
+    }
+
+    override fun lower(value: Int): Int {
+        return value
+    }
+
+    override fun allocationSize(value: Int) = 4UL
+
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
     }
 }
 
@@ -6078,6 +6128,158 @@ public object FfiConverterTypeFfiAmbientBackdropFrame: FfiConverterRustBuffer<Ff
 
 
 
+data class FfiAmbientCloudLayer (
+    var `y`: kotlin.Float, 
+    var `size`: kotlin.Float, 
+    var `spacing`: kotlin.Float, 
+    var `pattern`: List<kotlin.Float>, 
+    var `patternsPerLoop`: kotlin.Int, 
+    var `tone`: FfiAmbientTone, 
+    var `backgroundMix`: kotlin.Float, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientCloudLayer: FfiConverterRustBuffer<FfiAmbientCloudLayer> {
+    override fun read(buf: ByteBuffer): FfiAmbientCloudLayer {
+        return FfiAmbientCloudLayer(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterSequenceFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientCloudLayer) = (
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`size`) +
+            FfiConverterFloat.allocationSize(value.`spacing`) +
+            FfiConverterSequenceFloat.allocationSize(value.`pattern`) +
+            FfiConverterInt.allocationSize(value.`patternsPerLoop`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`backgroundMix`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientCloudLayer, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`size`, buf)
+            FfiConverterFloat.write(value.`spacing`, buf)
+            FfiConverterSequenceFloat.write(value.`pattern`, buf)
+            FfiConverterInt.write(value.`patternsPerLoop`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
+            FfiConverterFloat.write(value.`backgroundMix`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientDotGrid (
+    var `step`: kotlin.Float, 
+    var `radius`: kotlin.Float, 
+    var `tone`: FfiAmbientTone, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientDotGrid: FfiConverterRustBuffer<FfiAmbientDotGrid> {
+    override fun read(buf: ByteBuffer): FfiAmbientDotGrid {
+        return FfiAmbientDotGrid(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientDotGrid) = (
+            FfiConverterFloat.allocationSize(value.`step`) +
+            FfiConverterFloat.allocationSize(value.`radius`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientDotGrid, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`step`, buf)
+            FfiConverterFloat.write(value.`radius`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientMeteor (
+    var `x`: kotlin.Float, 
+    var `y`: kotlin.Float, 
+    var `dx`: kotlin.Float, 
+    var `dy`: kotlin.Float, 
+    var `tail`: kotlin.Float, 
+    var `start`: kotlin.Float, 
+    var `duration`: kotlin.Float, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientMeteor: FfiConverterRustBuffer<FfiAmbientMeteor> {
+    override fun read(buf: ByteBuffer): FfiAmbientMeteor {
+        return FfiAmbientMeteor(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientMeteor) = (
+            FfiConverterFloat.allocationSize(value.`x`) +
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`dx`) +
+            FfiConverterFloat.allocationSize(value.`dy`) +
+            FfiConverterFloat.allocationSize(value.`tail`) +
+            FfiConverterFloat.allocationSize(value.`start`) +
+            FfiConverterFloat.allocationSize(value.`duration`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientMeteor, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`x`, buf)
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`dx`, buf)
+            FfiConverterFloat.write(value.`dy`, buf)
+            FfiConverterFloat.write(value.`tail`, buf)
+            FfiConverterFloat.write(value.`start`, buf)
+            FfiConverterFloat.write(value.`duration`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
 data class FfiAmbientOrb (
     var `cx`: kotlin.Float, 
     var `cy`: kotlin.Float, 
@@ -6116,6 +6318,98 @@ public object FfiConverterTypeFfiAmbientOrb: FfiConverterRustBuffer<FfiAmbientOr
             FfiConverterFloat.write(value.`cy`, buf)
             FfiConverterFloat.write(value.`radius`, buf)
             FfiConverterUInt.write(value.`colorArgb`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientPalette (
+    var `soft`: kotlin.UInt, 
+    var `deep`: kotlin.UInt, 
+    var `mid`: kotlin.UInt, 
+    var `bright`: kotlin.UInt, 
+    var `highlight`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientPalette: FfiConverterRustBuffer<FfiAmbientPalette> {
+    override fun read(buf: ByteBuffer): FfiAmbientPalette {
+        return FfiAmbientPalette(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientPalette) = (
+            FfiConverterUInt.allocationSize(value.`soft`) +
+            FfiConverterUInt.allocationSize(value.`deep`) +
+            FfiConverterUInt.allocationSize(value.`mid`) +
+            FfiConverterUInt.allocationSize(value.`bright`) +
+            FfiConverterUInt.allocationSize(value.`highlight`)
+    )
+
+    override fun write(value: FfiAmbientPalette, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`soft`, buf)
+            FfiConverterUInt.write(value.`deep`, buf)
+            FfiConverterUInt.write(value.`mid`, buf)
+            FfiConverterUInt.write(value.`bright`, buf)
+            FfiConverterUInt.write(value.`highlight`, buf)
+    }
+}
+
+
+
+data class FfiAmbientRays (
+    var `x`: kotlin.Float, 
+    var `y`: kotlin.Float, 
+    var `count`: kotlin.UInt, 
+    var `slotsPerLoop`: kotlin.Int, 
+    var `tone`: FfiAmbientTone, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientRays: FfiConverterRustBuffer<FfiAmbientRays> {
+    override fun read(buf: ByteBuffer): FfiAmbientRays {
+        return FfiAmbientRays(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientRays) = (
+            FfiConverterFloat.allocationSize(value.`x`) +
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterUInt.allocationSize(value.`count`) +
+            FfiConverterInt.allocationSize(value.`slotsPerLoop`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientRays, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`x`, buf)
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterUInt.write(value.`count`, buf)
+            FfiConverterInt.write(value.`slotsPerLoop`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
             FfiConverterFloat.write(value.`alpha`, buf)
     }
 }
@@ -6232,6 +6526,214 @@ public object FfiConverterTypeFfiAmbientRing: FfiConverterRustBuffer<FfiAmbientR
             FfiConverterFloat.write(value.`radius`, buf)
             FfiConverterFloat.write(value.`strokeWidth`, buf)
             FfiConverterUInt.write(value.`colorArgb`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientScene (
+    var `rays`: FfiAmbientRays?, 
+    var `dotGrid`: FfiAmbientDotGrid?, 
+    var `staves`: List<FfiAmbientStaff>, 
+    var `sprites`: List<FfiAmbientSprite>, 
+    var `meteors`: List<FfiAmbientMeteor>, 
+    var `clouds`: List<FfiAmbientCloudLayer>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientScene: FfiConverterRustBuffer<FfiAmbientScene> {
+    override fun read(buf: ByteBuffer): FfiAmbientScene {
+        return FfiAmbientScene(
+            FfiConverterOptionalTypeFfiAmbientRays.read(buf),
+            FfiConverterOptionalTypeFfiAmbientDotGrid.read(buf),
+            FfiConverterSequenceTypeFfiAmbientStaff.read(buf),
+            FfiConverterSequenceTypeFfiAmbientSprite.read(buf),
+            FfiConverterSequenceTypeFfiAmbientMeteor.read(buf),
+            FfiConverterSequenceTypeFfiAmbientCloudLayer.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientScene) = (
+            FfiConverterOptionalTypeFfiAmbientRays.allocationSize(value.`rays`) +
+            FfiConverterOptionalTypeFfiAmbientDotGrid.allocationSize(value.`dotGrid`) +
+            FfiConverterSequenceTypeFfiAmbientStaff.allocationSize(value.`staves`) +
+            FfiConverterSequenceTypeFfiAmbientSprite.allocationSize(value.`sprites`) +
+            FfiConverterSequenceTypeFfiAmbientMeteor.allocationSize(value.`meteors`) +
+            FfiConverterSequenceTypeFfiAmbientCloudLayer.allocationSize(value.`clouds`)
+    )
+
+    override fun write(value: FfiAmbientScene, buf: ByteBuffer) {
+            FfiConverterOptionalTypeFfiAmbientRays.write(value.`rays`, buf)
+            FfiConverterOptionalTypeFfiAmbientDotGrid.write(value.`dotGrid`, buf)
+            FfiConverterSequenceTypeFfiAmbientStaff.write(value.`staves`, buf)
+            FfiConverterSequenceTypeFfiAmbientSprite.write(value.`sprites`, buf)
+            FfiConverterSequenceTypeFfiAmbientMeteor.write(value.`meteors`, buf)
+            FfiConverterSequenceTypeFfiAmbientCloudLayer.write(value.`clouds`, buf)
+    }
+}
+
+
+
+data class FfiAmbientSprite (
+    var `shape`: FfiAmbientShape, 
+    var `tone`: FfiAmbientTone, 
+    var `x`: kotlin.Float, 
+    var `y`: kotlin.Float, 
+    var `offsetY`: kotlin.Float, 
+    var `size`: kotlin.Float, 
+    var `rotationDeg`: kotlin.Float, 
+    var `travelX`: kotlin.Int, 
+    var `travelY`: kotlin.Int, 
+    var `swayX`: kotlin.Float, 
+    var `swayY`: kotlin.Float, 
+    var `swayCycles`: kotlin.Int, 
+    var `swayPhase`: kotlin.Float, 
+    var `hop`: kotlin.Float, 
+    var `hopCycles`: kotlin.Int, 
+    var `spinTurns`: kotlin.Int, 
+    var `flutterCycles`: kotlin.Int, 
+    var `alpha`: kotlin.Float, 
+    var `twinkle`: kotlin.Float, 
+    var `twinkleCycles`: kotlin.Int
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientSprite: FfiConverterRustBuffer<FfiAmbientSprite> {
+    override fun read(buf: ByteBuffer): FfiAmbientSprite {
+        return FfiAmbientSprite(
+            FfiConverterTypeFfiAmbientShape.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientSprite) = (
+            FfiConverterTypeFfiAmbientShape.allocationSize(value.`shape`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`x`) +
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`offsetY`) +
+            FfiConverterFloat.allocationSize(value.`size`) +
+            FfiConverterFloat.allocationSize(value.`rotationDeg`) +
+            FfiConverterInt.allocationSize(value.`travelX`) +
+            FfiConverterInt.allocationSize(value.`travelY`) +
+            FfiConverterFloat.allocationSize(value.`swayX`) +
+            FfiConverterFloat.allocationSize(value.`swayY`) +
+            FfiConverterInt.allocationSize(value.`swayCycles`) +
+            FfiConverterFloat.allocationSize(value.`swayPhase`) +
+            FfiConverterFloat.allocationSize(value.`hop`) +
+            FfiConverterInt.allocationSize(value.`hopCycles`) +
+            FfiConverterInt.allocationSize(value.`spinTurns`) +
+            FfiConverterInt.allocationSize(value.`flutterCycles`) +
+            FfiConverterFloat.allocationSize(value.`alpha`) +
+            FfiConverterFloat.allocationSize(value.`twinkle`) +
+            FfiConverterInt.allocationSize(value.`twinkleCycles`)
+    )
+
+    override fun write(value: FfiAmbientSprite, buf: ByteBuffer) {
+            FfiConverterTypeFfiAmbientShape.write(value.`shape`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
+            FfiConverterFloat.write(value.`x`, buf)
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`offsetY`, buf)
+            FfiConverterFloat.write(value.`size`, buf)
+            FfiConverterFloat.write(value.`rotationDeg`, buf)
+            FfiConverterInt.write(value.`travelX`, buf)
+            FfiConverterInt.write(value.`travelY`, buf)
+            FfiConverterFloat.write(value.`swayX`, buf)
+            FfiConverterFloat.write(value.`swayY`, buf)
+            FfiConverterInt.write(value.`swayCycles`, buf)
+            FfiConverterFloat.write(value.`swayPhase`, buf)
+            FfiConverterFloat.write(value.`hop`, buf)
+            FfiConverterInt.write(value.`hopCycles`, buf)
+            FfiConverterInt.write(value.`spinTurns`, buf)
+            FfiConverterInt.write(value.`flutterCycles`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+            FfiConverterFloat.write(value.`twinkle`, buf)
+            FfiConverterInt.write(value.`twinkleCycles`, buf)
+    }
+}
+
+
+
+data class FfiAmbientStaff (
+    var `y`: kotlin.Float, 
+    var `amplitude`: kotlin.Float, 
+    var `waves`: kotlin.Float, 
+    var `cycles`: kotlin.Int, 
+    var `lineGap`: kotlin.Float, 
+    var `lineWidth`: kotlin.Float, 
+    var `tone`: FfiAmbientTone, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientStaff: FfiConverterRustBuffer<FfiAmbientStaff> {
+    override fun read(buf: ByteBuffer): FfiAmbientStaff {
+        return FfiAmbientStaff(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientStaff) = (
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`amplitude`) +
+            FfiConverterFloat.allocationSize(value.`waves`) +
+            FfiConverterInt.allocationSize(value.`cycles`) +
+            FfiConverterFloat.allocationSize(value.`lineGap`) +
+            FfiConverterFloat.allocationSize(value.`lineWidth`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientStaff, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`amplitude`, buf)
+            FfiConverterFloat.write(value.`waves`, buf)
+            FfiConverterInt.write(value.`cycles`, buf)
+            FfiConverterFloat.write(value.`lineGap`, buf)
+            FfiConverterFloat.write(value.`lineWidth`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
             FfiConverterFloat.write(value.`alpha`, buf)
     }
 }
@@ -8572,6 +9074,77 @@ public object FfiConverterTypeFfiAdvanceReason: FfiConverterRustBuffer<FfiAdvanc
 
 
 
+enum class FfiAmbientShape {
+    
+    GLOW,
+    DOT,
+    HEART,
+    STAR,
+    SPARKLE,
+    PETAL,
+    BUBBLE,
+    NOTE,
+    BEAMED_NOTES,
+    CRESCENT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientShape: FfiConverterRustBuffer<FfiAmbientShape> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiAmbientShape.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiAmbientShape) = 4UL
+
+    override fun write(value: FfiAmbientShape, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiAmbientTone {
+    
+    SOFT,
+    DEEP,
+    MID,
+    BRIGHT,
+    HIGHLIGHT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientTone: FfiConverterRustBuffer<FfiAmbientTone> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiAmbientTone.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiAmbientTone) = 4UL
+
+    override fun write(value: FfiAmbientTone, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 
 sealed class FfiException: kotlin.Exception() {
     
@@ -9480,6 +10053,102 @@ public object FfiConverterOptionalTypeFfiAlbum: FfiConverterRustBuffer<FfiAlbum?
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeFfiAmbientDotGrid: FfiConverterRustBuffer<FfiAmbientDotGrid?> {
+    override fun read(buf: ByteBuffer): FfiAmbientDotGrid? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAmbientDotGrid.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAmbientDotGrid?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAmbientDotGrid.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAmbientDotGrid?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAmbientDotGrid.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiAmbientRays: FfiConverterRustBuffer<FfiAmbientRays?> {
+    override fun read(buf: ByteBuffer): FfiAmbientRays? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAmbientRays.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAmbientRays?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAmbientRays.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAmbientRays?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAmbientRays.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiAmbientScene: FfiConverterRustBuffer<FfiAmbientScene?> {
+    override fun read(buf: ByteBuffer): FfiAmbientScene? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAmbientScene.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAmbientScene?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAmbientScene.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAmbientScene?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAmbientScene.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFfiAppUpdateRelease: FfiConverterRustBuffer<FfiAppUpdateRelease?> {
     override fun read(buf: ByteBuffer): FfiAppUpdateRelease? {
         if (buf.get().toInt() == 0) {
@@ -9920,6 +10589,34 @@ public object FfiConverterSequenceULong: FfiConverterRustBuffer<List<kotlin.ULon
 /**
  * @suppress
  */
+public object FfiConverterSequenceFloat: FfiConverterRustBuffer<List<kotlin.Float>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Float> {
+        val len = buf.getInt()
+        return List<kotlin.Float>(len) {
+            FfiConverterFloat.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Float>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterFloat.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Float>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterFloat.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
@@ -10004,6 +10701,62 @@ public object FfiConverterSequenceTypeFfiAlbumStatSummary: FfiConverterRustBuffe
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiAmbientCloudLayer: FfiConverterRustBuffer<List<FfiAmbientCloudLayer>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientCloudLayer> {
+        val len = buf.getInt()
+        return List<FfiAmbientCloudLayer>(len) {
+            FfiConverterTypeFfiAmbientCloudLayer.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientCloudLayer>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientCloudLayer.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientCloudLayer>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientCloudLayer.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiAmbientMeteor: FfiConverterRustBuffer<List<FfiAmbientMeteor>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientMeteor> {
+        val len = buf.getInt()
+        return List<FfiAmbientMeteor>(len) {
+            FfiConverterTypeFfiAmbientMeteor.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientMeteor>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientMeteor.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientMeteor>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientMeteor.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiAmbientOrb: FfiConverterRustBuffer<List<FfiAmbientOrb>> {
     override fun read(buf: ByteBuffer): List<FfiAmbientOrb> {
         val len = buf.getInt()
@@ -10078,6 +10831,62 @@ public object FfiConverterSequenceTypeFfiAmbientRing: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiAmbientRing.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiAmbientSprite: FfiConverterRustBuffer<List<FfiAmbientSprite>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientSprite> {
+        val len = buf.getInt()
+        return List<FfiAmbientSprite>(len) {
+            FfiConverterTypeFfiAmbientSprite.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientSprite>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientSprite.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientSprite>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientSprite.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiAmbientStaff: FfiConverterRustBuffer<List<FfiAmbientStaff>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientStaff> {
+        val len = buf.getInt()
+        return List<FfiAmbientStaff>(len) {
+            FfiConverterTypeFfiAmbientStaff.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientStaff>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientStaff.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientStaff>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientStaff.write(it, buf)
         }
     }
 }
@@ -10831,6 +11640,43 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
         }
     }
 }
+        /**
+         * Scene tones for the given theme colors.
+         */ fun `ambientPalette`(`primary`: kotlin.UInt, `secondary`: kotlin.UInt, `background`: kotlin.UInt): FfiAmbientPalette {
+            return FfiConverterTypeFfiAmbientPalette.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_ambient_palette(
+        FfiConverterUInt.lower(`primary`),FfiConverterUInt.lower(`secondary`),FfiConverterUInt.lower(`background`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Recipe of a shaped background, or `None` when `style_id` has none.
+         * Call once per style; the renderer evaluates it at the current loop phase.
+         */ fun `ambientScene`(`styleId`: kotlin.String): FfiAmbientScene? {
+            return FfiConverterOptionalTypeFfiAmbientScene.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_ambient_scene(
+        FfiConverterString.lower(`styleId`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Distance outside the canvas at which travelling sprites wrap around.
+         */ fun `ambientWrapMargin`(): kotlin.Float {
+            return FfiConverterFloat.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_ambient_wrap_margin(
+        _status)
+}
+    )
+    }
+    
+
         /**
          * Tells a file downloaded by this app apart from device music. Shared by the
          * device-music scan and the downloads list so both use one rule.

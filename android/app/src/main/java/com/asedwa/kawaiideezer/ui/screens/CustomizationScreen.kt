@@ -1791,7 +1791,7 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    text = if (ambientBackgroundEnabled) "Açık (${ambientBackdropStyle.title} • Rust motoru)" else "Kapalı (Düz tema arka planı)",
+                                    text = if (ambientBackgroundEnabled) "Açık (${ambientBackdropStyle.title})" else "Kapalı (Düz tema arka planı)",
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
@@ -1806,7 +1806,7 @@ fun CustomizationScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Tema renklerinizden üretilen hafif hareketli ışık efektlerini seçin. Ekstra bitmap kullanmadan doğrudan Rust matematik motoruyla çizildiği için düşük bellek ve pil tüketir.",
+                            text = "Tema renklerinizden üretilen hareketli arka planlardan birini seçin. Ekstra bitmap kullanmadan doğrudan çizilir ve listeleri kaydırırken durur.",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -1825,7 +1825,7 @@ fun CustomizationScreen(
                             )
                         }
                         val previewTransition = rememberInfiniteTransition(label = "ambientPreviewShared")
-                        val sharedPreviewPhase by previewTransition.animateFloat(
+                        val sharedPreviewPhase = previewTransition.animateFloat(
                             initialValue = 0f,
                             targetValue = 1f,
                             animationSpec = infiniteRepeatable(
@@ -1850,7 +1850,7 @@ fun CustomizationScreen(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 AmbientBackdropLayer(
                                     style = ambientBackdropStyle,
-                                    phaseOverride = sharedPreviewPhase,
+                                    phaseOverride = { sharedPreviewPhase.value },
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 // Simulated PlasmaWave mini UI overlay
@@ -1994,7 +1994,7 @@ fun CustomizationScreen(
                                                 ) {
                                                     AmbientBackdropLayer(
                                                         style = styleOption,
-                                                        phaseOverride = sharedPreviewPhase,
+                                                        phaseOverride = { sharedPreviewPhase.value },
                                                         modifier = Modifier.fillMaxSize()
                                                     )
                                                     if (isSelected) {
