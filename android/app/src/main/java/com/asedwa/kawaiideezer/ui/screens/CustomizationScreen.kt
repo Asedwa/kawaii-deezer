@@ -1806,7 +1806,7 @@ fun CustomizationScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Tema renklerinizden üretilen hareketli arka planlardan birini seçin. Ekstra bitmap kullanmadan doğrudan çizilir ve listeleri kaydırırken durur.",
+                            text = "Tema renklerinizden üretilen hareketli arka planlardan birini seçin. Ekstra bitmap kullanmadan doğrudan çizilir.",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -1825,15 +1825,19 @@ fun CustomizationScreen(
                             )
                         }
                         val previewTransition = rememberInfiniteTransition(label = "ambientPreviewShared")
-                        val sharedPreviewPhase = previewTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 1f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(durationMillis = 22_000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart
-                            ),
-                            label = "sharedPreviewPhase"
-                        )
+                        // One shared phase per loop length keeps all previews in step.
+                        val previewPhases = AmbientBackdropStyle.entries.map { it.loopMillis }.distinct()
+                            .associateWith { loopMillis ->
+                                previewTransition.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 1f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = loopMillis, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Restart
+                                    ),
+                                    label = "previewPhase$loopMillis"
+                                )
+                            }
                         Surface(
                             onClick = { showFullAmbientPreview = true },
                             shape = RoundedCornerShape(16.dp),
@@ -1850,7 +1854,7 @@ fun CustomizationScreen(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 AmbientBackdropLayer(
                                     style = ambientBackdropStyle,
-                                    phaseOverride = { sharedPreviewPhase.value },
+                                    phaseOverride = { previewPhases.getValue(ambientBackdropStyle.loopMillis).value },
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 // Simulated PlasmaWave mini UI overlay
@@ -1994,7 +1998,7 @@ fun CustomizationScreen(
                                                 ) {
                                                     AmbientBackdropLayer(
                                                         style = styleOption,
-                                                        phaseOverride = { sharedPreviewPhase.value },
+                                                        phaseOverride = { previewPhases.getValue(styleOption.loopMillis).value },
                                                         modifier = Modifier.fillMaxSize()
                                                     )
                                                     if (isSelected) {

@@ -12,13 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -40,7 +36,9 @@ enum class AmbientBackdropStyle(
     val title: String,
     val subtitle: String,
     /** Scene comes from the Rust core and is drawn by [AmbientSceneRenderer]. */
-    val isShapedScene: Boolean = false
+    val isShapedScene: Boolean = false,
+    /** Duration of one seamless loop. Shaped scenes cross the whole screen, so they run slower. */
+    val loopMillis: Int = if (isShapedScene) 33_000 else 22_000
 ) {
     SILK_AURORA(
         id = "silk_aurora",
@@ -158,17 +156,6 @@ enum class AmbientBackdropStyle(
 }
 
 val LocalAmbientBackdropEnabled = compositionLocalOf { false }
-
-/**
- * Lightweight scroll-activity bridge so scrolling lists (e.g. HomeScreen LazyColumn) can freeze
- * background ambient shader invalidations during active flings without recomposing parent scopes.
- */
-@Stable
-class AmbientScrollPauseHolder {
-    var isScrolling by mutableStateOf(false)
-}
-
-val LocalAmbientScrollPause = compositionLocalOf<AmbientScrollPauseHolder?> { null }
 
 private fun withAlphaArgb(rgb: Int, alpha255: Int): Int =
     (alpha255.coerceIn(0, 255) shl 24) or (rgb and 0x00FFFFFF)
@@ -726,34 +713,28 @@ private fun fillAmbientFrame(
  * and pauses automatically when covered by full-screen sheets.
  */
 private object AmbientPhaseClock {
-    private const val CYCLE_NANOS = 22_000_000_000L
     private const val MAX_STEP_NANOS = 50_000_000L
-    private var accumulatedNanos: Long = Math.floorMod(System.nanoTime(), CYCLE_NANOS)
+    private var accumulatedNanos: Long = Math.floorMod(System.nanoTime(), 60_000_000_000L)
     private var lastFrameNanos: Long = 0L
 
-    fun currentPhase(): Float = accumulatedNanos.toFloat() / CYCLE_NANOS.toFloat()
+    fun phase(loopMillis: Int): Float {
+        val loopNanos = loopMillis * 1_000_000L
+        return (accumulatedNanos % loopNanos).toFloat() / loopNanos
+    }
 
-    fun advance(frameTimeNanos: Long): Float {
-        if (frameTimeNanos == lastFrameNanos) {
-            return currentPhase()
-        }
+    fun advance(frameTimeNanos: Long) {
         val prev = lastFrameNanos
-        if (prev != 0L) {
-            val delta = (frameTimeNanos - prev).coerceIn(0L, MAX_STEP_NANOS)
-            accumulatedNanos = (accumulatedNanos + delta) % CYCLE_NANOS
-        }
+        if (prev != 0L) accumulatedNanos += (frameTimeNanos - prev).coerceIn(0L, MAX_STEP_NANOS)
         lastFrameNanos = frameTimeNanos
-        return currentPhase()
     }
 }
 
-private const val AMBIENT_FRAME_INTERVAL_NANOS = 33_333_333L // ~30 FPS for 22s slow ambient drift
+private const val AMBIENT_FRAME_INTERVAL_NANOS = 33_333_333L // ~30 FPS is enough for slow drift
 
 @Composable
 fun AmbientBackdropLayer(
     style: AmbientBackdropStyle = AmbientBackdropStyle.SILK_AURORA,
     paused: Boolean = false,
-    pauseDuringScroll: Boolean = false,
     /** Read while drawing, so an animated phase redraws without recomposing. */
     phaseOverride: (() -> Float)? = null,
     primaryOverride: Color? = null,
@@ -766,18 +747,19 @@ fun AmbientBackdropLayer(
     val secondaryArgb = (secondaryOverride ?: MaterialTheme.colorScheme.secondary).toArgb()
     val backgroundArgb = (backgroundOverride ?: MaterialTheme.colorScheme.background).toArgb()
 
-    val scrollPauseHolder = if (pauseDuringScroll) LocalAmbientScrollPause.current else null
-    val animationFrozen = paused || phaseOverride != null || (scrollPauseHolder?.isScrolling == true)
-    val phaseState = remember { mutableFloatStateOf(AmbientPhaseClock.currentPhase()) }
+    val animationFrozen = paused || phaseOverride != null
+    val loopMillis = style.loopMillis
+    val phaseState = remember(loopMillis) { mutableFloatStateOf(AmbientPhaseClock.phase(loopMillis)) }
 
-    LaunchedEffect(animationFrozen) {
+    LaunchedEffect(animationFrozen, loopMillis) {
         if (!animationFrozen) {
             var lastEmitNanos = 0L
             while (isActive) {
                 withInfiniteAnimationFrameNanos { frameTimeNanos ->
                     if (lastEmitNanos == 0L || frameTimeNanos - lastEmitNanos >= AMBIENT_FRAME_INTERVAL_NANOS) {
                         lastEmitNanos = frameTimeNanos
-                        phaseState.floatValue = AmbientPhaseClock.advance(frameTimeNanos)
+                        AmbientPhaseClock.advance(frameTimeNanos)
+                        phaseState.floatValue = AmbientPhaseClock.phase(loopMillis)
                     }
                 }
             }

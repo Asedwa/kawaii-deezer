@@ -388,7 +388,6 @@ fun FullPlayerSheet(
             ambientBackgroundEnabled = ambientBackgroundEnabled,
             ambientBackdropStyle = ambientBackdropStyle,
             paused = !sheetController.isActive,
-            pauseDuringScroll = false,
             modifier = Modifier.matchParentSize(),
             beamModifier = Modifier.graphicsLayer {
                 translationY = -(1f - sheetController.expandFraction) * size.height

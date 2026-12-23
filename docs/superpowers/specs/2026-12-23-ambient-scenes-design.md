@@ -17,7 +17,9 @@ Approved in chat on 2026-12-23.
 | `shooting_stars` | Kayan Yıldızlar | Calm sky with an occasional meteor |
 | `snow_night` | Kar Gecesi | Slow snow at three depths |
 
-**Goals.** Colours follow the active theme (light themes included), text stays readable, motion pauses while scrolling as today, the loop has no visible jump, saved selections keep working.
+**Goals.** Colours follow the active theme (light themes included), text stays readable, motion continues while scrolling (changed on request, for all 20), the loop has no visible jump, saved selections keep working.
+
+**Speed.** The eight shaped scenes loop in 33 s, about 33% slower than the 22 s light effects (changed on request).
 
 **Non-goals.** Music-reactive effects, porting the 12 existing backgrounds to Rust, desktop UI.
 

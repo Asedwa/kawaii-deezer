@@ -3,11 +3,7 @@ package com.asedwa.kawaiideezer.ui.screens
 import com.asedwa.kawaiideezer.ui.components.playlistCoverSharedElement
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.lerp
-import kotlinx.coroutines.flow.distinctUntilChanged
-import com.asedwa.kawaiideezer.ui.components.LocalAmbientScrollPause
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.CompositionLocalProvider
@@ -286,20 +282,8 @@ fun PlaylistDetailScreen(
         cursorColor = glassAccent
     )
 
-    // Freeze the beams while the track list scrolls, as on the home screen.
     val listState = rememberLazyListState()
     val headerScrolledAway by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    val ambientScrollPause = LocalAmbientScrollPause.current
-    if (ambientScrollPause != null && ambientBackgroundEnabled) {
-        LaunchedEffect(listState, ambientScrollPause) {
-            snapshotFlow { listState.isScrollInProgress }
-                .distinctUntilChanged()
-                .collect { ambientScrollPause.isScrolling = it }
-        }
-        DisposableEffect(ambientScrollPause) {
-            onDispose { ambientScrollPause.isScrolling = false }
-        }
-    }
 
     Box(modifier = modifier.fillMaxSize()) {
     ArtworkGlassBackdrop(
@@ -307,7 +291,6 @@ fun PlaylistDetailScreen(
         ambientBackgroundEnabled = ambientBackgroundEnabled,
         ambientBackdropStyle = ambientBackdropStyle,
         paused = backdropPaused,
-        pauseDuringScroll = true,
         modifier = Modifier.matchParentSize()
     )
     MaterialTheme(colorScheme = glassScheme) {

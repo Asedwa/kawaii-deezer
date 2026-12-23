@@ -56,12 +56,10 @@ import com.asedwa.kawaiideezer.ui.SearchCategory
 import com.asedwa.kawaiideezer.jam.JamMode
 import com.asedwa.kawaiideezer.jam.isValidJamCode
 import com.asedwa.kawaiideezer.ui.components.AmbientBackdropLayer
-import com.asedwa.kawaiideezer.ui.components.AmbientScrollPauseHolder
 import com.asedwa.kawaiideezer.ui.components.FullPlayerSheet
 import com.asedwa.kawaiideezer.ui.components.FullPlayerSheetController
 import com.asedwa.kawaiideezer.ui.components.JamSheet
 import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropEnabled
-import com.asedwa.kawaiideezer.ui.components.LocalAmbientScrollPause
 import com.asedwa.kawaiideezer.ui.components.LocalDeezerConnected
 import com.asedwa.kawaiideezer.ui.components.LocalDownloadStatus
 import com.asedwa.kawaiideezer.ui.components.MiniPlayer
@@ -274,8 +272,6 @@ class MainActivity : ComponentActivity() {
                 viewModel.checkForUpdates(manual = false)
             }
 
-            val ambientScrollPause = remember { AmbientScrollPauseHolder() }
-
             PlasmaTheme(
                 activeTheme = activeTheme,
                 legacyUiMode = legacyUiMode,
@@ -284,8 +280,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalDeezerConnected provides (deezerUser != null),
                     LocalDownloadStatus provides downloadStatus,
-                    LocalAmbientBackdropEnabled provides ambientBackgroundEnabled,
-                    LocalAmbientScrollPause provides ambientScrollPause
+                    LocalAmbientBackdropEnabled provides ambientBackgroundEnabled
                 ) {
                     val colors = LocalPlasmaColors.current
                     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -391,7 +386,6 @@ class MainActivity : ComponentActivity() {
                                 style = ambientBackdropStyle,
                                 // The playlist screen draws its own artwork-tinted backdrop.
                                 paused = fullPlayerController.isFullyExpanded || currentSubScreen is SubScreen.PlaylistDetail,
-                                pauseDuringScroll = true,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
