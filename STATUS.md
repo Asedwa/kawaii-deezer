@@ -7,12 +7,13 @@ Migration status and change log. Read only the section relevant to the task.
 - Playback queue (ordering, shuffle, repeat, play-next): `core-queue`; Kotlin `PlaybackManager` drives it through FFI.
 - Library (tracks, favorites, local playlists), saved albums, recent searches: `core-library`, `core-storage` (SQLite, migrations up to v9).
 - Settings and home/library layout blocks: `core-settings`.
-- Theme validation, registry, color helpers: `core-themes`.
+- Theme validation, registry, color helpers, Flow wheel colours: `core-themes`.
 - Wasm mod sandbox: `core-mods`.
 - Lyrics fetching and LRC parsing: `core-lyrics`.
 - Update check, semver comparison, trusted URL validation: `core-updater`.
 - Provider registry and capability gating: `core-providers`, `provider-deezer` (public catalog, search summary, artist profile), `provider-local`, `provider-dev`.
 - Download queue model: `core-downloads`.
+- Flow varieties: request building, parsing and Turkish names in `provider-deezer::flow`; cached list, playing variety and refill rules in `android-ffi::flow`.
 - FFI surface: `android-ffi` (UniFFI, lib `plasmawave_core`).
 
 ## Still in Kotlin/Java
@@ -26,6 +27,14 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-23 — Version 1.3.0.
+- 2026-12-23 — Large Deezer playlists open complete and in the right order: the disk cache kept only the first 300 tracks (400 in `core-storage`), so the rest appeared after the network refresh. Cache writes no longer hold the lock the UI thread takes when a playlist opens (`Büyük çalma listeleri önbellekten eksiksiz ve doğru sırayla açılıyor`).
+- 2026-12-23 — Eight shaped live backgrounds (`core-themes/src/ambient.rs`, `AmbientSceneRenderer.kt`), 20 in total.
+- 2026-12-23 — Flow picker: the wheel (Çark) is the default style; a style already saved in settings is kept.
+- 2026-12-23 — Version 1.2.3.
+- 2026-12-23 — Flow wheel: discs roll while they are swiped and their items open out of the centre one after another (plain sliding when system animations are off). Disc and backdrop colours come from the theme accent through `core-themes::flow_wheel_colors`, which keeps white labels readable. A selected item near the rim is no longer cut off. The motion itself is Compose drawing code and stays in Kotlin.
+- 2026-12-23 — Turning the phone sideways no longer crashes (`Key Ana sayfa was used multiple times`): portrait and landscape share one Scaffold in `MainActivity`, so the tab content is no longer built twice and keeps its scroll position. `DownloadPersistenceTest` looks for the renamed work queue again (`android: ekran döndürünce oluşan çökme düzeltildi`).
+- 2026-12-23 — Flow varieties (moods and genres): three pickers (Çark, Alt sayfa, Kart üstünde) chosen in settings, opened from the home card, quick access, library and player; a playing variety refills itself when five tracks remain. Kotlin keeps the token exchange and HTTP (`DeezerPipe`) next to the existing session code, plus Compose UI. Deezer's Pipe API is unofficial (`android: Flow çeşitleri ve üç seçici eklendi`).
 - 2026-12-08 — Version 1.1.3.
 - 2026-12-08 — Device scan no longer deletes rows of downloads that older builds indexed as device music when a favorite or playlist points at them (the delete cascaded into favorites/playlists); those stay in the device list, unreferenced ones are deleted. New `LibraryRepository::is_track_referenced` (`rust: favori ve listedeki indirmeler cihaz taramasında silinmiyor`).
 - 2026-12-08 — Downloads vs device music: device scan passes MediaStore `RELATIVE_PATH`/`DATA` to Rust; downloads list and download lookups keep only files `classify_local_media` marks as app downloads (bracketed device files no longer leak in); UniFFI export `classifyLocalMedia` (`android: cihaz müziği ve indirilenler ortak Rust kuralıyla ayrıldı`).

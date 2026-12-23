@@ -573,7 +573,7 @@ fun SettingsScreen(
                         badgeColor = Color(0xFF0EA5E9),
                         title = "Hızlı erişim ve kitaplık",
                         subtitle = "Kart stilleri, tuş boyutları, öneriler, kitaplık görünümü",
-                        keywords = "ana sayfa hızlı erişim kart tuş boyut öneri kitaplık görünüm ızgara liste kompakt sabitle",
+                        keywords = "ana sayfa hızlı erişim kart tuş boyut öneri kitaplık görünüm ızgara liste kompakt sabitle flow seçici çeşit ruh hali tür çark",
                         onClick = { onNavigateCustomization(CustomizationCategory.HOME_AND_SHORTCUTS) }
                     ),
                     SettingsEntry(

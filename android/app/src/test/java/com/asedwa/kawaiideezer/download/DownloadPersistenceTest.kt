@@ -47,7 +47,7 @@ class DownloadPersistenceTest {
         assertEquals(2, result.added)
         assertEquals(2, result.skipped)
         assertEquals(listOf("deezer:1", "deezer:2", "deezer:3"), downloads.items.value.map { it.track.id })
-        assertTrue(WorkManager.getInstance(context).getWorkInfosForUniqueWork("plasmawave-download-queue").get().isNotEmpty())
+        assertTrue(WorkManager.getInstance(context).getWorkInfosForUniqueWork("kawaiideezer-download-queue").get().isNotEmpty())
 
         val second = downloads.items.value[1].id
         downloads.cancel(second)

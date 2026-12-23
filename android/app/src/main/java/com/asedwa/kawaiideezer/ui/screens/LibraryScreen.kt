@@ -770,6 +770,7 @@ fun LibraryScreen(
                                         icon = Icons.Default.AllInclusive,
                                         modifier = mod,
                                         loading = flowLoading,
+                                        onChangeVariety = viewModel::openFlowPicker,
                                         onClick = { viewModel.startFlow() }
                                     )
                                 }
@@ -1409,6 +1410,14 @@ private fun FlowGridCell(
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text("Çeşidi değiştir") },
+                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                        onClick = {
+                            viewModel.openFlowPicker()
+                            showMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Kitaplıktan kaldır") },
                         leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },
                         onClick = {
@@ -1644,6 +1653,14 @@ private fun FlowListCell(
             }
             if (showMenu) {
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Çeşidi değiştir") },
+                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                        onClick = {
+                            viewModel.openFlowPicker()
+                            showMenu = false
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("Kitaplıktan kaldır") },
                         leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null) },

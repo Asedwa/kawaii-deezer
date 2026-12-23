@@ -27,10 +27,12 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -238,6 +240,8 @@ fun LibraryQuickAccessCard(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
+    /** Set for the Flow card only: opens the variety picker from the card's corner. */
+    onChangeVariety: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val colors = LocalPlasmaColors.current
@@ -248,6 +252,18 @@ fun LibraryQuickAccessCard(
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
         border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f))
     ) {
+        if (onChangeVariety != null) {
+            Box(contentAlignment = Alignment.TopEnd) {
+                IconButton(onClick = onChangeVariety) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = "Flow çeşidini değiştir",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
                 if (loading) {

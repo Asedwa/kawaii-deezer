@@ -65,6 +65,7 @@ import com.asedwa.kawaiideezer.ui.QuickCardContentMode
 import com.asedwa.kawaiideezer.ui.QuickCardLayout
 import com.asedwa.kawaiideezer.ui.QuickCardShape
 import com.asedwa.kawaiideezer.ui.QuickCardStyle
+import com.asedwa.kawaiideezer.ui.components.FlowPickerStyleOptions
 import com.asedwa.kawaiideezer.ui.components.*
 
 private enum class CropTarget {
@@ -1791,7 +1792,7 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    text = if (ambientBackgroundEnabled) "Açık (${ambientBackdropStyle.title} • Rust motoru)" else "Kapalı (Düz tema arka planı)",
+                                    text = if (ambientBackgroundEnabled) "Açık (${ambientBackdropStyle.title})" else "Kapalı (Düz tema arka planı)",
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
@@ -1806,7 +1807,7 @@ fun CustomizationScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Tema renklerinizden üretilen hafif hareketli ışık efektlerini seçin. Ekstra bitmap kullanmadan doğrudan Rust matematik motoruyla çizildiği için düşük bellek ve pil tüketir.",
+                            text = "Tema renklerinizden üretilen hareketli arka planlardan birini seçin. Ekstra bitmap kullanmadan doğrudan çizilir.",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -1825,15 +1826,19 @@ fun CustomizationScreen(
                             )
                         }
                         val previewTransition = rememberInfiniteTransition(label = "ambientPreviewShared")
-                        val sharedPreviewPhase by previewTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 1f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(durationMillis = 22_000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart
-                            ),
-                            label = "sharedPreviewPhase"
-                        )
+                        // One shared phase per loop length keeps all previews in step.
+                        val previewPhases = AmbientBackdropStyle.entries.map { it.loopMillis }.distinct()
+                            .associateWith { loopMillis ->
+                                previewTransition.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 1f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = loopMillis, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Restart
+                                    ),
+                                    label = "previewPhase$loopMillis"
+                                )
+                            }
                         Surface(
                             onClick = { showFullAmbientPreview = true },
                             shape = RoundedCornerShape(16.dp),
@@ -1850,7 +1855,7 @@ fun CustomizationScreen(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 AmbientBackdropLayer(
                                     style = ambientBackdropStyle,
-                                    phaseOverride = sharedPreviewPhase,
+                                    phaseOverride = { previewPhases.getValue(ambientBackdropStyle.loopMillis).value },
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 // Simulated PlasmaWave mini UI overlay
@@ -1994,7 +1999,7 @@ fun CustomizationScreen(
                                                 ) {
                                                     AmbientBackdropLayer(
                                                         style = styleOption,
-                                                        phaseOverride = sharedPreviewPhase,
+                                                        phaseOverride = { previewPhases.getValue(styleOption.loopMillis).value },
                                                         modifier = Modifier.fillMaxSize()
                                                     )
                                                     if (isSelected) {
@@ -2047,6 +2052,24 @@ fun CustomizationScreen(
             }
 
             if (category == CustomizationCategory.HOME_AND_SHORTCUTS) {
+                item {
+                    val flowPickerStyle by viewModel.flowPickerStyle.collectAsState()
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text(
+                        text = sectionHeading("FLOW SEÇİCİ", colors.legacyUiMode),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textSecondary
+                        )
+                    )
+                    Text(
+                        text = "Flow'un ruh hâlini ve türünü nereden seçeceğini belirle",
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowPickerStyleOptions(selected = flowPickerStyle, onSelect = viewModel::setFlowPickerStyle)
+                    Spacer(modifier = Modifier.height(18.dp))
+                }
                 item {
                 // Deezer Flow Yerleşimi
                 Text(

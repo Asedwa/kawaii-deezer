@@ -660,25 +660,58 @@ internal interface UniffiCallbackInterfaceDeezerGwTransportMethod0 : com.sun.jna
 internal interface UniffiCallbackInterfaceDeezerGwTransportMethod1 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("call", "userId", "uniffiFree")
+internal interface UniffiCallbackInterfaceDeezerGwTransportMethod2 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`bodyJson`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("call", "userId", "graphql", "uniffiFree")
 internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
     @JvmField internal var `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
     @JvmField internal var `userId`: UniffiCallbackInterfaceDeezerGwTransportMethod1? = null,
+    @JvmField internal var `graphql`: UniffiCallbackInterfaceDeezerGwTransportMethod2? = null,
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
 ) : Structure() {
     class UniffiByValue(
         `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
         `userId`: UniffiCallbackInterfaceDeezerGwTransportMethod1? = null,
+        `graphql`: UniffiCallbackInterfaceDeezerGwTransportMethod2? = null,
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
-    ): UniffiVTableCallbackInterfaceDeezerGwTransport(`call`,`userId`,`uniffiFree`,), Structure.ByValue
+    ): UniffiVTableCallbackInterfaceDeezerGwTransport(`call`,`userId`,`graphql`,`uniffiFree`,), Structure.ByValue
 
    internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceDeezerGwTransport) {
         `call` = other.`call`
         `userId` = other.`userId`
+        `graphql` = other.`graphql`
         `uniffiFree` = other.`uniffiFree`
     }
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1158,17 +1191,23 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_tracks_to_playlist(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_begin_flow_refill(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_build_listening_stats_csv(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_build_user_data_export_json(`ptr`: Pointer,`exportedAtEpochMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_cancel_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_cancel_flow_refill(`ptr`: Pointer,`sessionId`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_check_app_update(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_all_collected_user_data(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_deezer_user(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_flow_varieties(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_last_24h_data(`ptr`: Pointer,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1206,7 +1245,11 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_execute_track_mod_action(`ptr`: Pointer,`modId`: RustBuffer.ByValue,`trackIdStr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_flow_tracks(`ptr`: Pointer,`varietyId`: RustBuffer.ByValue,`transport`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_lyrics(`ptr`: Pointer,`title`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,`album`: RustBuffer.ByValue,`durationMs`: Long,`forceRefresh`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_finish_flow_refill(`ptr`: Pointer,`sessionId`: Long,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_forget_playlist_open(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1252,9 +1295,13 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_favorites(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_flow_varieties(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_layout(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_widget_catalog(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_last_flow_variety(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_layout(`ptr`: Pointer,`flowPinned`: Byte,`downloadsPinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1366,6 +1413,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_replace(`ptr`: Pointer,`tracks`: RustBuffer.ByValue,`startIndex`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_replace_with_flow(`ptr`: Pointer,`varietyId`: RustBuffer.ByValue,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_set_repeat(`ptr`: Pointer,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_set_shuffle(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1378,6 +1427,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_record_track_play(`ptr`: Pointer,`track`: RustBuffer.ByValue,`collectStats`: Byte,`collectHistory`: Byte,`timestampMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_refresh_flow_varieties(`ptr`: Pointer,`transport`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_home_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1488,6 +1539,12 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_init_callback_vtable_deezergwtransport(`vtable`: UniffiVTableCallbackInterfaceDeezerGwTransport,
     ): Unit
+    fun uniffi_plasmawave_core_fn_func_ambient_palette(`primary`: Int,`secondary`: Int,`background`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_ambient_scene(`styleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_ambient_wrap_margin(uniffi_out_err: UniffiRustCallStatus, 
+    ): Float
     fun uniffi_plasmawave_core_fn_func_classify_local_media(`relativePath`: RustBuffer.ByValue,`fileName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_adaptive_text_palette(`backgroundArgb`: Int,`cardArgb`: Int,`primaryArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1503,6 +1560,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_func_derive_custom_theme_surfaces(`accentArgb`: Int,`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,`intensity`: Float,`depth`: Float,`contrast`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_extract_artwork_colors(`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`calmMode`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_flow_wheel_colors(`accentArgb`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_generate_random_custom_theme(`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1622,6 +1681,12 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_plasmawave_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_checksum_func_ambient_palette(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_ambient_scene(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_ambient_wrap_margin(
+    ): Short
     fun uniffi_plasmawave_core_checksum_func_classify_local_media(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_adaptive_text_palette(
@@ -1637,6 +1702,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_func_derive_custom_theme_surfaces(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_extract_artwork_colors(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_flow_wheel_colors(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_generate_random_custom_theme(
     ): Short
@@ -1658,17 +1725,23 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_begin_flow_refill(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_build_listening_stats_csv(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_build_user_data_export_json(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_download(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_flow_refill(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_check_app_update(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_all_collected_user_data(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_deezer_user(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_flow_varieties(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_last_24h_data(
     ): Short
@@ -1706,7 +1779,11 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_execute_track_mod_action(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_flow_tracks(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_finish_flow_refill(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_forget_playlist_open(
     ): Short
@@ -1752,9 +1829,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_favorites(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_flow_varieties(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_layout(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_widget_catalog(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_last_flow_variety(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout(
     ): Short
@@ -1866,6 +1947,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace_with_flow(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_set_repeat(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_set_shuffle(
@@ -1877,6 +1960,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_outcome(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_play(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_refresh_flow_varieties(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_download(
     ): Short
@@ -1994,6 +2079,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_deezergwtransport_user_id(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_deezergwtransport_graphql(
+    ): Short
     fun ffi_plasmawave_core_uniffi_contract_version(
     ): Int
     
@@ -2011,6 +2098,15 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_plasmawave_core_checksum_func_ambient_palette() != 22346.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_ambient_scene() != 38443.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_ambient_wrap_margin() != 31215.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_func_classify_local_media() != 15889.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2033,6 +2129,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_extract_artwork_colors() != 44261.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_flow_wheel_colors() != 44781.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_generate_random_custom_theme() != 8633.toShort()) {
@@ -2065,6 +2164,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist() != 53916.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_begin_flow_refill() != 27366.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_build_listening_stats_csv() != 20015.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2074,6 +2176,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_download() != 60058.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_flow_refill() != 35026.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_check_app_update() != 41654.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2081,6 +2186,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_deezer_user() != 8855.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_flow_varieties() != 40080.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_last_24h_data() != 52220.toShort()) {
@@ -2137,7 +2245,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_execute_track_mod_action() != 53765.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_flow_tracks() != 38321.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics() != 5653.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_finish_flow_refill() != 38767.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_forget_playlist_open() != 5743.toShort()) {
@@ -2206,10 +2320,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_favorites() != 10962.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_flow_varieties() != 16345.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_layout() != 64841.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_widget_catalog() != 21207.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_last_flow_variety() != 6150.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout() != 58094.toShort()) {
@@ -2377,6 +2497,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace() != 49010.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace_with_flow() != 49251.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_set_repeat() != 45971.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2393,6 +2516,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_play() != 3832.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_refresh_flow_varieties() != 12006.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_download() != 5406.toShort()) {
@@ -2569,6 +2695,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_deezergwtransport_user_id() != 65515.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_deezergwtransport_graphql() != 22793.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
 }
 
 // Async support
@@ -2659,6 +2788,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
+    }
+
+    override fun lower(value: Int): Int {
+        return value
+    }
+
+    override fun allocationSize(value: Int) = 4UL
+
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
     }
 }
 
@@ -3284,17 +3436,31 @@ public interface PlasmaWaveCoreInterface {
     
     fun `addTracksToPlaylist`(`playlistId`: kotlin.String, `tracks`: List<FfiTrack>)
     
+    /**
+     * Claims a Flow refill if one is due. Every claim must be answered with
+     * `finish_flow_refill` or `cancel_flow_refill`.
+     */
+    fun `beginFlowRefill`(): FfiFlowRefill?
+    
     fun `buildListeningStatsCsv`(): kotlin.String
     
     fun `buildUserDataExportJson`(`exportedAtEpochMs`: kotlin.ULong): kotlin.String
     
     fun `cancelDownload`(`id`: kotlin.Long): FfiDownloadTask
     
+    fun `cancelFlowRefill`(`sessionId`: kotlin.ULong)
+    
     fun `checkAppUpdate`(`currentVersion`: kotlin.String): FfiAppUpdateRelease?
     
     fun `clearAllCollectedUserData`()
     
     fun `clearDeezerUser`()
+    
+    /**
+     * Drops the cached list and ends a running Flow (Deezer sign-out). Waits
+     * for a refresh in progress, so the cache always ends empty.
+     */
+    fun `clearFlowVarieties`()
     
     fun `clearLast24hData`(`nowMs`: kotlin.ULong)
     
@@ -3336,7 +3502,14 @@ public interface PlasmaWaveCoreInterface {
     
     fun `executeTrackModAction`(`modId`: kotlin.String, `trackIdStr`: kotlin.String): kotlin.String
     
+    /**
+     * One fresh batch of a mood or genre. The plain Flow is fetched by the platform.
+     */
+    fun `fetchFlowTracks`(`varietyId`: kotlin.String, `transport`: DeezerGwTransport): List<FfiTrack>
+    
     fun `fetchLyrics`(`title`: kotlin.String, `artist`: kotlin.String, `album`: kotlin.String?, `durationMs`: kotlin.ULong, `forceRefresh`: kotlin.Boolean): FfiLyricsResult
+    
+    fun `finishFlowRefill`(`sessionId`: kotlin.ULong, `tracks`: List<FfiTrack>): FfiFlowRefillResult
     
     fun `forgetPlaylistOpen`(`playlistId`: kotlin.String)
     
@@ -3382,9 +3555,20 @@ public interface PlasmaWaveCoreInterface {
     
     fun `getFavorites`(): List<FfiTrack>
     
+    /**
+     * Cached varieties. The first entry is always the plain Flow, so a list
+     * of one means nothing has been loaded yet.
+     */
+    fun `getFlowVarieties`(): List<FfiFlowVariety>
+    
     fun `getHomeLayout`(): List<FfiHomeWidgetItem>
     
     fun `getHomeWidgetCatalog`(): List<FfiHomeWidgetCatalogEntry>
+    
+    /**
+     * The variety started last, or the plain Flow when it is no longer offered.
+     */
+    fun `getLastFlowVariety`(): FfiFlowVariety
     
     fun `getLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem>
     
@@ -3499,6 +3683,12 @@ public interface PlasmaWaveCoreInterface {
     
     fun `queueReplace`(`tracks`: List<FfiTrack>, `startIndex`: kotlin.UInt): FfiQueueEntry?
     
+    /**
+     * Replaces the queue with the first batch of a Flow variety and remembers
+     * the variety. An empty batch or unknown variety leaves the queue alone.
+     */
+    fun `queueReplaceWithFlow`(`varietyId`: kotlin.String, `tracks`: List<FfiTrack>): FfiQueueEntry
+    
     fun `queueSetRepeat`(`mode`: FfiRepeatMode)
     
     fun `queueSetShuffle`(`enabled`: kotlin.Boolean)
@@ -3510,6 +3700,8 @@ public interface PlasmaWaveCoreInterface {
     fun `recordTrackOutcome`(`completed`: kotlin.Boolean, `collectStats`: kotlin.Boolean, `timestampMs`: kotlin.ULong)
     
     fun `recordTrackPlay`(`track`: FfiTrack, `collectStats`: kotlin.Boolean, `collectHistory`: kotlin.Boolean, `timestampMs`: kotlin.ULong)
+    
+    fun `refreshFlowVarieties`(`transport`: DeezerGwTransport): List<FfiFlowVariety>
     
     fun `removeDownload`(`id`: kotlin.Long)
     
@@ -3773,6 +3965,22 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    /**
+     * Claims a Flow refill if one is due. Every claim must be answered with
+     * `finish_flow_refill` or `cancel_flow_refill`.
+     */override fun `beginFlowRefill`(): FfiFlowRefill? {
+            return FfiConverterOptionalTypeFfiFlowRefill.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_begin_flow_refill(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `buildListeningStatsCsv`(): kotlin.String {
             return FfiConverterString.lift(
     callWithPointer {
@@ -3811,6 +4019,17 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     
 
+    override fun `cancelFlowRefill`(`sessionId`: kotlin.ULong)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_cancel_flow_refill(
+        it, FfiConverterULong.lower(`sessionId`),_status)
+}
+    }
+    
+    
+
     
     @Throws(FfiException::class)override fun `checkAppUpdate`(`currentVersion`: kotlin.String): FfiAppUpdateRelease? {
             return FfiConverterOptionalTypeFfiAppUpdateRelease.lift(
@@ -3842,6 +4061,22 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_deezer_user(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Drops the cached list and ends a running Flow (Deezer sign-out). Waits
+     * for a refresh in progress, so the cache always ends empty.
+     */
+    @Throws(FfiException::class)override fun `clearFlowVarieties`()
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_flow_varieties(
         it, _status)
 }
     }
@@ -4077,12 +4312,40 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    /**
+     * One fresh batch of a mood or genre. The plain Flow is fetched by the platform.
+     */
+    @Throws(FfiException::class)override fun `fetchFlowTracks`(`varietyId`: kotlin.String, `transport`: DeezerGwTransport): List<FfiTrack> {
+            return FfiConverterSequenceTypeFfiTrack.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_flow_tracks(
+        it, FfiConverterString.lower(`varietyId`),FfiConverterTypeDeezerGwTransport.lower(`transport`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `fetchLyrics`(`title`: kotlin.String, `artist`: kotlin.String, `album`: kotlin.String?, `durationMs`: kotlin.ULong, `forceRefresh`: kotlin.Boolean): FfiLyricsResult {
             return FfiConverterTypeFfiLyricsResult.lift(
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_lyrics(
         it, FfiConverterString.lower(`title`),FfiConverterString.lower(`artist`),FfiConverterOptionalString.lower(`album`),FfiConverterULong.lower(`durationMs`),FfiConverterBoolean.lower(`forceRefresh`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `finishFlowRefill`(`sessionId`: kotlin.ULong, `tracks`: List<FfiTrack>): FfiFlowRefillResult {
+            return FfiConverterTypeFfiFlowRefillResult.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_finish_flow_refill(
+        it, FfiConverterULong.lower(`sessionId`),FfiConverterSequenceTypeFfiTrack.lower(`tracks`),_status)
 }
     }
     )
@@ -4370,6 +4633,23 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    /**
+     * Cached varieties. The first entry is always the plain Flow, so a list
+     * of one means nothing has been loaded yet.
+     */
+    @Throws(FfiException::class)override fun `getFlowVarieties`(): List<FfiFlowVariety> {
+            return FfiConverterSequenceTypeFfiFlowVariety.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_flow_varieties(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `getHomeLayout`(): List<FfiHomeWidgetItem> {
             return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
     callWithPointer {
@@ -4387,6 +4667,22 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_widget_catalog(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The variety started last, or the plain Flow when it is no longer offered.
+     */
+    @Throws(FfiException::class)override fun `getLastFlowVariety`(): FfiFlowVariety {
+            return FfiConverterTypeFfiFlowVariety.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_last_flow_variety(
         it, _status)
 }
     }
@@ -5095,6 +5391,23 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     
 
+    
+    /**
+     * Replaces the queue with the first batch of a Flow variety and remembers
+     * the variety. An empty batch or unknown variety leaves the queue alone.
+     */
+    @Throws(FfiException::class)override fun `queueReplaceWithFlow`(`varietyId`: kotlin.String, `tracks`: List<FfiTrack>): FfiQueueEntry {
+            return FfiConverterTypeFfiQueueEntry.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_queue_replace_with_flow(
+        it, FfiConverterString.lower(`varietyId`),FfiConverterSequenceTypeFfiTrack.lower(`tracks`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `queueSetRepeat`(`mode`: FfiRepeatMode)
         = 
     callWithPointer {
@@ -5164,6 +5477,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
 }
     }
     
+    
+
+    
+    @Throws(FfiException::class)override fun `refreshFlowVarieties`(`transport`: DeezerGwTransport): List<FfiFlowVariety> {
+            return FfiConverterSequenceTypeFfiFlowVariety.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_refresh_flow_varieties(
+        it, FfiConverterTypeDeezerGwTransport.lower(`transport`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -6087,6 +6413,158 @@ public object FfiConverterTypeFfiAmbientBackdropFrame: FfiConverterRustBuffer<Ff
 
 
 
+data class FfiAmbientCloudLayer (
+    var `y`: kotlin.Float, 
+    var `size`: kotlin.Float, 
+    var `spacing`: kotlin.Float, 
+    var `pattern`: List<kotlin.Float>, 
+    var `patternsPerLoop`: kotlin.Int, 
+    var `tone`: FfiAmbientTone, 
+    var `backgroundMix`: kotlin.Float, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientCloudLayer: FfiConverterRustBuffer<FfiAmbientCloudLayer> {
+    override fun read(buf: ByteBuffer): FfiAmbientCloudLayer {
+        return FfiAmbientCloudLayer(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterSequenceFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientCloudLayer) = (
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`size`) +
+            FfiConverterFloat.allocationSize(value.`spacing`) +
+            FfiConverterSequenceFloat.allocationSize(value.`pattern`) +
+            FfiConverterInt.allocationSize(value.`patternsPerLoop`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`backgroundMix`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientCloudLayer, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`size`, buf)
+            FfiConverterFloat.write(value.`spacing`, buf)
+            FfiConverterSequenceFloat.write(value.`pattern`, buf)
+            FfiConverterInt.write(value.`patternsPerLoop`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
+            FfiConverterFloat.write(value.`backgroundMix`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientDotGrid (
+    var `step`: kotlin.Float, 
+    var `radius`: kotlin.Float, 
+    var `tone`: FfiAmbientTone, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientDotGrid: FfiConverterRustBuffer<FfiAmbientDotGrid> {
+    override fun read(buf: ByteBuffer): FfiAmbientDotGrid {
+        return FfiAmbientDotGrid(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientDotGrid) = (
+            FfiConverterFloat.allocationSize(value.`step`) +
+            FfiConverterFloat.allocationSize(value.`radius`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientDotGrid, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`step`, buf)
+            FfiConverterFloat.write(value.`radius`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientMeteor (
+    var `x`: kotlin.Float, 
+    var `y`: kotlin.Float, 
+    var `dx`: kotlin.Float, 
+    var `dy`: kotlin.Float, 
+    var `tail`: kotlin.Float, 
+    var `start`: kotlin.Float, 
+    var `duration`: kotlin.Float, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientMeteor: FfiConverterRustBuffer<FfiAmbientMeteor> {
+    override fun read(buf: ByteBuffer): FfiAmbientMeteor {
+        return FfiAmbientMeteor(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientMeteor) = (
+            FfiConverterFloat.allocationSize(value.`x`) +
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`dx`) +
+            FfiConverterFloat.allocationSize(value.`dy`) +
+            FfiConverterFloat.allocationSize(value.`tail`) +
+            FfiConverterFloat.allocationSize(value.`start`) +
+            FfiConverterFloat.allocationSize(value.`duration`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientMeteor, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`x`, buf)
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`dx`, buf)
+            FfiConverterFloat.write(value.`dy`, buf)
+            FfiConverterFloat.write(value.`tail`, buf)
+            FfiConverterFloat.write(value.`start`, buf)
+            FfiConverterFloat.write(value.`duration`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
 data class FfiAmbientOrb (
     var `cx`: kotlin.Float, 
     var `cy`: kotlin.Float, 
@@ -6125,6 +6603,98 @@ public object FfiConverterTypeFfiAmbientOrb: FfiConverterRustBuffer<FfiAmbientOr
             FfiConverterFloat.write(value.`cy`, buf)
             FfiConverterFloat.write(value.`radius`, buf)
             FfiConverterUInt.write(value.`colorArgb`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientPalette (
+    var `soft`: kotlin.UInt, 
+    var `deep`: kotlin.UInt, 
+    var `mid`: kotlin.UInt, 
+    var `bright`: kotlin.UInt, 
+    var `highlight`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientPalette: FfiConverterRustBuffer<FfiAmbientPalette> {
+    override fun read(buf: ByteBuffer): FfiAmbientPalette {
+        return FfiAmbientPalette(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientPalette) = (
+            FfiConverterUInt.allocationSize(value.`soft`) +
+            FfiConverterUInt.allocationSize(value.`deep`) +
+            FfiConverterUInt.allocationSize(value.`mid`) +
+            FfiConverterUInt.allocationSize(value.`bright`) +
+            FfiConverterUInt.allocationSize(value.`highlight`)
+    )
+
+    override fun write(value: FfiAmbientPalette, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`soft`, buf)
+            FfiConverterUInt.write(value.`deep`, buf)
+            FfiConverterUInt.write(value.`mid`, buf)
+            FfiConverterUInt.write(value.`bright`, buf)
+            FfiConverterUInt.write(value.`highlight`, buf)
+    }
+}
+
+
+
+data class FfiAmbientRays (
+    var `x`: kotlin.Float, 
+    var `y`: kotlin.Float, 
+    var `count`: kotlin.UInt, 
+    var `slotsPerLoop`: kotlin.Int, 
+    var `tone`: FfiAmbientTone, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientRays: FfiConverterRustBuffer<FfiAmbientRays> {
+    override fun read(buf: ByteBuffer): FfiAmbientRays {
+        return FfiAmbientRays(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientRays) = (
+            FfiConverterFloat.allocationSize(value.`x`) +
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterUInt.allocationSize(value.`count`) +
+            FfiConverterInt.allocationSize(value.`slotsPerLoop`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientRays, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`x`, buf)
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterUInt.write(value.`count`, buf)
+            FfiConverterInt.write(value.`slotsPerLoop`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
             FfiConverterFloat.write(value.`alpha`, buf)
     }
 }
@@ -6241,6 +6811,214 @@ public object FfiConverterTypeFfiAmbientRing: FfiConverterRustBuffer<FfiAmbientR
             FfiConverterFloat.write(value.`radius`, buf)
             FfiConverterFloat.write(value.`strokeWidth`, buf)
             FfiConverterUInt.write(value.`colorArgb`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+    }
+}
+
+
+
+data class FfiAmbientScene (
+    var `rays`: FfiAmbientRays?, 
+    var `dotGrid`: FfiAmbientDotGrid?, 
+    var `staves`: List<FfiAmbientStaff>, 
+    var `sprites`: List<FfiAmbientSprite>, 
+    var `meteors`: List<FfiAmbientMeteor>, 
+    var `clouds`: List<FfiAmbientCloudLayer>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientScene: FfiConverterRustBuffer<FfiAmbientScene> {
+    override fun read(buf: ByteBuffer): FfiAmbientScene {
+        return FfiAmbientScene(
+            FfiConverterOptionalTypeFfiAmbientRays.read(buf),
+            FfiConverterOptionalTypeFfiAmbientDotGrid.read(buf),
+            FfiConverterSequenceTypeFfiAmbientStaff.read(buf),
+            FfiConverterSequenceTypeFfiAmbientSprite.read(buf),
+            FfiConverterSequenceTypeFfiAmbientMeteor.read(buf),
+            FfiConverterSequenceTypeFfiAmbientCloudLayer.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientScene) = (
+            FfiConverterOptionalTypeFfiAmbientRays.allocationSize(value.`rays`) +
+            FfiConverterOptionalTypeFfiAmbientDotGrid.allocationSize(value.`dotGrid`) +
+            FfiConverterSequenceTypeFfiAmbientStaff.allocationSize(value.`staves`) +
+            FfiConverterSequenceTypeFfiAmbientSprite.allocationSize(value.`sprites`) +
+            FfiConverterSequenceTypeFfiAmbientMeteor.allocationSize(value.`meteors`) +
+            FfiConverterSequenceTypeFfiAmbientCloudLayer.allocationSize(value.`clouds`)
+    )
+
+    override fun write(value: FfiAmbientScene, buf: ByteBuffer) {
+            FfiConverterOptionalTypeFfiAmbientRays.write(value.`rays`, buf)
+            FfiConverterOptionalTypeFfiAmbientDotGrid.write(value.`dotGrid`, buf)
+            FfiConverterSequenceTypeFfiAmbientStaff.write(value.`staves`, buf)
+            FfiConverterSequenceTypeFfiAmbientSprite.write(value.`sprites`, buf)
+            FfiConverterSequenceTypeFfiAmbientMeteor.write(value.`meteors`, buf)
+            FfiConverterSequenceTypeFfiAmbientCloudLayer.write(value.`clouds`, buf)
+    }
+}
+
+
+
+data class FfiAmbientSprite (
+    var `shape`: FfiAmbientShape, 
+    var `tone`: FfiAmbientTone, 
+    var `x`: kotlin.Float, 
+    var `y`: kotlin.Float, 
+    var `offsetY`: kotlin.Float, 
+    var `size`: kotlin.Float, 
+    var `rotationDeg`: kotlin.Float, 
+    var `travelX`: kotlin.Int, 
+    var `travelY`: kotlin.Int, 
+    var `swayX`: kotlin.Float, 
+    var `swayY`: kotlin.Float, 
+    var `swayCycles`: kotlin.Int, 
+    var `swayPhase`: kotlin.Float, 
+    var `hop`: kotlin.Float, 
+    var `hopCycles`: kotlin.Int, 
+    var `spinTurns`: kotlin.Int, 
+    var `flutterCycles`: kotlin.Int, 
+    var `alpha`: kotlin.Float, 
+    var `twinkle`: kotlin.Float, 
+    var `twinkleCycles`: kotlin.Int
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientSprite: FfiConverterRustBuffer<FfiAmbientSprite> {
+    override fun read(buf: ByteBuffer): FfiAmbientSprite {
+        return FfiAmbientSprite(
+            FfiConverterTypeFfiAmbientShape.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientSprite) = (
+            FfiConverterTypeFfiAmbientShape.allocationSize(value.`shape`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`x`) +
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`offsetY`) +
+            FfiConverterFloat.allocationSize(value.`size`) +
+            FfiConverterFloat.allocationSize(value.`rotationDeg`) +
+            FfiConverterInt.allocationSize(value.`travelX`) +
+            FfiConverterInt.allocationSize(value.`travelY`) +
+            FfiConverterFloat.allocationSize(value.`swayX`) +
+            FfiConverterFloat.allocationSize(value.`swayY`) +
+            FfiConverterInt.allocationSize(value.`swayCycles`) +
+            FfiConverterFloat.allocationSize(value.`swayPhase`) +
+            FfiConverterFloat.allocationSize(value.`hop`) +
+            FfiConverterInt.allocationSize(value.`hopCycles`) +
+            FfiConverterInt.allocationSize(value.`spinTurns`) +
+            FfiConverterInt.allocationSize(value.`flutterCycles`) +
+            FfiConverterFloat.allocationSize(value.`alpha`) +
+            FfiConverterFloat.allocationSize(value.`twinkle`) +
+            FfiConverterInt.allocationSize(value.`twinkleCycles`)
+    )
+
+    override fun write(value: FfiAmbientSprite, buf: ByteBuffer) {
+            FfiConverterTypeFfiAmbientShape.write(value.`shape`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
+            FfiConverterFloat.write(value.`x`, buf)
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`offsetY`, buf)
+            FfiConverterFloat.write(value.`size`, buf)
+            FfiConverterFloat.write(value.`rotationDeg`, buf)
+            FfiConverterInt.write(value.`travelX`, buf)
+            FfiConverterInt.write(value.`travelY`, buf)
+            FfiConverterFloat.write(value.`swayX`, buf)
+            FfiConverterFloat.write(value.`swayY`, buf)
+            FfiConverterInt.write(value.`swayCycles`, buf)
+            FfiConverterFloat.write(value.`swayPhase`, buf)
+            FfiConverterFloat.write(value.`hop`, buf)
+            FfiConverterInt.write(value.`hopCycles`, buf)
+            FfiConverterInt.write(value.`spinTurns`, buf)
+            FfiConverterInt.write(value.`flutterCycles`, buf)
+            FfiConverterFloat.write(value.`alpha`, buf)
+            FfiConverterFloat.write(value.`twinkle`, buf)
+            FfiConverterInt.write(value.`twinkleCycles`, buf)
+    }
+}
+
+
+
+data class FfiAmbientStaff (
+    var `y`: kotlin.Float, 
+    var `amplitude`: kotlin.Float, 
+    var `waves`: kotlin.Float, 
+    var `cycles`: kotlin.Int, 
+    var `lineGap`: kotlin.Float, 
+    var `lineWidth`: kotlin.Float, 
+    var `tone`: FfiAmbientTone, 
+    var `alpha`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientStaff: FfiConverterRustBuffer<FfiAmbientStaff> {
+    override fun read(buf: ByteBuffer): FfiAmbientStaff {
+        return FfiAmbientStaff(
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterTypeFfiAmbientTone.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAmbientStaff) = (
+            FfiConverterFloat.allocationSize(value.`y`) +
+            FfiConverterFloat.allocationSize(value.`amplitude`) +
+            FfiConverterFloat.allocationSize(value.`waves`) +
+            FfiConverterInt.allocationSize(value.`cycles`) +
+            FfiConverterFloat.allocationSize(value.`lineGap`) +
+            FfiConverterFloat.allocationSize(value.`lineWidth`) +
+            FfiConverterTypeFfiAmbientTone.allocationSize(value.`tone`) +
+            FfiConverterFloat.allocationSize(value.`alpha`)
+    )
+
+    override fun write(value: FfiAmbientStaff, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`y`, buf)
+            FfiConverterFloat.write(value.`amplitude`, buf)
+            FfiConverterFloat.write(value.`waves`, buf)
+            FfiConverterInt.write(value.`cycles`, buf)
+            FfiConverterFloat.write(value.`lineGap`, buf)
+            FfiConverterFloat.write(value.`lineWidth`, buf)
+            FfiConverterTypeFfiAmbientTone.write(value.`tone`, buf)
             FfiConverterFloat.write(value.`alpha`, buf)
     }
 }
@@ -6761,6 +7539,155 @@ public object FfiConverterTypeFfiExtractedArtworkColors: FfiConverterRustBuffer<
             FfiConverterUInt.write(value.`secondaryArgb`, buf)
             FfiConverterUInt.write(value.`backgroundTopArgb`, buf)
             FfiConverterUInt.write(value.`backgroundBottomArgb`, buf)
+    }
+}
+
+
+
+/**
+ * A refill the platform should fetch now.
+ */
+data class FfiFlowRefill (
+    var `sessionId`: kotlin.ULong, 
+    var `varietyId`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowRefill: FfiConverterRustBuffer<FfiFlowRefill> {
+    override fun read(buf: ByteBuffer): FfiFlowRefill {
+        return FfiFlowRefill(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowRefill) = (
+            FfiConverterULong.allocationSize(value.`sessionId`) +
+            FfiConverterString.allocationSize(value.`varietyId`)
+    )
+
+    override fun write(value: FfiFlowRefill, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`sessionId`, buf)
+            FfiConverterString.write(value.`varietyId`, buf)
+    }
+}
+
+
+
+data class FfiFlowRefillResult (
+    var `appended`: kotlin.UInt, 
+    /**
+     * The batch held nothing new; fetch one more for the same refill.
+     */
+    var `fetchAgain`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowRefillResult: FfiConverterRustBuffer<FfiFlowRefillResult> {
+    override fun read(buf: ByteBuffer): FfiFlowRefillResult {
+        return FfiFlowRefillResult(
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowRefillResult) = (
+            FfiConverterUInt.allocationSize(value.`appended`) +
+            FfiConverterBoolean.allocationSize(value.`fetchAgain`)
+    )
+
+    override fun write(value: FfiFlowRefillResult, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`appended`, buf)
+            FfiConverterBoolean.write(value.`fetchAgain`, buf)
+    }
+}
+
+
+
+data class FfiFlowVariety (
+    var `id`: kotlin.String, 
+    var `kind`: FfiFlowVarietyKind, 
+    var `title`: kotlin.String, 
+    var `iconKey`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowVariety: FfiConverterRustBuffer<FfiFlowVariety> {
+    override fun read(buf: ByteBuffer): FfiFlowVariety {
+        return FfiFlowVariety(
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiFlowVarietyKind.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowVariety) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeFfiFlowVarietyKind.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`iconKey`)
+    )
+
+    override fun write(value: FfiFlowVariety, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeFfiFlowVarietyKind.write(value.`kind`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`iconKey`, buf)
+    }
+}
+
+
+
+/**
+ * Opaque colours of the Flow wheel for the active theme.
+ */
+data class FfiFlowWheelColors (
+    var `moodArgb`: kotlin.UInt, 
+    var `genreArgb`: kotlin.UInt, 
+    var `scrimArgb`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowWheelColors: FfiConverterRustBuffer<FfiFlowWheelColors> {
+    override fun read(buf: ByteBuffer): FfiFlowWheelColors {
+        return FfiFlowWheelColors(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowWheelColors) = (
+            FfiConverterUInt.allocationSize(value.`moodArgb`) +
+            FfiConverterUInt.allocationSize(value.`genreArgb`) +
+            FfiConverterUInt.allocationSize(value.`scrimArgb`)
+    )
+
+    override fun write(value: FfiFlowWheelColors, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`moodArgb`, buf)
+            FfiConverterUInt.write(value.`genreArgb`, buf)
+            FfiConverterUInt.write(value.`scrimArgb`, buf)
     }
 }
 
@@ -7933,7 +8860,11 @@ data class FfiQueueSnapshot (
     var `entries`: List<FfiQueueEntry>, 
     var `currentIndex`: kotlin.UInt?, 
     var `repeatMode`: FfiRepeatMode, 
-    var `isShuffled`: kotlin.Boolean
+    var `isShuffled`: kotlin.Boolean, 
+    /**
+     * Variety of the running Flow; `None` for any other queue.
+     */
+    var `flow`: FfiFlowVariety? = null
 ) {
     
     companion object
@@ -7949,6 +8880,7 @@ public object FfiConverterTypeFfiQueueSnapshot: FfiConverterRustBuffer<FfiQueueS
             FfiConverterOptionalUInt.read(buf),
             FfiConverterTypeFfiRepeatMode.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeFfiFlowVariety.read(buf),
         )
     }
 
@@ -7956,7 +8888,8 @@ public object FfiConverterTypeFfiQueueSnapshot: FfiConverterRustBuffer<FfiQueueS
             FfiConverterSequenceTypeFfiQueueEntry.allocationSize(value.`entries`) +
             FfiConverterOptionalUInt.allocationSize(value.`currentIndex`) +
             FfiConverterTypeFfiRepeatMode.allocationSize(value.`repeatMode`) +
-            FfiConverterBoolean.allocationSize(value.`isShuffled`)
+            FfiConverterBoolean.allocationSize(value.`isShuffled`) +
+            FfiConverterOptionalTypeFfiFlowVariety.allocationSize(value.`flow`)
     )
 
     override fun write(value: FfiQueueSnapshot, buf: ByteBuffer) {
@@ -7964,6 +8897,7 @@ public object FfiConverterTypeFfiQueueSnapshot: FfiConverterRustBuffer<FfiQueueS
             FfiConverterOptionalUInt.write(value.`currentIndex`, buf)
             FfiConverterTypeFfiRepeatMode.write(value.`repeatMode`, buf)
             FfiConverterBoolean.write(value.`isShuffled`, buf)
+            FfiConverterOptionalTypeFfiFlowVariety.write(value.`flow`, buf)
     }
 }
 
@@ -8269,6 +9203,7 @@ data class FfiSettings (
     var `flowHeroCardEnabled`: kotlin.Boolean, 
     var `flowQuickAccessPinned`: kotlin.Boolean, 
     var `flowLibraryPinned`: kotlin.Boolean, 
+    var `flowPickerStyle`: kotlin.String, 
     var `downloadsQuickAccessPinned`: kotlin.Boolean, 
     var `downloadsLibraryPinned`: kotlin.Boolean, 
     var `resumePlaybackEnabled`: kotlin.Boolean, 
@@ -8310,6 +9245,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -8344,6 +9280,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.allocationSize(value.`flowHeroCardEnabled`) +
             FfiConverterBoolean.allocationSize(value.`flowQuickAccessPinned`) +
             FfiConverterBoolean.allocationSize(value.`flowLibraryPinned`) +
+            FfiConverterString.allocationSize(value.`flowPickerStyle`) +
             FfiConverterBoolean.allocationSize(value.`downloadsQuickAccessPinned`) +
             FfiConverterBoolean.allocationSize(value.`downloadsLibraryPinned`) +
             FfiConverterBoolean.allocationSize(value.`resumePlaybackEnabled`) +
@@ -8377,6 +9314,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.write(value.`flowHeroCardEnabled`, buf)
             FfiConverterBoolean.write(value.`flowQuickAccessPinned`, buf)
             FfiConverterBoolean.write(value.`flowLibraryPinned`, buf)
+            FfiConverterString.write(value.`flowPickerStyle`, buf)
             FfiConverterBoolean.write(value.`downloadsQuickAccessPinned`, buf)
             FfiConverterBoolean.write(value.`downloadsLibraryPinned`, buf)
             FfiConverterBoolean.write(value.`resumePlaybackEnabled`, buf)
@@ -8652,6 +9590,77 @@ public object FfiConverterTypeFfiAdvanceReason: FfiConverterRustBuffer<FfiAdvanc
 
 
 
+enum class FfiAmbientShape {
+    
+    GLOW,
+    DOT,
+    HEART,
+    STAR,
+    SPARKLE,
+    PETAL,
+    BUBBLE,
+    NOTE,
+    BEAMED_NOTES,
+    CRESCENT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientShape: FfiConverterRustBuffer<FfiAmbientShape> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiAmbientShape.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiAmbientShape) = 4UL
+
+    override fun write(value: FfiAmbientShape, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiAmbientTone {
+    
+    SOFT,
+    DEEP,
+    MID,
+    BRIGHT,
+    HIGHLIGHT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAmbientTone: FfiConverterRustBuffer<FfiAmbientTone> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiAmbientTone.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiAmbientTone) = 4UL
+
+    override fun write(value: FfiAmbientTone, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiDownloadFormat {
     
     MP3_KBPS128,
@@ -8753,6 +9762,37 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
     }
 
 }
+
+
+
+
+enum class FfiFlowVarietyKind {
+    
+    MIX,
+    MOOD,
+    GENRE;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowVarietyKind: FfiConverterRustBuffer<FfiFlowVarietyKind> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiFlowVarietyKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiFlowVarietyKind) = 4UL
+
+    override fun write(value: FfiFlowVarietyKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -9262,6 +10302,11 @@ public interface DeezerGwTransport {
      */
     fun `userId`(): kotlin.String
     
+    /**
+     * Posts a GraphQL body to `pipe.deezer.com` and returns the raw response text.
+     */
+    fun `graphql`(`bodyJson`: kotlin.String): kotlin.String
+    
     companion object
 }
 
@@ -9334,6 +10379,23 @@ internal object uniffiCallbackInterfaceDeezerGwTransport {
             )
         }
     }
+    internal object `graphql`: UniffiCallbackInterfaceDeezerGwTransportMethod2 {
+        override fun callback(`uniffiHandle`: Long,`bodyJson`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeDeezerGwTransport.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`graphql`(
+                    FfiConverterString.lift(`bodyJson`),
+                )
+            }
+            val writeReturn = { value: kotlin.String -> uniffiOutReturn.setValue(FfiConverterString.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: FfiException -> FfiConverterTypeFfiError.lower(e) }
+            )
+        }
+    }
 
     internal object uniffiFree: UniffiCallbackInterfaceFree {
         override fun callback(handle: Long) {
@@ -9344,6 +10406,7 @@ internal object uniffiCallbackInterfaceDeezerGwTransport {
     internal var vtable = UniffiVTableCallbackInterfaceDeezerGwTransport.UniffiByValue(
         `call`,
         `userId`,
+        `graphql`,
         uniffiFree,
     )
 
@@ -9591,6 +10654,102 @@ public object FfiConverterOptionalTypeFfiAlbum: FfiConverterRustBuffer<FfiAlbum?
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeFfiAmbientDotGrid: FfiConverterRustBuffer<FfiAmbientDotGrid?> {
+    override fun read(buf: ByteBuffer): FfiAmbientDotGrid? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAmbientDotGrid.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAmbientDotGrid?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAmbientDotGrid.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAmbientDotGrid?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAmbientDotGrid.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiAmbientRays: FfiConverterRustBuffer<FfiAmbientRays?> {
+    override fun read(buf: ByteBuffer): FfiAmbientRays? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAmbientRays.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAmbientRays?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAmbientRays.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAmbientRays?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAmbientRays.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiAmbientScene: FfiConverterRustBuffer<FfiAmbientScene?> {
+    override fun read(buf: ByteBuffer): FfiAmbientScene? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAmbientScene.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAmbientScene?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAmbientScene.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAmbientScene?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAmbientScene.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFfiAppUpdateRelease: FfiConverterRustBuffer<FfiAppUpdateRelease?> {
     override fun read(buf: ByteBuffer): FfiAppUpdateRelease? {
         if (buf.get().toInt() == 0) {
@@ -9677,6 +10836,70 @@ public object FfiConverterOptionalTypeFfiDeezerUser: FfiConverterRustBuffer<FfiD
         } else {
             buf.put(1)
             FfiConverterTypeFfiDeezerUser.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiFlowRefill: FfiConverterRustBuffer<FfiFlowRefill?> {
+    override fun read(buf: ByteBuffer): FfiFlowRefill? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiFlowRefill.read(buf)
+    }
+
+    override fun allocationSize(value: FfiFlowRefill?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiFlowRefill.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiFlowRefill?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiFlowRefill.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiFlowVariety: FfiConverterRustBuffer<FfiFlowVariety?> {
+    override fun read(buf: ByteBuffer): FfiFlowVariety? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiFlowVariety.read(buf)
+    }
+
+    override fun allocationSize(value: FfiFlowVariety?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiFlowVariety.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiFlowVariety?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiFlowVariety.write(value, buf)
         }
     }
 }
@@ -10031,6 +11254,34 @@ public object FfiConverterSequenceULong: FfiConverterRustBuffer<List<kotlin.ULon
 /**
  * @suppress
  */
+public object FfiConverterSequenceFloat: FfiConverterRustBuffer<List<kotlin.Float>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Float> {
+        val len = buf.getInt()
+        return List<kotlin.Float>(len) {
+            FfiConverterFloat.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Float>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterFloat.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Float>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterFloat.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
@@ -10115,6 +11366,62 @@ public object FfiConverterSequenceTypeFfiAlbumStatSummary: FfiConverterRustBuffe
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiAmbientCloudLayer: FfiConverterRustBuffer<List<FfiAmbientCloudLayer>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientCloudLayer> {
+        val len = buf.getInt()
+        return List<FfiAmbientCloudLayer>(len) {
+            FfiConverterTypeFfiAmbientCloudLayer.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientCloudLayer>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientCloudLayer.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientCloudLayer>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientCloudLayer.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiAmbientMeteor: FfiConverterRustBuffer<List<FfiAmbientMeteor>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientMeteor> {
+        val len = buf.getInt()
+        return List<FfiAmbientMeteor>(len) {
+            FfiConverterTypeFfiAmbientMeteor.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientMeteor>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientMeteor.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientMeteor>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientMeteor.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiAmbientOrb: FfiConverterRustBuffer<List<FfiAmbientOrb>> {
     override fun read(buf: ByteBuffer): List<FfiAmbientOrb> {
         val len = buf.getInt()
@@ -10189,6 +11496,62 @@ public object FfiConverterSequenceTypeFfiAmbientRing: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiAmbientRing.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiAmbientSprite: FfiConverterRustBuffer<List<FfiAmbientSprite>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientSprite> {
+        val len = buf.getInt()
+        return List<FfiAmbientSprite>(len) {
+            FfiConverterTypeFfiAmbientSprite.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientSprite>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientSprite.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientSprite>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientSprite.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiAmbientStaff: FfiConverterRustBuffer<List<FfiAmbientStaff>> {
+    override fun read(buf: ByteBuffer): List<FfiAmbientStaff> {
+        val len = buf.getInt()
+        return List<FfiAmbientStaff>(len) {
+            FfiConverterTypeFfiAmbientStaff.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiAmbientStaff>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiAmbientStaff.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiAmbientStaff>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiAmbientStaff.write(it, buf)
         }
     }
 }
@@ -10357,6 +11720,34 @@ public object FfiConverterSequenceTypeFfiDownloadedCopy: FfiConverterRustBuffer<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiDownloadedCopy.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiFlowVariety: FfiConverterRustBuffer<List<FfiFlowVariety>> {
+    override fun read(buf: ByteBuffer): List<FfiFlowVariety> {
+        val len = buf.getInt()
+        return List<FfiFlowVariety>(len) {
+            FfiConverterTypeFfiFlowVariety.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiFlowVariety>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiFlowVariety.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiFlowVariety>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiFlowVariety.write(it, buf)
         }
     }
 }
@@ -10999,6 +12390,43 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     }
 }
         /**
+         * Scene tones for the given theme colors.
+         */ fun `ambientPalette`(`primary`: kotlin.UInt, `secondary`: kotlin.UInt, `background`: kotlin.UInt): FfiAmbientPalette {
+            return FfiConverterTypeFfiAmbientPalette.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_ambient_palette(
+        FfiConverterUInt.lower(`primary`),FfiConverterUInt.lower(`secondary`),FfiConverterUInt.lower(`background`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Recipe of a shaped background, or `None` when `style_id` has none.
+         * Call once per style; the renderer evaluates it at the current loop phase.
+         */ fun `ambientScene`(`styleId`: kotlin.String): FfiAmbientScene? {
+            return FfiConverterOptionalTypeFfiAmbientScene.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_ambient_scene(
+        FfiConverterString.lower(`styleId`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Distance outside the canvas at which travelling sprites wrap around.
+         */ fun `ambientWrapMargin`(): kotlin.Float {
+            return FfiConverterFloat.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_ambient_wrap_margin(
+        _status)
+}
+    )
+    }
+    
+
+        /**
          * Tells a file downloaded by this app apart from device music. Shared by the
          * device-music scan and the downloads list so both use one rule.
          */ fun `classifyLocalMedia`(`relativePath`: kotlin.String?, `fileName`: kotlin.String?): FfiLocalMediaSource {
@@ -11106,6 +12534,15 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_extract_artwork_colors(
         FfiConverterSequenceUInt.lower(`pixels`),FfiConverterUInt.lower(`width`),FfiConverterUInt.lower(`height`),FfiConverterBoolean.lower(`calmMode`),_status)
+}
+    )
+    }
+    
+ fun `flowWheelColors`(`accentArgb`: kotlin.UInt): FfiFlowWheelColors {
+            return FfiConverterTypeFfiFlowWheelColors.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_flow_wheel_colors(
+        FfiConverterUInt.lower(`accentArgb`),_status)
 }
     )
     }

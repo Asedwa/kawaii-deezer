@@ -26,10 +26,12 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -632,6 +634,41 @@ class PlaybackManager private constructor(private val context: Context) {
             )
         }
         onQueueChanged?.invoke(snapshot)
+        if (snapshot.flow != null) refillFlowIfDue()
+    }
+
+    /**
+     * Keeps a Flow queue from running out. Rust decides whether a refill is due and claims it, so
+     * calling this after every queue change starts at most one fetch.
+     */
+    private fun refillFlowIfDue() {
+        scope.launch {
+            val core = PlasmaWaveApp.core
+            val refill = withContext(queueDispatcher) { core.beginFlowRefill() } ?: return@launch
+            try {
+                do {
+                    val tracks = withContext(Dispatchers.IO) {
+                        DeezerSession.get(context).flowTracks(refill.varietyId)
+                    }
+                    val again = queueMutex.withLock {
+                        val (result, snapshot) = withContext(queueDispatcher) {
+                            core.finishFlowRefill(refill.sessionId, tracks) to readSnapshot()
+                        }
+                        if (result.appended > 0u) {
+                            applySnapshot(snapshot)
+                            syncNextExoPlayerItem(snapshot, playbackGeneration)
+                            scheduleLookaheadPrefetch(snapshot, intentGeneration)
+                        }
+                        result.fetchAgain
+                    }
+                } while (again)
+            } catch (e: Exception) {
+                withContext(NonCancellable + queueDispatcher) { core.cancelFlowRefill(refill.sessionId) }
+                if (e is CancellationException) throw e
+                // Session errors can carry cookie or token details; only the type is logged.
+                Log.w(TAG, "Flow refill failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     fun refreshQueueSnapshot() {
@@ -645,14 +682,26 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
-    fun playTrackList(tracks: List<FfiTrack>, startIndex: Int = 0, startPositionMs: Long = 0L) {
+    /** Counts queue replacements, so slow loads can tell that something else was started meanwhile. */
+    var queueReplacements = 0L
+        private set
+
+    fun playTrackList(tracks: List<FfiTrack>, startIndex: Int = 0, startPositionMs: Long = 0L) =
+        replaceQueue(startPositionMs) { PlasmaWaveApp.core.queueReplace(tracks, startIndex.toUInt()) }
+
+    /** Starts a Flow queue; Rust remembers the variety and keeps it refilled. */
+    fun playFlow(varietyId: String, tracks: List<FfiTrack>) =
+        replaceQueue(0L) { PlasmaWaveApp.core.queueReplaceWithFlow(varietyId, tracks) }
+
+    private fun replaceQueue(startPositionMs: Long, replace: () -> FfiQueueEntry?) {
+        queueReplacements++
         val myIntent = ++intentGeneration
         cancelPrefetch()
         clearErrorRecoveryNetworkCallback()
         launchQueueOperation {
             try {
                 val (entry, snapshot) = withContext(queueDispatcher) {
-                    val replaced = PlasmaWaveApp.core.queueReplace(tracks, startIndex.toUInt())
+                    val replaced = replace()
                     replaced to readSnapshot()
                 }
                 applySnapshot(snapshot)
@@ -748,6 +797,7 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     fun clearQueue() {
+        queueReplacements++
         intentGeneration++
         cancelPrefetch()
         clearErrorRecoveryNetworkCallback()

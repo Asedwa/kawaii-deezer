@@ -137,7 +137,6 @@ fun ArtworkGlassBackdrop(
     ambientBackgroundEnabled: Boolean,
     ambientBackdropStyle: AmbientBackdropStyle,
     paused: Boolean,
-    pauseDuringScroll: Boolean,
     modifier: Modifier = Modifier,
     beamModifier: Modifier = Modifier
 ) {
@@ -181,7 +180,6 @@ fun ArtworkGlassBackdrop(
             AmbientBackdropLayer(
                 style = ambientBackdropStyle,
                 paused = paused,
-                pauseDuringScroll = pauseDuringScroll,
                 primaryOverride = animBeamPrimary.value,
                 secondaryOverride = animBeamSecondary.value,
                 backgroundOverride = animBaseBackdrop.value,

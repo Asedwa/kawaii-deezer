@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
@@ -44,6 +45,7 @@ import com.asedwa.kawaiideezer.player.PlaybackManager
 import com.asedwa.kawaiideezer.deezer.DeezerSession
 import com.asedwa.kawaiideezer.deezer.DeezerWebCookies
 import com.asedwa.kawaiideezer.deezer.DeezerException
+import com.asedwa.kawaiideezer.deezer.FLOW_MIX_ID
 import com.asedwa.kawaiideezer.deezer.StreamingQuality
 import com.asedwa.kawaiideezer.download.Downloads
 import com.asedwa.kawaiideezer.download.DownloadQuality
@@ -81,6 +83,7 @@ import uniffi.plasmawave_core.FfiLibraryViewPrefs
 import uniffi.plasmawave_core.FfiArtist
 import uniffi.plasmawave_core.FfiArtistProfile
 import uniffi.plasmawave_core.FfiException
+import uniffi.plasmawave_core.FfiFlowVariety
 import uniffi.plasmawave_core.FfiSearchOverview
 import uniffi.plasmawave_core.FfiCustomThemeSpec
 import uniffi.plasmawave_core.FfiDeezerUser
@@ -257,6 +260,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<PlaylistTrackEntry>>?): Boolean = size > 16
     }
     private val playlistCacheLock = Any()
+    /**
+     * Orders playlist cache disk writes and deletes without blocking [playlistCacheLock], which the
+     * UI thread takes when a playlist opens. Never acquire this while holding [playlistCacheLock].
+     */
+    private val playlistPersistLock = Any()
     private val playlistCacheVersions = ConcurrentHashMap<String, Long>()
 
     private fun playlistCacheVersion(playlistId: String): Long =
@@ -287,6 +295,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             flowHeroCardEnabled = true,
             flowQuickAccessPinned = true,
             flowLibraryPinned = true,
+            flowPickerStyle = FlowPickerStyle.WHEEL.id,
             downloadsQuickAccessPinned = true,
             downloadsLibraryPinned = true,
             resumePlaybackEnabled = true,
@@ -528,6 +537,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _navBarStyle.value = style
         updateCoreSettings { it.copy(navBarStyle = style.id) }
     }
+
+    private val _flowPickerStyle = MutableStateFlow(FlowPickerStyle.fromId(initialCoreSettings.flowPickerStyle))
+    val flowPickerStyle = _flowPickerStyle.asStateFlow()
+    fun setFlowPickerStyle(style: FlowPickerStyle) {
+        _flowPickerStyle.value = style
+        updateCoreSettings { it.copy(flowPickerStyle = style.id) }
+    }
+
+    // Declared before the init block: startup coroutines publish the cached varieties into it.
+    private val _flowPicker = MutableStateFlow(FlowPickerState())
+    /** Varieties and loading state shared by every Flow entry point and picker. */
+    val flowPicker: StateFlow<FlowPickerState> = _flowPicker.asStateFlow()
+    val flowLoading: StateFlow<Boolean> = _flowPicker.map { it.loadingId != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    @Volatile private var flowListRequested = false
 
     private val _screenTransition = MutableStateFlow(ScreenTransition.fromId(initialCoreSettings.screenTransition))
     val screenTransition = _screenTransition.asStateFlow()
@@ -2209,11 +2233,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _playlistRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
     val playlistRevisions = _playlistRevisions.asStateFlow()
     private fun invalidatePlaylist(id: String) {
+        invalidatePlaylistMemory(id)
+        dropPersistedPlaylist(id)
+    }
+
+    private fun invalidatePlaylistMemory(id: String) {
         synchronized(playlistCacheLock) {
             playlistCacheVersions[id] = (playlistCacheVersions[id] ?: 0L) + 1L
             localCoverCache.remove(id)
             playlistTracksMemCache.remove(id)
             playlistCachePrefs.edit().remove("pl:$id").apply()
+        }
+    }
+
+    /** Second half of an invalidation; call it outside [playlistCacheLock]. */
+    private fun dropPersistedPlaylist(id: String) {
+        synchronized(playlistPersistLock) {
             runCatching { core.deleteCachedPlaylistEntries(id) }
         }
         _playlistRevisions.update { it + (id to ((it[id] ?: 0L) + 1L)) }
@@ -2235,11 +2270,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _deezerFavorites.value = entries.map { it.track }
             }
             playlistTracksMemCache[playlistId] = entries
-            if (persistToDisk) {
-                persistCachedPlaylistEntries(playlistId, entries)
-            }
-            return true
         }
+        if (persistToDisk) {
+            persistCachedPlaylistEntries(playlistId, expectedVersion, expectedGeneration, entries)
+        }
+        return true
     }
     private val favoriteMutex = Mutex()
     private val localCoverCache = ConcurrentHashMap<String, String>()
@@ -2431,6 +2466,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val selectedIcon = LauncherIconManager.getSelectedIcon(getApplication())
             _launcherIcon.value = selectedIcon
+            _flowPickerStyle.value = FlowPickerStyle.fromId(_settings.value.flowPickerStyle)
+            if (deezerSession.hasSavedSession) publishFlowVarieties(deezerGeneration.get())
 
             _userCustomThemes.value = runCatching { core.listUserCustomThemes().map { it.toUi() } }.getOrDefault(emptyList())
             _homeWidgetCatalog.value = runCatching { core.getHomeWidgetCatalog() }.getOrDefault(emptyList())
@@ -2811,6 +2848,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (generation != deezerGeneration.get()) return@launch
                 // Remove legacy profile/demo/token state left by earlier versions.
                 try { core.clearDeezerUser() } catch (_: Exception) { }
+                // The new session may belong to another account.
+                try { core.clearFlowVarieties() } catch (_: Exception) { }
+                resetFlowPicker()
                 _deezerUser.value = user
                 withContext(Dispatchers.Main) {
                     android.webkit.CookieManager.getInstance().removeAllCookies(null)
@@ -2848,6 +2888,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         deezerFavoriteEntries = emptyList()
         _deezerFlow.value = emptyList()
         applySavedAlbums(emptyList())
+        resetFlowPicker()
         synchronized(playlistCacheLock) { playlistTracksMemCache.remove(DEEZER_FAVORITES_ID) }
         playlistCachePrefs.edit().remove("deezer:playlists").apply()
         _statusMessage.value = "Deezer oturumu kapatıldı"
@@ -2859,6 +2900,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 try { core.clearSavedAlbums() } catch (e: Exception) {
                     Log.w("MainViewModel", "Saved albums clear failed: ${e.javaClass.simpleName}")
                 }
+                try { core.clearFlowVarieties() } catch (e: Exception) {
+                    Log.w("MainViewModel", "Flow varieties clear failed: ${e.javaClass.simpleName}")
+                }
+                playbackManager.refreshQueueSnapshot()
             } finally {
                 if (generation == deezerGeneration.get()) _deezerBusy.value = false
             }
@@ -3486,13 +3531,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun persistCachedPlaylistEntries(playlistId: String, entries: List<PlaylistTrackEntry>) {
-        try {
-            core.setCachedPlaylistEntries(playlistId, entries.take(300).map { it.toFfi() })
-            if (entries.size > 300) {
-                core.replacePlaylistMembershipCache(playlistId, entries.map { it.track.id })
+    /**
+     * Stores the whole playlist: a truncated copy would open with missing tracks and a wrong
+     * date order until the network refresh finishes.
+     */
+    private fun persistCachedPlaylistEntries(
+        playlistId: String,
+        expectedVersion: Long,
+        expectedGeneration: Long?,
+        entries: List<PlaylistTrackEntry>
+    ) {
+        synchronized(playlistPersistLock) {
+            // The list may have been invalidated or replaced while waiting for an earlier write.
+            val stillCurrent = synchronized(playlistCacheLock) {
+                val inMemory = playlistTracksMemCache[playlistId]
+                playlistCacheVersion(playlistId) == expectedVersion &&
+                    (expectedGeneration == null || deezerGeneration.get() == expectedGeneration) &&
+                    (inMemory == null || inMemory === entries)
             }
-        } catch (_: Exception) {}
+            if (!stillCurrent) return
+            try {
+                core.setCachedPlaylistEntries(playlistId, entries.map { it.toFfi() })
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Playlist cache write failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     fun getCachedPlaylistTrackEntries(playlistId: String): List<PlaylistTrackEntry>? {
@@ -3603,8 +3666,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 viewModelScope.launch(Dispatchers.IO) {
                     runCatching {
                         val fresh = deezerSession.playlistTrackEntries(playlistId)
-                        if (fresh.isNotEmpty() && fresh.map { it.track.id } != cached.map { it.track.id }) {
-                            if (cachePlaylistEntriesIfFresh(playlistId, startVersion, generation, fresh)) {
+                        val tracksChanged = fresh.map { it.track.id } != cached.map { it.track.id }
+                        // Availability is not part of the disk cache, so it only arrives with a refresh.
+                        val availabilityChanged = fresh.map { it.isUnavailable } != cached.map { it.isUnavailable }
+                        if (fresh.isNotEmpty() && (tracksChanged || availabilityChanged)) {
+                            if (cachePlaylistEntriesIfFresh(
+                                    playlistId = playlistId,
+                                    expectedVersion = startVersion,
+                                    expectedGeneration = generation,
+                                    entries = fresh,
+                                    persistToDisk = tracksChanged
+                                )
+                            ) {
                                 _playlistRevisions.update { it + (playlistId to ((it[playlistId] ?: 0L) + 1L)) }
                             }
                         }
@@ -3716,8 +3789,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 else deezerFavoriteEntries.filterNot { it.track.id == track.id }
                             deezerFavoriteEntries = entries.mapIndexed { index, entry -> entry.copy(originalIndex = index) }
                             _deezerFavorites.value = deezerFavoriteEntries.map { it.track }
-                            invalidatePlaylist(DEEZER_FAVORITES_ID)
+                            invalidatePlaylistMemory(DEEZER_FAVORITES_ID)
                         }
+                        dropPersistedPlaylist(DEEZER_FAVORITES_ID)
                     } else {
                         isFav = core.toggleFavorite(track)
                         refreshFavorites()
@@ -3819,9 +3893,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         deezerSession.editPlaylist(playlist.id, track.id, add = true)
                     } catch (e: DeezerException) {
+                        val startVersion = playlistCacheVersion(playlist.id)
+                        val generation = deezerGeneration.get()
                         val existing = runCatching { deezerSession.playlistTrackEntries(playlist.id) }.getOrNull()
                         if (existing != null) {
-                            persistCachedPlaylistEntries(playlist.id, existing)
+                            cachePlaylistEntriesIfFresh(playlist.id, startVersion, generation, existing)
                             if (existing.any { it.track.id == track.id }) {
                                 _statusMessage.value = "\"${playlist.name}\" listesinde zaten mevcut"
                                 return@withContext Result.success(true)
@@ -3926,38 +4002,92 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val _flowLoading = MutableStateFlow(false)
-    val flowLoading: StateFlow<Boolean> = _flowLoading.asStateFlow()
-
-    fun startFlow() {
-        if (_flowLoading.value) return
-        if (!deezerSession.hasSavedSession) {
-            _statusMessage.value = "Deezer Flow için Deezer'a giriş yapın"
-            return
-        }
-        _flowLoading.value = true
+    /** Shows the cached varieties and refreshes them once per app session; [force] is the retry button. */
+    fun ensureFlowVarieties(force: Boolean = false) {
+        if (!deezerSession.hasSavedSession || _flowPicker.value.refreshing) return
+        if (flowListRequested && !force) return
+        flowListRequested = true
+        _flowPicker.update { it.copy(refreshing = true, listFailed = false) }
+        val generation = deezerGeneration.get()
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                withContext(Dispatchers.Main) {
-                    _statusMessage.value = "Deezer Flow yükleniyor..."
-                }
-                val tracks = deezerSession.flow()
-                if (tracks.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        playbackManager.playTrackList(tracks, 0)
-                        _statusMessage.value = "Deezer Flow başlatıldı (${tracks.size} şarkı)"
-                    }
-                } else {
-                    withContext(Dispatchers.Main) {
-                        _statusMessage.value = "Deezer Flow için henüz yeterli şarkı verisi yok"
-                    }
-                }
+            publishFlowVarieties(generation)
+            val refreshed = try {
+                core.refreshFlowVarieties(deezerSession.gwTransport())
+                true
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    _statusMessage.value = "Flow başlatılamadı: ${(e as? DeezerException)?.message ?: e.message}"
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                val reason = (e as? FfiException.OperationFailed)?.reason.orEmpty()
+                Log.w("MainViewModel", "Flow varieties refresh failed: ${e.javaClass.simpleName} $reason")
+                false
+            }
+            publishFlowVarieties(generation)
+            if (generation == deezerGeneration.get()) {
+                _flowPicker.update { it.copy(refreshing = false, listFailed = !refreshed || !it.hasVarieties) }
+            }
+        }
+    }
+
+    /** Forgets the previous account's varieties; a load in progress still clears its own spinner. */
+    private fun resetFlowPicker() {
+        flowListRequested = false
+        _flowPicker.update { FlowPickerState(loadingId = it.loadingId) }
+    }
+
+    private fun publishFlowVarieties(generation: Long) {
+        val varieties = runCatching { core.getFlowVarieties() }.getOrNull() ?: return
+        val last = runCatching { core.getLastFlowVariety() }.getOrNull()
+        if (generation != deezerGeneration.get()) return
+        _flowPicker.update { it.copy(varieties = varieties, lastVariety = last ?: varieties.first()) }
+    }
+
+    /** Opens the picker the user chose; quick access and library use the sheet for the inline style. */
+    fun openFlowPicker() {
+        if (!requireFlowSession()) return
+        ensureFlowVarieties()
+        _flowPicker.update { it.copy(open = true) }
+    }
+
+    fun closeFlowPicker() = _flowPicker.update { it.copy(open = false) }
+
+    private fun requireFlowSession(): Boolean {
+        if (deezerSession.hasSavedSession) return true
+        _statusMessage.value = "Deezer Flow için Deezer'a giriş yapın"
+        return false
+    }
+
+    /** Starts [variety], or the one started last. The current song plays on until the tracks arrive. */
+    fun startFlow(variety: FfiFlowVariety? = null) {
+        if (_flowPicker.value.loadingId != null || !requireFlowSession()) return
+        val chosen = variety ?: _flowPicker.value.lastVariety
+        _flowPicker.update { it.copy(loadingId = chosen.id) }
+        val generation = deezerGeneration.get()
+        val replacements = playbackManager.queueReplacements
+        val name = if (chosen.id == FLOW_MIX_ID) "Flow" else "${chosen.title} Flow"
+        viewModelScope.launch {
+            val tracks = try {
+                withContext(Dispatchers.IO) { deezerSession.flowTracks(chosen.id) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Flow start failed: ${e.javaClass.simpleName}")
+                emptyList()
+            }
+            // Signing out or starting something else in the meantime wins over this request.
+            val current = generation == deezerGeneration.get() && replacements == playbackManager.queueReplacements
+            if (current) {
+                if (tracks.isEmpty()) {
+                    _statusMessage.value = "$name yüklenemedi. Yeniden dene."
+                } else {
+                    playbackManager.playFlow(chosen.id, tracks)
+                    _statusMessage.value = "$name çalıyor"
                 }
-            } finally {
-                _flowLoading.value = false
+            }
+            _flowPicker.update {
+                it.copy(
+                    loadingId = null,
+                    open = it.open && (!current || tracks.isEmpty()),
+                    lastVariety = if (current && tracks.isNotEmpty()) chosen else it.lastVariety
+                )
             }
         }
     }

@@ -67,6 +67,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.asedwa.kawaiideezer.ui.FlowPickerState
+import com.asedwa.kawaiideezer.ui.FlowPickerStyle
+import uniffi.plasmawave_core.FfiFlowVariety
 import com.asedwa.kawaiideezer.deezer.DeezerSession
 import com.asedwa.kawaiideezer.deezer.StreamingQuality
 import com.asedwa.kawaiideezer.lyrics.LyricsRepository
@@ -212,7 +215,12 @@ fun FullPlayerSheet(
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String, String) -> Unit = { _, _ -> },
     isJamActive: Boolean = false,
-    onOpenJam: () -> Unit = {}
+    onOpenJam: () -> Unit = {},
+    flowPicker: FlowPickerState = FlowPickerState(),
+    flowPickerStyle: FlowPickerStyle = FlowPickerStyle.WHEEL,
+    onPickFlow: (FfiFlowVariety) -> Unit = {},
+    onOpenFlowPicker: () -> Unit = {},
+    onLoadFlowVarieties: (Boolean) -> Unit = {}
 ) {
     var lastEntry by remember { mutableStateOf(playerState.currentEntry) }
     val entry = playerState.currentEntry ?: lastEntry ?: return
@@ -271,6 +279,29 @@ fun FullPlayerSheet(
     val glassBorderColor = glassTheme.glassBorder
     val textPrimaryColor = glassTheme.textPrimary
     val textSecondaryColor = glassTheme.textSecondary
+
+    val playingFlow = playerState.queueSnapshot?.flow
+    val flowRailShown = playingFlow != null && flowPickerStyle == FlowPickerStyle.INLINE && sheetController.isOpen
+    LaunchedEffect(flowRailShown) {
+        if (flowRailShown) onLoadFlowVarieties(false)
+    }
+
+    @Composable
+    fun FlowRow() {
+        playingFlow?.let {
+            FlowPlayerRow(
+                playing = it,
+                state = flowPicker,
+                style = flowPickerStyle,
+                accent = effectiveAccent,
+                glassSurface = glassSurfaceColor,
+                glassBorder = glassBorderColor,
+                onPick = onPickFlow,
+                onOpenPicker = onOpenFlowPicker,
+                onRetry = { onLoadFlowVarieties(true) }
+            )
+        }
+    }
 
     val totalTracks = playerState.queueSnapshot?.entries?.size ?: 1
     val currentTrackIndex = (playerState.queueSnapshot?.currentIndex?.toInt() ?: 0) + 1
@@ -388,7 +419,6 @@ fun FullPlayerSheet(
             ambientBackgroundEnabled = ambientBackgroundEnabled,
             ambientBackdropStyle = ambientBackdropStyle,
             paused = !sheetController.isActive,
-            pauseDuringScroll = false,
             modifier = Modifier.matchParentSize(),
             beamModifier = Modifier.graphicsLayer {
                 translationY = -(1f - sheetController.expandFraction) * size.height
@@ -480,6 +510,8 @@ fun FullPlayerSheet(
                             context = context
                         )
 
+                        FlowRow()
+
                         PlayerInfo(
                             title = entry.track.title,
                             artist = entry.track.artist,
@@ -532,8 +564,9 @@ fun FullPlayerSheet(
                 }
             } else {
                 // PORTRAIT: Perfectly spaced, full-height single column layout
-                val isCompactScreen = maxHeight < 660.dp
-                val coverSize = (maxHeight * 0.42f).coerceIn(200.dp, 360.dp)
+                val contentHeight = maxHeight - if (playingFlow != null) 56.dp else 0.dp
+                val isCompactScreen = contentHeight < 660.dp
+                val coverSize = (contentHeight * 0.42f).coerceIn(200.dp, 360.dp)
 
                 Column(
                     modifier = if (isCompactScreen) {
@@ -570,6 +603,8 @@ fun FullPlayerSheet(
                         onOpenMenu = onOpenMenu,
                         context = context
                     )
+
+                    FlowRow()
 
                     Crossfade(targetState = showLyrics, label = "portLyricsCrossfade") { lyricsVisible ->
                         if (lyricsVisible) {

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
+import com.asedwa.kawaiideezer.PlasmaWaveApp
 import uniffi.plasmawave_core.DeezerGwTransport
 import uniffi.plasmawave_core.FfiDeezerUser
 import uniffi.plasmawave_core.FfiException
@@ -42,6 +43,9 @@ internal val EXACT_DEEZER_FORMATS = setOf("FLAC", "MP3_320", "MP3_128")
 
 internal fun selectResolveFormat(lockedFormat: String?, currentQuality: StreamingQuality): String? =
     lockedFormat?.takeIf { it in EXACT_DEEZER_FORMATS } ?: currentQuality.format
+
+/** Id of the plain Flow in the Rust core's variety list. */
+internal const val FLOW_MIX_ID = "mix"
 
 internal fun deezerStreamCacheKey(trackId: String, quality: StreamingQuality): String =
     "deezer:${trackId.removePrefix("deezer:")}:${quality.name}"
@@ -153,6 +157,16 @@ class DeezerSession private constructor(context: Context) {
             }
         }
 
+        override fun graphql(bodyJson: String): String {
+            try {
+                return activeGateway().graphql(bodyJson)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw FfiException.OperationFailed(reason = "Deezer isteği başarısız oldu")
+            }
+        }
+
         override fun userId(): String {
             if (gateway == null && !hasSavedSession) throw FfiException.NotAuthenticated()
             try {
@@ -257,6 +271,9 @@ class DeezerSession private constructor(context: Context) {
     fun renamePlaylist(id: String, title: String) = activeGateway().renamePlaylist(id.removePrefix("deezer:"), title)
     fun trackMix(trackId: String): List<FfiTrack> = tracks(activeGateway().trackMix(trackId.removePrefix("deezer:")))
     fun flow(): List<FfiTrack> = tracks(activeGateway().flow())
+    /** One fresh batch of a Flow variety; the plain Flow keeps its own gateway call. */
+    fun flowTracks(varietyId: String): List<FfiTrack> =
+        if (varietyId == FLOW_MIX_ID) flow() else PlasmaWaveApp.core.fetchFlowTracks(varietyId, gwTransport())
     fun favoriteTrackEntries(): List<PlaylistTrackEntry> =
         objects(activeGateway().favorites()).mapIndexedNotNull { index, json ->
             track(json)?.let {
