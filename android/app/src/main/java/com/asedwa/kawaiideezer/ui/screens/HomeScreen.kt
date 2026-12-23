@@ -108,7 +108,6 @@ import com.asedwa.kawaiideezer.ui.components.HomeFeedType
 import com.asedwa.kawaiideezer.ui.components.HomeWidgetType
 import com.asedwa.kawaiideezer.ui.components.ListeningStatsDialog
 import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropEnabled
-import com.asedwa.kawaiideezer.ui.components.LocalAmbientScrollPause
 import com.asedwa.kawaiideezer.ui.components.TrackListItem
 import com.asedwa.kawaiideezer.ui.components.defaultTitleForHomeKind
 import com.asedwa.kawaiideezer.ui.components.homeEditHoldTrigger
@@ -413,20 +412,6 @@ fun HomeScreen(
         }
     }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-
-    // Freeze the 30 FPS ambient backdrop while the list is flinging so RenderThread/GPU budget
-    // goes entirely to LazyColumn scrolling; the backdrop resumes seamlessly when scroll stops.
-    val ambientScrollPause = LocalAmbientScrollPause.current
-    if (ambientScrollPause != null && ambientBackdrop) {
-        LaunchedEffect(listState, ambientScrollPause) {
-            snapshotFlow { listState.isScrollInProgress }
-                .distinctUntilChanged()
-                .collect { ambientScrollPause.isScrolling = it }
-        }
-        DisposableEffect(ambientScrollPause) {
-            onDispose { ambientScrollPause.isScrolling = false }
-        }
-    }
 
     val quickCardStyle by viewModel.quickCardStyle.collectAsState()
     val quickCardScale by viewModel.quickCardScale.collectAsState()

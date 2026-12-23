@@ -4,6 +4,7 @@
 //! and never execute arbitrary code. Themes are validated against a schema
 //! version and fallback cleanly to Breeze Dark if invalid.
 
+mod ambient;
 mod artwork_color;
 mod flow_wheel;
 mod generator;
@@ -11,6 +12,11 @@ mod harmony;
 mod manifest;
 mod registry;
 
+pub use ambient::{
+    ambient_palette, ambient_scene, AmbientCloudLayer, AmbientDotGrid, AmbientMeteor,
+    AmbientPalette, AmbientRays, AmbientScene, AmbientShape, AmbientSprite, AmbientStaff,
+    AmbientTone, AMBIENT_WRAP_MARGIN,
+};
 pub use artwork_color::{
     argb_to_hsl, argb_to_oklch, blend_argb, extract_artwork_colors, hsl_to_argb, hue_distance,
     lerp_clamped, oklch_to_argb, ArtworkColors, Oklch, FALLBACK_ARTWORK_COLORS,
