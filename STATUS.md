@@ -27,6 +27,7 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-23 — Turning the phone sideways no longer crashes (`Key Ana sayfa was used multiple times`): portrait and landscape share one Scaffold in `MainActivity`, so the tab content is no longer built twice and keeps its scroll position. `DownloadPersistenceTest` looks for the renamed work queue again (`android: ekran döndürünce oluşan çökme düzeltildi`).
 - 2026-12-23 — Flow varieties (moods and genres): three pickers (Çark, Alt sayfa, Kart üstünde) chosen in settings, opened from the home card, quick access, library and player; a playing variety refills itself when five tracks remain. Kotlin keeps the token exchange and HTTP (`DeezerPipe`) next to the existing session code, plus Compose UI. Deezer's Pipe API is unofficial (`android: Flow çeşitleri ve üç seçici eklendi`).
 - 2026-12-08 — Version 1.1.3.
 - 2026-12-08 — Device scan no longer deletes rows of downloads that older builds indexed as device music when a favorite or playlist points at them (the delete cascaded into favorites/playlists); those stay in the device list, unreferenced ones are deleted. New `LibraryRepository::is_track_referenced` (`rust: favori ve listedeki indirmeler cihaz taramasında silinmiyor`).

@@ -398,8 +398,8 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
+                        Row(modifier = Modifier.fillMaxSize()) {
                         if (isLandscape) {
-                            Row(modifier = Modifier.fillMaxSize()) {
                             NavigationRail(
                                 containerColor = if (colors.legacyUiMode) colors.card else MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.fillMaxHeight()
@@ -425,22 +425,12 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    contentArea(0.dp)
-                                }
-                                AnimatedVisibility(
-                                    visible = hasCurrentEntry,
-                                    enter = slideInVertically(initialOffsetY = { it }),
-                                    exit = slideOutVertically(targetOffsetY = { it })
-                                ) {
-                                    LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() })
-                                }
-                            }
                         }
-                    } else {
+                        // One Scaffold for both orientations: a second content host would claim the
+                        // saved tab state while the first one still holds it, which crashes.
                         Scaffold(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentWindowInsets = if (isLandscape) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
                             containerColor = if (ambientBackgroundEnabled) Color.Transparent else MaterialTheme.colorScheme.background,
                             contentColor = MaterialTheme.colorScheme.onBackground,
                             bottomBar = {
@@ -453,7 +443,15 @@ class MainActivity : ComponentActivity() {
                                 )
                                 val floatingMiniPlayer: (@Composable () -> Unit)? =
                                     if (hasCurrentEntry) ({ LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() }, embedded = true) }) else null
-                                when (navBarStyle) {
+                                // The rail replaces the tabs in landscape; only the mini player stays below.
+                                when (if (isLandscape) null else navBarStyle) {
+                                    null -> AnimatedVisibility(
+                                        visible = hasCurrentEntry,
+                                        enter = slideInVertically(initialOffsetY = { it }),
+                                        exit = slideOutVertically(targetOffsetY = { it })
+                                    ) {
+                                        LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() })
+                                    }
                                     NavBarStyle.DOCK -> DockBottomBar(
                                         destinations = tabs.map(::destination),
                                         miniPlayer = floatingMiniPlayer
@@ -518,7 +516,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         ) { padding ->
-                            val isClassic = navBarStyle == NavBarStyle.CLASSIC
+                            val barTakesSpace = isLandscape || navBarStyle == NavBarStyle.CLASSIC
                             val layoutDirection = LocalLayoutDirection.current
                             // Single Box across both Classic and Floating styles so toggling
                             // navBarStyle never destroys/recreates ScreenTransitionHost or sub-screen state.
@@ -527,11 +525,11 @@ class MainActivity : ComponentActivity() {
                                     start = padding.calculateStartPadding(layoutDirection),
                                     top = 0.dp,
                                     end = padding.calculateEndPadding(layoutDirection),
-                                    bottom = if (isClassic) padding.calculateBottomPadding() else 0.dp
+                                    bottom = if (barTakesSpace) padding.calculateBottomPadding() else 0.dp
                                 )
                             ) {
                                 CompositionLocalProvider(
-                                    LocalBottomBarPadding provides if (isClassic) 0.dp else padding.calculateBottomPadding()
+                                    LocalBottomBarPadding provides if (barTakesSpace) 0.dp else padding.calculateBottomPadding()
                                 ) {
                                     contentArea(padding.calculateTopPadding())
                                 }
