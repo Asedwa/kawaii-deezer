@@ -27,6 +27,9 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-24 — Version 1.3.1.
+- 2026-12-24 — Two crashes fixed: the media session no longer throws when ExoPlayer still reports loading after going idle or ending, and scrolling screenshots are disabled because Compose 1.7 crashes when the screen changes during one (`Oynatma sonunda ve uzun ekran görüntüsünde oluşan çökmeler düzeltildi`).
+- 2026-12-24 — A track downloaded in several qualities now plays its best copy from every list, and the quality label follows the file that is playing, also after automatic transitions. The ranking lives in `core-downloads` (`İndirilen şarkılarda en iyi kopya seçiliyor ve kalite etiketi düzeltildi`).
 - 2026-12-23 — Version 1.3.0.
 - 2026-12-23 — Large Deezer playlists open complete and in the right order: the disk cache kept only the first 300 tracks (400 in `core-storage`), so the rest appeared after the network refresh. Cache writes no longer hold the lock the UI thread takes when a playlist opens (`Büyük çalma listeleri önbellekten eksiksiz ve doğru sırayla açılıyor`).
 - 2026-12-23 — Eight shaped live backgrounds (`core-themes/src/ambient.rs`, `AmbientSceneRenderer.kt`), 20 in total.
