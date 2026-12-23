@@ -27,6 +27,8 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-23 — Version 1.3.0.
+- 2026-12-23 — Large Deezer playlists open complete and in the right order: the disk cache kept only the first 300 tracks (400 in `core-storage`), so the rest appeared after the network refresh. Cache writes no longer hold the lock the UI thread takes when a playlist opens (`Büyük çalma listeleri önbellekten eksiksiz ve doğru sırayla açılıyor`).
 - 2026-12-23 — Eight shaped live backgrounds (`core-themes/src/ambient.rs`, `AmbientSceneRenderer.kt`), 20 in total.
 - 2026-12-23 — Flow picker: the wheel (Çark) is the default style; a style already saved in settings is kept.
 - 2026-12-23 — Version 1.2.3.
