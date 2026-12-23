@@ -422,7 +422,7 @@ private fun PlaylistDownloadCard(
     val failedCount = remember(group.tasks) { group.tasks.count { it.state == "failed" } }
     val runningTask = remember(group.tasks) { group.tasks.firstOrNull { it.state == "running" } }
     val qualityLabel = remember(group.tasks) {
-        group.tasks.map { it.quality }.distinct().joinToString("/") { it.shortLabel() }
+        group.tasks.map { it.fileQuality }.distinct().joinToString("/") { it.shortLabel() }
     }
     val sizeSuffix = if (sizeBytes > 0L) " • ${formatStorageSizeTr(sizeBytes)}" else ""
 
@@ -551,7 +551,7 @@ private fun DownloadCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(task.track.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${task.track.artist} • ${task.quality.label}", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${task.track.artist} • ${task.fileQuality.label}", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val status = when (task.state) {
                         "queued" -> task.error ?: "Sırada • $queuePosition"
                         "running" -> "İndiriliyor • %${task.progress}"

@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import uniffi.plasmawave_core.FfiDownloadFormat
 import uniffi.plasmawave_core.FfiTrack
 import java.io.File
 import java.util.UUID
@@ -19,15 +20,33 @@ import java.util.concurrent.TimeUnit
 enum class DownloadQuality(val label: String, val format: String, val extension: String, val mime: String) {
     MP3_320("MP3 • 320 kbps", "MP3_320", "mp3", "audio/mpeg"),
     MP3_128("MP3 • 128 kbps", "MP3_128", "mp3", "audio/mpeg"),
-    FLAC("FLAC • Kayıpsız", "FLAC", "flac", "audio/flac")
+    FLAC("FLAC • Kayıpsız", "FLAC", "flac", "audio/flac");
+
+    internal fun toFfi(): FfiDownloadFormat = when (this) {
+        MP3_320 -> FfiDownloadFormat.MP3_KBPS320
+        MP3_128 -> FfiDownloadFormat.MP3_KBPS128
+        FLAC -> FfiDownloadFormat.FLAC
+    }
+
+    internal companion object {
+        fun fromFfi(format: FfiDownloadFormat): DownloadQuality = when (format) {
+            FfiDownloadFormat.MP3_KBPS320 -> MP3_320
+            FfiDownloadFormat.MP3_KBPS128 -> MP3_128
+            FfiDownloadFormat.FLAC -> FLAC
+        }
+    }
 }
 
 data class SavedDownload(
     val id: String, val track: FfiTrack, val quality: DownloadQuality,
     val state: String = "queued", val progress: Int = 0, val uri: String? = null,
     val error: String? = null, val partialUri: String? = null, val attempts: Int = 0,
-    val playlistId: String? = null, val playlistName: String? = null
-)
+    val playlistId: String? = null, val playlistName: String? = null,
+    /** Quality of the saved file when it differs from the requested [quality]. */
+    val actualQuality: DownloadQuality? = null
+) {
+    val fileQuality: DownloadQuality get() = actualQuality ?: quality
+}
 
 data class EnqueueResult(val added: Int, val skipped: Int)
 
@@ -146,7 +165,8 @@ class Downloads private constructor(private val context: Context) {
             tracks.mapNotNull { track ->
                 val cleanId = DownloadStorage.normalizeTrackId(track.id)
                 if (cleanId.isBlank() || !existingInThisPlaylist.add(cleanId)) return@mapNotNull null
-                val existingUri = findCompletedTrack(track.id, quality)?.uri
+                val existing = findCompletedTrack(track.id, quality)
+                val existingUri = existing?.uri
                     ?: DownloadStorage.findExistingTrack(context, cleanId, quality)?.toString()
                     ?: return@mapNotNull null
                 SavedDownload(
@@ -157,7 +177,8 @@ class Downloads private constructor(private val context: Context) {
                     progress = 100,
                     uri = existingUri,
                     playlistId = cleanPlaylistId,
-                    playlistName = cleanPlaylistName
+                    playlistName = cleanPlaylistName,
+                    actualQuality = existing?.actualQuality
                 )
             }
         } else {
@@ -206,25 +227,17 @@ class Downloads private constructor(private val context: Context) {
     }
 
     @Synchronized fun find(id: String): SavedDownload? = _items.value.firstOrNull { it.id == id }
+    /** The best readable copy of a track, whichever playlist it was downloaded from. */
     fun findCompletedTrack(trackId: String, quality: DownloadQuality? = null): SavedDownload? {
         val cleanId = DownloadStorage.normalizeTrackId(trackId)
         if (cleanId.isBlank()) return null
-        val match = _items.value.firstOrNull {
+        val copies = _items.value.filter {
             it.state == "completed" &&
                 !it.uri.isNullOrBlank() &&
                 (quality == null || it.quality == quality) &&
                 DownloadStorage.normalizeTrackId(it.track.id) == cleanId
-        } ?: return null
-        val uriStr = match.uri ?: return null
-        val exists = runCatching {
-            val parsed = Uri.parse(uriStr)
-            if (parsed.scheme == "file") {
-                parsed.path?.let { File(it).isFile } == true
-            } else {
-                context.contentResolver.openAssetFileDescriptor(parsed, "r")?.use { true } ?: false
-            }
-        }.getOrDefault(false)
-        return if (exists) match else null
+        }
+        return DownloadStorage.bestReadableCopy(context, copies)
     }
     @Synchronized fun firstPending(): SavedDownload? = _items.value.firstOrNull { it.state == "running" || it.state == "queued" }
     @Synchronized fun nextPending(excludeId: String): SavedDownload? =
@@ -246,10 +259,12 @@ class Downloads private constructor(private val context: Context) {
         _items.value = _items.value.map { if (it.id == id && it.state == "running") it.copy(progress = progress) else it }
     }
 
-    @Synchronized fun complete(id: String, uri: String): Boolean {
+    /** [fileQuality] is the quality actually saved, which a fallback can make lower than requested. */
+    @Synchronized fun complete(id: String, uri: String, fileQuality: DownloadQuality): Boolean {
         val item = find(id) ?: return false
         if (item.state == "cancelled") return false
-        update(id) { it.copy(state = "completed", progress = 100, uri = uri, partialUri = null, error = null) }
+        update(id) { it.copy(state = "completed", progress = 100, uri = uri, partialUri = null, error = null,
+            actualQuality = fileQuality.takeIf { saved -> saved != it.quality }) }
         return true
     }
 

@@ -1809,7 +1809,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         completedCount = completed.size,
                         activeCount = tasks.count { it.state == "queued" || it.state == "running" },
                         sizeBytes = bytes,
-                        qualities = tasks.map { it.quality }.toSet(),
+                        qualities = tasks.map { it.fileQuality }.toSet(),
                         taskIds = tasks.map { it.id }
                     )
                 }

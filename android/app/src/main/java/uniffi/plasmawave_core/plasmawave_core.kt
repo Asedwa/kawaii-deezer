@@ -1110,6 +1110,8 @@ internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1504,6 +1506,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_generate_random_custom_theme(`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_rank_downloaded_copies(`copies`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_upscale_artwork_url(`url`: RustBuffer.ByValue,`size`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_plasmawave_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1635,6 +1639,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_func_extract_artwork_colors(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_generate_random_custom_theme(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_rank_downloaded_copies(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_upscale_artwork_url(
     ): Short
@@ -2030,6 +2036,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_generate_random_custom_theme() != 8633.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_rank_downloaded_copies() != 20458.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_upscale_artwork_url() != 2384.toShort()) {
@@ -6674,6 +6683,42 @@ public object FfiConverterTypeFfiDownloadTask: FfiConverterRustBuffer<FfiDownloa
 
 
 
+data class FfiDownloadedCopy (
+    var `recorded`: FfiDownloadFormat, 
+    var `mimeType`: kotlin.String?, 
+    var `uri`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDownloadedCopy: FfiConverterRustBuffer<FfiDownloadedCopy> {
+    override fun read(buf: ByteBuffer): FfiDownloadedCopy {
+        return FfiDownloadedCopy(
+            FfiConverterTypeFfiDownloadFormat.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDownloadedCopy) = (
+            FfiConverterTypeFfiDownloadFormat.allocationSize(value.`recorded`) +
+            FfiConverterOptionalString.allocationSize(value.`mimeType`) +
+            FfiConverterString.allocationSize(value.`uri`)
+    )
+
+    override fun write(value: FfiDownloadedCopy, buf: ByteBuffer) {
+            FfiConverterTypeFfiDownloadFormat.write(value.`recorded`, buf)
+            FfiConverterOptionalString.write(value.`mimeType`, buf)
+            FfiConverterString.write(value.`uri`, buf)
+    }
+}
+
+
+
 /**
  * Colors extracted from an artwork bitmap (opaque ARGB).
  */
@@ -7995,6 +8040,41 @@ public object FfiConverterTypeFfiRandomCustomTheme: FfiConverterRustBuffer<FfiRa
 
 
 
+data class FfiRankedCopy (
+    /**
+     * Position in the list passed to `rank_downloaded_copies`.
+     */
+    var `index`: kotlin.UInt, 
+    var `format`: FfiDownloadFormat
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRankedCopy: FfiConverterRustBuffer<FfiRankedCopy> {
+    override fun read(buf: ByteBuffer): FfiRankedCopy {
+        return FfiRankedCopy(
+            FfiConverterUInt.read(buf),
+            FfiConverterTypeFfiDownloadFormat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiRankedCopy) = (
+            FfiConverterUInt.allocationSize(value.`index`) +
+            FfiConverterTypeFfiDownloadFormat.allocationSize(value.`format`)
+    )
+
+    override fun write(value: FfiRankedCopy, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`index`, buf)
+            FfiConverterTypeFfiDownloadFormat.write(value.`format`, buf)
+    }
+}
+
+
+
 data class FfiRecentPlaylist (
     var `playlistId`: kotlin.String, 
     var `name`: kotlin.String, 
@@ -8563,6 +8643,37 @@ public object FfiConverterTypeFfiAdvanceReason: FfiConverterRustBuffer<FfiAdvanc
     override fun allocationSize(value: FfiAdvanceReason) = 4UL
 
     override fun write(value: FfiAdvanceReason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiDownloadFormat {
+    
+    MP3_KBPS128,
+    MP3_KBPS320,
+    FLAC;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDownloadFormat: FfiConverterRustBuffer<FfiDownloadFormat> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiDownloadFormat.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiDownloadFormat) = 4UL
+
+    override fun write(value: FfiDownloadFormat, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -10228,6 +10339,34 @@ public object FfiConverterSequenceTypeFfiDownloadTask: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiDownloadedCopy: FfiConverterRustBuffer<List<FfiDownloadedCopy>> {
+    override fun read(buf: ByteBuffer): List<FfiDownloadedCopy> {
+        val len = buf.getInt()
+        return List<FfiDownloadedCopy>(len) {
+            FfiConverterTypeFfiDownloadedCopy.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiDownloadedCopy>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiDownloadedCopy.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiDownloadedCopy>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiDownloadedCopy.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiHomeWidgetCatalogEntry: FfiConverterRustBuffer<List<FfiHomeWidgetCatalogEntry>> {
     override fun read(buf: ByteBuffer): List<FfiHomeWidgetCatalogEntry> {
         val len = buf.getInt()
@@ -10648,6 +10787,34 @@ public object FfiConverterSequenceTypeFfiQuickArtistItem: FfiConverterRustBuffer
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiRankedCopy: FfiConverterRustBuffer<List<FfiRankedCopy>> {
+    override fun read(buf: ByteBuffer): List<FfiRankedCopy> {
+        val len = buf.getInt()
+        return List<FfiRankedCopy>(len) {
+            FfiConverterTypeFfiRankedCopy.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiRankedCopy>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiRankedCopy.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiRankedCopy>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiRankedCopy.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiRecentPlaylist: FfiConverterRustBuffer<List<FfiRecentPlaylist>> {
     override fun read(buf: ByteBuffer): List<FfiRecentPlaylist> {
         val len = buf.getInt()
@@ -10952,6 +11119,18 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_generate_random_custom_theme(
         FfiConverterTypeFfiThemeAppearance.lower(`appearance`),FfiConverterOptionalTypeFfiThemeHarmony.lower(`harmony`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Orders copies of one track best first, with each file's actual format.
+         */ fun `rankDownloadedCopies`(`copies`: List<FfiDownloadedCopy>): List<FfiRankedCopy> {
+            return FfiConverterSequenceTypeFfiRankedCopy.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_rank_downloaded_copies(
+        FfiConverterSequenceTypeFfiDownloadedCopy.lower(`copies`),_status)
 }
     )
     }

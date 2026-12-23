@@ -9,6 +9,7 @@
 mod manager;
 mod memory;
 mod model;
+mod quality;
 
 pub use manager::{DownloadListener, DownloadManager, ManagerConfig};
 pub use memory::MemoryDownloadRepository;
@@ -16,3 +17,4 @@ pub use model::{
     sanitize_file_name, user_supplied_download, DownloadRepository, DownloadState, DownloadTask,
     NewDownload,
 };
+pub use quality::{rank_downloaded_copies, DownloadFormat, DownloadedCopy};

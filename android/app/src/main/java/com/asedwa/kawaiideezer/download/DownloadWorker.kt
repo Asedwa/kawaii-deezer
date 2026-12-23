@@ -119,14 +119,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         DownloadStorage.normalizeTrackId(it.track.id) == cleanId
                 }
                 if (existingRecord?.uri != null) {
-                    downloads.complete(taskId, existingRecord.uri)
+                    downloads.complete(taskId, existingRecord.uri, existingRecord.fileQuality)
                     continue
                 }
 
                 // Fast-skip 2: Already on disk in Music/PlasmaWave or in MediaStore at matching quality
                 val existingDiskUri = DownloadStorage.findExistingTrack(applicationContext, cleanId, task.quality)
                 if (existingDiskUri != null) {
-                    downloads.complete(taskId, existingDiskUri.toString())
+                    downloads.complete(taskId, existingDiskUri.toString(), task.quality)
                     continue
                 }
 
@@ -221,8 +221,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     if (downloads.isCancelled(taskId)) throw UserCancelled()
                     if (!downloadNetworkAllowed()) throw NetworkBlocked()
                     if (written == 0L || (length > 0 && written != length)) throw IOException("Eksik ses dosyası")
-                    publish(partial, task)
-                    if (!downloads.complete(taskId, partial.toString())) throw UserCancelled()
+                    publish(partial, effectiveQuality)
+                    if (!downloads.complete(taskId, partial.toString(), effectiveQuality)) throw UserCancelled()
                     partial = null
                 } catch (e: CancellationException) {
                     downloads.update(taskId) { if (it.state == "cancelled") it.copy(partialUri = null)
@@ -335,12 +335,12 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return Uri.fromFile(file)
     }
 
-    private fun publish(uri: Uri, task: SavedDownload) {
+    private fun publish(uri: Uri, quality: DownloadQuality) {
         if (Build.VERSION.SDK_INT >= 29) {
             val count = applicationContext.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
             if (count != 1) throw IOException("Dosya kaydedilemedi")
         } else {
-            MediaScannerConnection.scanFile(applicationContext, arrayOf(uri.path), arrayOf(task.quality.mime), null)
+            MediaScannerConnection.scanFile(applicationContext, arrayOf(uri.path), arrayOf(quality.mime), null)
         }
     }
 

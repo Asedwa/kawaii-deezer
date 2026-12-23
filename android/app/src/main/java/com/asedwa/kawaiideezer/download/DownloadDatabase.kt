@@ -22,8 +22,22 @@ internal class DownloadDatabase(context: Context) : SQLiteOpenHelper(context, "d
             track TEXT NOT NULL, quality TEXT NOT NULL, state TEXT NOT NULL,
             progress INTEGER NOT NULL DEFAULT 0, uri TEXT, error TEXT, partial TEXT,
             attempts INTEGER NOT NULL DEFAULT 0,
-            playlist_id TEXT, playlist_name TEXT
+            playlist_id TEXT, playlist_name TEXT, actual_quality TEXT
         )""")
+    }
+
+    /**
+     * Adds the nullable actual_quality column without raising the schema version, so builds that
+     * predate the column can still open the same database.
+     */
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        if (db.isReadOnly) return
+        val hasColumn = db.rawQuery("PRAGMA table_info(downloads)", null).use { cursor ->
+            val name = cursor.getColumnIndexOrThrow("name")
+            generateSequence { if (cursor.moveToNext()) cursor.getString(name) else null }.any { it == "actual_quality" }
+        }
+        if (!hasColumn) db.execSQL("ALTER TABLE downloads ADD COLUMN actual_quality TEXT")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
@@ -53,7 +67,7 @@ internal class DownloadDatabase(context: Context) : SQLiteOpenHelper(context, "d
         val output = mutableListOf<SavedDownload>()
         readableDatabase.query(
             "downloads",
-            arrayOf("id", "track", "quality", "state", "progress", "uri", "error", "partial", "attempts", "playlist_id", "playlist_name"),
+            arrayOf("id", "track", "quality", "state", "progress", "uri", "error", "partial", "attempts", "playlist_id", "playlist_name", "actual_quality"),
             null, null, null, null, "position ASC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -70,7 +84,8 @@ internal class DownloadDatabase(context: Context) : SQLiteOpenHelper(context, "d
                             partialUri = cursor.getString(7),
                             attempts = cursor.getInt(8),
                             playlistId = cursor.getString(9),
-                            playlistName = cursor.getString(10)
+                            playlistName = cursor.getString(10),
+                            actualQuality = cursor.getString(11)?.let(DownloadQuality::valueOf)
                         )
                     )
                 }
@@ -117,5 +132,6 @@ internal class DownloadDatabase(context: Context) : SQLiteOpenHelper(context, "d
         put("attempts", item.attempts)
         put("playlist_id", item.playlistId)
         put("playlist_name", item.playlistName)
+        put("actual_quality", item.actualQuality?.name)
     }
 }

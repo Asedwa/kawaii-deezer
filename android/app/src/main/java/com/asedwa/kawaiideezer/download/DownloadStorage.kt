@@ -8,9 +8,11 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
+import uniffi.plasmawave_core.FfiDownloadedCopy
 import uniffi.plasmawave_core.FfiLocalMediaSource
 import uniffi.plasmawave_core.FfiTrack
 import uniffi.plasmawave_core.classifyLocalMedia
+import uniffi.plasmawave_core.rankDownloadedCopies
 
 object DownloadStorage {
 
@@ -30,6 +32,33 @@ object DownloadStorage {
 
     fun normalizeTrackId(id: String): String =
         id.removePrefix("deezer:").removePrefix("local:download-").trim()
+
+    private fun isReadable(context: Context, uriStr: String): Boolean = runCatching {
+        val uri = Uri.parse(uriStr)
+        if (uri.scheme == "file") {
+            uri.path?.let { File(it).isFile } == true
+        } else {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+        }
+    }.getOrDefault(false)
+
+    /**
+     * The best copy in [copies] whose file still exists, with [SavedDownload.actualQuality] set
+     * from the file. All entries must be the same track; the ranking rule lives in Rust.
+     */
+    fun bestReadableCopy(context: Context, copies: List<SavedDownload>): SavedDownload? {
+        if (copies.isEmpty()) return null
+        val ranked = rankDownloadedCopies(copies.map { copy ->
+            val uri = copy.uri.orEmpty()
+            val mimeType = runCatching { context.contentResolver.getType(Uri.parse(uri)) }.getOrNull()
+            FfiDownloadedCopy(copy.fileQuality.toFfi(), mimeType, uri)
+        })
+        return ranked.firstNotNullOfOrNull { choice ->
+            copies.getOrNull(choice.index.toInt())
+                ?.takeIf { copy -> copy.uri?.let { isReadable(context, it) } == true }
+                ?.copy(actualQuality = DownloadQuality.fromFfi(choice.format))
+        }
+    }
 
     private fun matchesQualityExtension(fileName: String, quality: DownloadQuality?): Boolean {
         if (quality == null) return true
@@ -187,12 +216,20 @@ object DownloadStorage {
         val seenUris = mutableSetOf<String>()
 
         // 1. Completed items from Downloads DB (newest first)
-        savedDownloads
-            .filter { it.state == "completed" }
+        val completed = savedDownloads.filter { it.state == "completed" }
+        val copiesById = completed.filter { !it.uri.isNullOrBlank() }.groupBy { normalizeTrackId(it.track.id) }
+        completed
             .asReversed()
             .forEach { item ->
                 val cleanId = normalizeTrackId(item.track.id)
-                val resolvedUri = item.uri?.takeIf { it.isNotBlank() }
+                val copies = copiesById[cleanId].orEmpty()
+                val bestCopyUri = if (cleanId.isNotBlank() && cleanId !in seenCleanIds && copies.size > 1) {
+                    bestReadableCopy(context, copies)?.uri
+                } else {
+                    null
+                }
+                val resolvedUri = bestCopyUri
+                    ?: item.uri?.takeIf { it.isNotBlank() }
                     ?: findExistingTrack(context, cleanId)?.toString()
                 if (resolvedUri != null) {
                     val key = cleanId.ifBlank { item.id }

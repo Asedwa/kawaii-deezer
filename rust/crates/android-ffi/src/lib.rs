@@ -44,6 +44,7 @@ uniffi::setup_scaffolding!();
 const SAVED_ALBUMS_OWNER_KEY: &str = "deezer.saved_albums_owner";
 
 mod catalog;
+mod download_quality;
 mod jam_relay;
 pub use jam_relay::{JamRelayChannel, JamRelayCipher};
 

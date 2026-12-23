@@ -240,6 +240,10 @@ class PlaybackManager private constructor(private val context: Context) {
     @Volatile private var activePrefetchWriter: CacheWriter? = null
     @Volatile private var intentGeneration = 0L
     private var currentAudioFormat: Format? = null
+    /** Source of the playing item; a saved file must not take its label from streaming state. */
+    private var currentSource: PreparedMediaItem? = null
+    /** Source queued in the player behind the current item, for gapless transitions. */
+    private var queuedNextSource: PreparedMediaItem? = null
     private var lastKnownTrackId: String? = null
     private var lastKnownPositionMs: Long = 0L
     private var errorRetryTrackId: String? = null
@@ -432,13 +436,18 @@ class PlaybackManager private constructor(private val context: Context) {
                         errorRetryTrackId = next.track.id
                         errorRetryCount = 0
                         currentAudioFormat = null
+                        val source = queuedNextSource?.takeIf { it.mediaItem.mediaId == next.track.id }
+                        currentSource = source
+                        queuedNextSource = null
                         val label = computeInitialQualityLabel(
                             entry = next,
-                            offlinePath = null,
-                            downloadedFormat = null,
+                            offlinePath = source?.offlinePath,
+                            downloadedFormat = source?.downloadedFormat,
                             streamingQuality = streamingQuality
                         )
                         _uiState.value = _uiState.value.copy(currentEntry = next, audioQualityLabel = label)
+                        // onTracksChanged already fired for this item, before the entry was updated.
+                        updateQualityFromTracks(player.currentTracks)
                         _progress.value = PlaybackProgress(0L, next.track.durationMs.toLong())
                         syncNextExoPlayerItem(snapshot, generation)
                         scheduleLookaheadPrefetch(snapshot, intentGeneration)
@@ -1112,7 +1121,9 @@ class PlaybackManager private constructor(private val context: Context) {
         val offlinePath: String?,
         val downloadedFormat: String?,
         val streamingQuality: StreamingQuality
-    )
+    ) {
+        val isSavedFile: Boolean get() = offlinePath != null || downloadedFormat != null
+    }
 
     private fun buildPreparedMediaItem(track: FfiTrack): PreparedMediaItem? {
         val deezerSession = DeezerSession.get(context)
@@ -1155,7 +1166,7 @@ class PlaybackManager private constructor(private val context: Context) {
         return PreparedMediaItem(
             mediaItem = mediaItemBuilder.build(),
             offlinePath = offlinePath,
-            downloadedFormat = completedDownload?.quality?.format,
+            downloadedFormat = completedDownload?.fileQuality?.format,
             streamingQuality = streamingQuality
         )
     }
@@ -1187,6 +1198,7 @@ class PlaybackManager private constructor(private val context: Context) {
             } ?: return@launch
             if (playbackPlayer !== player || playbackGeneration != expectedGeneration) return@launch
             if (_uiState.value.repeatMode == FfiRepeatMode.ONE || _sleepTimerState.value is SleepTimerState.EndOfTrack) return@launch
+            queuedNextSource = prepared
             val curIdx = player.currentMediaItemIndex.coerceAtLeast(0)
             val nextIdx = curIdx + 1
             if (nextIdx < player.mediaItemCount) {
@@ -1253,6 +1265,8 @@ class PlaybackManager private constructor(private val context: Context) {
             player.prepare()
             if (playWhenPrepared) player.play()
             currentAudioFormat = null
+            currentSource = prepared
+            queuedNextSource = null
             val initialQualityLabel = computeInitialQualityLabel(
                 entry = entry,
                 offlinePath = prepared.offlinePath,
@@ -1272,7 +1286,7 @@ class PlaybackManager private constructor(private val context: Context) {
         val deezerSession = DeezerSession.get(context)
         scope.launch {
             deezerSession.lastResolvedMedia.collect { pair ->
-                if (pair != null) {
+                if (pair != null && currentSource?.isSavedFile != true) {
                     val (trackId, format) = pair
                     val curTrack = _uiState.value.currentEntry?.track
                     if (curTrack != null && curTrack.id.removePrefix("deezer:") == trackId) {
@@ -1294,7 +1308,9 @@ class PlaybackManager private constructor(private val context: Context) {
                 deezerSession.currentStreamingQuality()
             }.collect { quality ->
                 val curEntry = _uiState.value.currentEntry
-                if (curEntry != null && curEntry.track.provider == "deezer" && !curEntry.track.isPreview) {
+                if (curEntry != null && curEntry.track.provider == "deezer" && !curEntry.track.isPreview &&
+                    currentSource?.isSavedFile != true
+                ) {
                     val cleanId = curEntry.track.id.removePrefix("deezer:")
                     val resolved = deezerSession.getResolvedTrackFormat(cleanId)
                     if (resolved == null) {
@@ -1328,7 +1344,12 @@ class PlaybackManager private constructor(private val context: Context) {
             currentAudioFormat = foundFormat
             val curTrack = _uiState.value.currentEntry?.track ?: return
             val cleanId = curTrack.id.removePrefix("deezer:")
-            val deezerFormat = DeezerSession.get(context).getResolvedTrackFormat(cleanId)
+            val source = currentSource
+            val deezerFormat = if (source?.isSavedFile == true) {
+                source.downloadedFormat
+            } else {
+                DeezerSession.get(context).getResolvedTrackFormat(cleanId)
+            }
             val label = formatAudioQuality(
                 mimeType = foundFormat.sampleMimeType,
                 sampleRate = foundFormat.sampleRate,
