@@ -15,15 +15,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -48,7 +54,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -69,16 +78,19 @@ import com.asedwa.kawaiideezer.ui.FlowPickerState
 import kotlinx.coroutines.launch
 import uniffi.plasmawave_core.FfiFlowVariety
 import uniffi.plasmawave_core.FfiFlowVarietyKind
+import uniffi.plasmawave_core.flowWheelColors
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 internal const val FLOW_DISC_CAPACITY = 10
 
-// Flow's own colours: the wheel looks the same on every theme.
-private val MoodDisc = Color(0xFF5B3FA6)
-private val GenreDisc = Color(0xFFA3305F)
-private val WheelScrim = Color(0xEB0C0E0F)
+private const val SCRIM_ALPHA = 0.92f
+/** Degrees a disc turns while it travels one page. */
+private const val ROLL_PER_PAGE = 80f
+private val SidePanelWidth = 210.dp
 private val MaxItemWidth = 78.dp
 private val MinItemWidth = 48.dp
 private val ItemHeight = 58.dp
@@ -90,6 +102,17 @@ internal fun flowDiscs(varieties: List<FfiFlowVariety>): List<FlowDisc> =
     listOf(FfiFlowVarietyKind.MOOD, FfiFlowVarietyKind.GENRE).flatMap { kind ->
         varieties.filter { it.kind == kind }.chunked(FLOW_DISC_CAPACITY).map { FlowDisc(kind, it) }
     }
+
+/**
+ * How far an item has come out of the hub, from 0 (hidden) to 1 (in place), while its disc is
+ * [distance] pages away from the centre. Items follow each other around the disc.
+ */
+internal fun flowItemBloom(distance: Float, index: Int, count: Int): Float {
+    val delay = 0.8f * index / count.coerceAtLeast(1)
+    val progress = ((1f - abs(distance)) * 1.9f - delay).coerceIn(0f, 1f)
+    val left = 1f - progress
+    return 1f - left * left * left
+}
 
 /** Full-screen picker: varieties sit around a disc, the plain Flow in its centre. */
 @Composable
@@ -111,7 +134,10 @@ fun FlowWheelPicker(
         val pager = rememberPagerState(
             initialPage = discs.indexOfFirst { disc -> disc.varieties.any { it.id == selectedId } }.coerceAtLeast(0)
         ) { discs.size }
-        val entrance = remember { Animatable(if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f) }
+        val animated = remember { ValueAnimator.areAnimatorsEnabled() }
+        val entrance = remember { Animatable(if (animated) 0f else 1f) }
+        val accent = MaterialTheme.colorScheme.primary
+        val colors = remember(accent) { flowWheelColors(accent.toArgb().toUInt()) }
         LaunchedEffect(Unit) {
             entrance.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
         }
@@ -119,10 +145,11 @@ fun FlowWheelPicker(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(WheelScrim)
+                .background(Color(colors.scrimArgb.toInt()).copy(alpha = SCRIM_ALPHA))
                 // A plain tap handler: screen readers get the close button, not a page-sized one.
                 .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
-                .safeDrawingPadding()
+                // The sides stay open, so a disc slides off the screen instead of stopping at an inset.
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
         ) {
             val landscape = maxWidth > maxHeight
             val discSize = if (landscape) {
@@ -132,10 +159,10 @@ fun FlowWheelPicker(
             }
 
             @Composable
-            fun Disc(modifier: Modifier, sidePadding: Dp) = HorizontalPager(
+            fun Disc(modifier: Modifier, padding: PaddingValues, spacing: Dp = 8.dp) = HorizontalPager(
                 state = pager,
-                pageSpacing = 8.dp,
-                contentPadding = PaddingValues(horizontal = sidePadding),
+                pageSpacing = spacing,
+                contentPadding = padding,
                 verticalAlignment = Alignment.CenterVertically,
                 key = { "${discs[it].kind}$it" },
                 modifier = modifier.graphicsLayer {
@@ -146,22 +173,40 @@ fun FlowWheelPicker(
                 }
             ) { page ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    FlowDiscFace(discs[page], discSize, state, selectedId, onPick)
+                    val disc = discs[page]
+                    FlowDiscFace(
+                        disc = disc,
+                        color = Color((if (disc.kind == FfiFlowVarietyKind.GENRE) colors.genreArgb else colors.moodArgb).toInt()),
+                        size = discSize,
+                        // Read while drawing, so a swipe does not recompose the discs.
+                        distance = { if (animated) page - pager.currentPage - pager.currentPageOffsetFraction else 0f },
+                        state = state,
+                        selectedId = selectedId,
+                        onPick = onPick
+                    )
                 }
             }
 
             if (landscape) {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(
-                        Modifier.width(210.dp).padding(start = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FlowWheelTabs(discs, pager)
-                        FlowDiscDots(discs, pager)
-                        FlowListStatus(state, Color.White, onRetry)
-                        WheelCloseButton(onDismiss)
-                    }
-                    Disc(Modifier.weight(1f), sidePadding = 0.dp)
+                val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+                val direction = LocalLayoutDirection.current
+                val start = insets.calculateStartPadding(direction)
+                val end = insets.calculateEndPadding(direction)
+                val pageWidth = maxWidth - start - SidePanelWidth - end
+                Disc(
+                    Modifier.fillMaxSize(),
+                    PaddingValues(start = start + SidePanelWidth, end = end),
+                    // Far enough apart that a resting neighbour does not show behind the side panel.
+                    spacing = max(8.dp, start + SidePanelWidth + (discSize - pageWidth) / 2)
+                )
+                Column(
+                    Modifier.align(Alignment.CenterStart).padding(start = start).width(SidePanelWidth).padding(start = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FlowWheelTabs(discs, pager)
+                    FlowDiscDots(discs, pager)
+                    FlowListStatus(state, Color.White, onRetry)
+                    WheelCloseButton(onDismiss)
                 }
             } else {
                 Column(
@@ -172,7 +217,10 @@ fun FlowWheelPicker(
                     FlowWheelTabs(discs, pager)
                     Spacer(Modifier.height(16.dp))
                     // Leaves the edge of the next disc in sight.
-                    Disc(Modifier.fillMaxWidth(), sidePadding = (this@BoxWithConstraints.maxWidth - discSize) / 2)
+                    Disc(
+                        Modifier.fillMaxWidth(),
+                        PaddingValues(horizontal = (this@BoxWithConstraints.maxWidth - discSize) / 2)
+                    )
                     Spacer(Modifier.height(12.dp))
                     FlowDiscDots(discs, pager)
                     FlowListStatus(state, Color.White, onRetry)
@@ -268,13 +316,15 @@ private fun FlowDiscDots(discs: List<FlowDisc>, pager: PagerState) {
 @Composable
 private fun FlowDiscFace(
     disc: FlowDisc,
+    color: Color,
     size: Dp,
+    distance: () -> Float,
     state: FlowPickerState,
     selectedId: String,
     onPick: (FfiFlowVariety) -> Unit
 ) {
-    val color = if (disc.kind == FfiFlowVarietyKind.GENRE) GenreDisc else MoodDisc
-    val radius = size / 2 - ItemHeight / 2 - 12.dp
+    // Keeps the corners of an item inside the disc at every angle it rolls through.
+    val radius = size / 2 - hypot(MaxItemWidth.value / 2, ItemHeight.value / 2).dp
     // Neighbours at the top of the disc are the closest ones side by side.
     val itemWidth = if (disc.varieties.size < 5) MaxItemWidth else {
         (radius * sin(2 * PI / disc.varieties.size).toFloat()).coerceIn(MinItemWidth, MaxItemWidth)
@@ -289,7 +339,6 @@ private fun FlowDiscFace(
         contentAlignment = Alignment.Center
     ) {
         disc.varieties.forEachIndexed { index, variety ->
-            val angle = 2 * PI * index / disc.varieties.size
             FlowDiscButton(
                 variety = variety,
                 state = state,
@@ -298,7 +347,17 @@ private fun FlowDiscFace(
                 idleColor = Color.Transparent,
                 onPick = onPick,
                 modifier = Modifier
-                    .offset(x = radius * sin(angle).toFloat(), y = -radius * cos(angle).toFloat())
+                    .graphicsLayer {
+                        val away = distance()
+                        val bloom = flowItemBloom(away, index, disc.varieties.size)
+                        val angle = 2 * PI * index / disc.varieties.size + Math.toRadians((away * ROLL_PER_PAGE).toDouble())
+                        val reach = radius.toPx() * bloom
+                        translationX = reach * sin(angle).toFloat()
+                        translationY = -reach * cos(angle).toFloat()
+                        scaleX = 0.3f + 0.7f * bloom
+                        scaleY = scaleX
+                        alpha = bloom
+                    }
                     .size(itemWidth, ItemHeight)
             )
         }

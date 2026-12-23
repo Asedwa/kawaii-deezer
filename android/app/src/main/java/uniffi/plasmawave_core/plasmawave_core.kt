@@ -1135,6 +1135,8 @@ internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1545,6 +1547,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_extract_artwork_colors(`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`calmMode`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_flow_wheel_colors(`accentArgb`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_generate_random_custom_theme(`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_upscale_artwork_url(`url`: RustBuffer.ByValue,`size`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -1676,6 +1680,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_func_derive_custom_theme_surfaces(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_extract_artwork_colors(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_flow_wheel_colors(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_generate_random_custom_theme(
     ): Short
@@ -2090,6 +2096,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_extract_artwork_colors() != 44261.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_flow_wheel_colors() != 44781.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_generate_random_custom_theme() != 8633.toShort()) {
@@ -7098,6 +7107,45 @@ public object FfiConverterTypeFfiFlowVariety: FfiConverterRustBuffer<FfiFlowVari
 
 
 
+/**
+ * Opaque colours of the Flow wheel for the active theme.
+ */
+data class FfiFlowWheelColors (
+    var `moodArgb`: kotlin.UInt, 
+    var `genreArgb`: kotlin.UInt, 
+    var `scrimArgb`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowWheelColors: FfiConverterRustBuffer<FfiFlowWheelColors> {
+    override fun read(buf: ByteBuffer): FfiFlowWheelColors {
+        return FfiFlowWheelColors(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowWheelColors) = (
+            FfiConverterUInt.allocationSize(value.`moodArgb`) +
+            FfiConverterUInt.allocationSize(value.`genreArgb`) +
+            FfiConverterUInt.allocationSize(value.`scrimArgb`)
+    )
+
+    override fun write(value: FfiFlowWheelColors, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`moodArgb`, buf)
+            FfiConverterUInt.write(value.`genreArgb`, buf)
+            FfiConverterUInt.write(value.`scrimArgb`, buf)
+    }
+}
+
+
+
 data class FfiHomeWidgetCatalogEntry (
     var `kind`: kotlin.String, 
     var `category`: kotlin.String, 
@@ -11473,6 +11521,15 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_extract_artwork_colors(
         FfiConverterSequenceUInt.lower(`pixels`),FfiConverterUInt.lower(`width`),FfiConverterUInt.lower(`height`),FfiConverterBoolean.lower(`calmMode`),_status)
+}
+    )
+    }
+    
+ fun `flowWheelColors`(`accentArgb`: kotlin.UInt): FfiFlowWheelColors {
+            return FfiConverterTypeFfiFlowWheelColors.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_flow_wheel_colors(
+        FfiConverterUInt.lower(`accentArgb`),_status)
 }
     )
     }

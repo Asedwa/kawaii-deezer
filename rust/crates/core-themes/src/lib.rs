@@ -5,6 +5,7 @@
 //! version and fallback cleanly to Breeze Dark if invalid.
 
 mod artwork_color;
+mod flow_wheel;
 mod generator;
 mod harmony;
 mod manifest;
@@ -14,6 +15,7 @@ pub use artwork_color::{
     argb_to_hsl, argb_to_oklch, blend_argb, extract_artwork_colors, hsl_to_argb, hue_distance,
     lerp_clamped, oklch_to_argb, ArtworkColors, Oklch, FALLBACK_ARTWORK_COLORS,
 };
+pub use flow_wheel::{flow_wheel_colors, FlowWheelColors};
 pub use generator::{
     contrast_ratio, generate_random_custom_theme, generate_random_custom_theme_for,
     relative_luminance,

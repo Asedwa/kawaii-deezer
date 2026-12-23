@@ -5088,6 +5088,24 @@ pub fn compute_adaptive_text_palette(
     }
 }
 
+/// Opaque colours of the Flow wheel for the active theme.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiFlowWheelColors {
+    pub mood_argb: u32,
+    pub genre_argb: u32,
+    pub scrim_argb: u32,
+}
+
+#[uniffi::export]
+pub fn flow_wheel_colors(accent_argb: u32) -> FfiFlowWheelColors {
+    let colors = core_themes::flow_wheel_colors(accent_argb);
+    FfiFlowWheelColors {
+        mood_argb: colors.mood_argb,
+        genre_argb: colors.genre_argb,
+        scrim_argb: colors.scrim_argb,
+    }
+}
+
 /// Colors extracted from an artwork bitmap (opaque ARGB).
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiExtractedArtworkColors {
