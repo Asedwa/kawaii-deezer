@@ -260,6 +260,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<PlaylistTrackEntry>>?): Boolean = size > 16
     }
     private val playlistCacheLock = Any()
+    /**
+     * Orders playlist cache disk writes and deletes without blocking [playlistCacheLock], which the
+     * UI thread takes when a playlist opens. Never acquire this while holding [playlistCacheLock].
+     */
+    private val playlistPersistLock = Any()
     private val playlistCacheVersions = ConcurrentHashMap<String, Long>()
 
     private fun playlistCacheVersion(playlistId: String): Long =
@@ -2228,11 +2233,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _playlistRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
     val playlistRevisions = _playlistRevisions.asStateFlow()
     private fun invalidatePlaylist(id: String) {
+        invalidatePlaylistMemory(id)
+        dropPersistedPlaylist(id)
+    }
+
+    private fun invalidatePlaylistMemory(id: String) {
         synchronized(playlistCacheLock) {
             playlistCacheVersions[id] = (playlistCacheVersions[id] ?: 0L) + 1L
             localCoverCache.remove(id)
             playlistTracksMemCache.remove(id)
             playlistCachePrefs.edit().remove("pl:$id").apply()
+        }
+    }
+
+    /** Second half of an invalidation; call it outside [playlistCacheLock]. */
+    private fun dropPersistedPlaylist(id: String) {
+        synchronized(playlistPersistLock) {
             runCatching { core.deleteCachedPlaylistEntries(id) }
         }
         _playlistRevisions.update { it + (id to ((it[id] ?: 0L) + 1L)) }
@@ -2254,11 +2270,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _deezerFavorites.value = entries.map { it.track }
             }
             playlistTracksMemCache[playlistId] = entries
-            if (persistToDisk) {
-                persistCachedPlaylistEntries(playlistId, entries)
-            }
-            return true
         }
+        if (persistToDisk) {
+            persistCachedPlaylistEntries(playlistId, expectedVersion, expectedGeneration, entries)
+        }
+        return true
     }
     private val favoriteMutex = Mutex()
     private val localCoverCache = ConcurrentHashMap<String, String>()
@@ -3515,13 +3531,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun persistCachedPlaylistEntries(playlistId: String, entries: List<PlaylistTrackEntry>) {
-        try {
-            core.setCachedPlaylistEntries(playlistId, entries.take(300).map { it.toFfi() })
-            if (entries.size > 300) {
-                core.replacePlaylistMembershipCache(playlistId, entries.map { it.track.id })
+    /**
+     * Stores the whole playlist: a truncated copy would open with missing tracks and a wrong
+     * date order until the network refresh finishes.
+     */
+    private fun persistCachedPlaylistEntries(
+        playlistId: String,
+        expectedVersion: Long,
+        expectedGeneration: Long?,
+        entries: List<PlaylistTrackEntry>
+    ) {
+        synchronized(playlistPersistLock) {
+            // The list may have been invalidated or replaced while waiting for an earlier write.
+            val stillCurrent = synchronized(playlistCacheLock) {
+                val inMemory = playlistTracksMemCache[playlistId]
+                playlistCacheVersion(playlistId) == expectedVersion &&
+                    (expectedGeneration == null || deezerGeneration.get() == expectedGeneration) &&
+                    (inMemory == null || inMemory === entries)
             }
-        } catch (_: Exception) {}
+            if (!stillCurrent) return
+            try {
+                core.setCachedPlaylistEntries(playlistId, entries.map { it.toFfi() })
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Playlist cache write failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     fun getCachedPlaylistTrackEntries(playlistId: String): List<PlaylistTrackEntry>? {
@@ -3632,8 +3666,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 viewModelScope.launch(Dispatchers.IO) {
                     runCatching {
                         val fresh = deezerSession.playlistTrackEntries(playlistId)
-                        if (fresh.isNotEmpty() && fresh.map { it.track.id } != cached.map { it.track.id }) {
-                            if (cachePlaylistEntriesIfFresh(playlistId, startVersion, generation, fresh)) {
+                        val tracksChanged = fresh.map { it.track.id } != cached.map { it.track.id }
+                        // Availability is not part of the disk cache, so it only arrives with a refresh.
+                        val availabilityChanged = fresh.map { it.isUnavailable } != cached.map { it.isUnavailable }
+                        if (fresh.isNotEmpty() && (tracksChanged || availabilityChanged)) {
+                            if (cachePlaylistEntriesIfFresh(
+                                    playlistId = playlistId,
+                                    expectedVersion = startVersion,
+                                    expectedGeneration = generation,
+                                    entries = fresh,
+                                    persistToDisk = tracksChanged
+                                )
+                            ) {
                                 _playlistRevisions.update { it + (playlistId to ((it[playlistId] ?: 0L) + 1L)) }
                             }
                         }
@@ -3745,8 +3789,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 else deezerFavoriteEntries.filterNot { it.track.id == track.id }
                             deezerFavoriteEntries = entries.mapIndexed { index, entry -> entry.copy(originalIndex = index) }
                             _deezerFavorites.value = deezerFavoriteEntries.map { it.track }
-                            invalidatePlaylist(DEEZER_FAVORITES_ID)
+                            invalidatePlaylistMemory(DEEZER_FAVORITES_ID)
                         }
+                        dropPersistedPlaylist(DEEZER_FAVORITES_ID)
                     } else {
                         isFav = core.toggleFavorite(track)
                         refreshFavorites()
@@ -3848,9 +3893,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         deezerSession.editPlaylist(playlist.id, track.id, add = true)
                     } catch (e: DeezerException) {
+                        val startVersion = playlistCacheVersion(playlist.id)
+                        val generation = deezerGeneration.get()
                         val existing = runCatching { deezerSession.playlistTrackEntries(playlist.id) }.getOrNull()
                         if (existing != null) {
-                            persistCachedPlaylistEntries(playlist.id, existing)
+                            cachePlaylistEntriesIfFresh(playlist.id, startVersion, generation, existing)
                             if (existing.any { it.track.id == track.id }) {
                                 _statusMessage.value = "\"${playlist.name}\" listesinde zaten mevcut"
                                 return@withContext Result.success(true)

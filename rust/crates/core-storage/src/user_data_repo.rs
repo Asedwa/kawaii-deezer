@@ -826,14 +826,15 @@ impl Database {
         Ok(None)
     }
 
+    /// Stores the complete playlist. The cache is shown before the network refresh, so dropping
+    /// entries here would open large playlists with missing tracks and a wrong date order.
     pub fn set_cached_playlist_entries(
         &self,
         playlist_id: &str,
         entries: &[StoredPlaylistTrackEntry],
         now_ms: u64,
     ) -> DomainResult<()> {
-        let trimmed: Vec<&StoredPlaylistTrackEntry> = entries.iter().take(400).collect();
-        let entries_json = serde_json::to_string(&trimmed)
+        let entries_json = serde_json::to_string(entries)
             .map_err(|e| DomainError::Storage(format!("serialize playlist cache: {e}")))?;
         let mut conn = self.lock()?;
         let tx = conn
@@ -1333,6 +1334,31 @@ mod tests {
             .get_uncached_playlist_ids(&["deezer:555".into(), "deezer:999".into()])
             .unwrap();
         assert_eq!(uncached, vec!["deezer:999".to_string()]);
+    }
+
+    #[test]
+    fn playlist_cache_keeps_every_entry_of_large_playlists() {
+        let db = Database::in_memory().unwrap();
+        let entries: Vec<StoredPlaylistTrackEntry> = (0..1502u32)
+            .map(|i| StoredPlaylistTrackEntry {
+                track: sample_track(&format!("deezer:{}", i + 1), "Song", "Artist"),
+                added_at: Some(i64::from(i)),
+                original_index: i,
+            })
+            .collect();
+        db.set_cached_playlist_entries("deezer:900", &entries, 1000)
+            .unwrap();
+
+        let cached = db
+            .get_cached_playlist_entries("deezer:900")
+            .unwrap()
+            .unwrap();
+        assert_eq!(cached.len(), entries.len());
+        assert_eq!(cached.last().unwrap().added_at, Some(1501));
+        assert!(db
+            .get_playlists_needing_membership_sync(&[("deezer:900".into(), 1502)])
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
