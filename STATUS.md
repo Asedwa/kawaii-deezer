@@ -13,6 +13,7 @@ Migration status and change log. Read only the section relevant to the task.
 - Update check, semver comparison, trusted URL validation: `core-updater`.
 - Provider registry and capability gating: `core-providers`, `provider-deezer` (public catalog, search summary, artist profile), `provider-local`, `provider-dev`.
 - Download queue model: `core-downloads`.
+- Flow varieties: request building, parsing and Turkish names in `provider-deezer::flow`; cached list, playing variety and refill rules in `android-ffi::flow`.
 - FFI surface: `android-ffi` (UniFFI, lib `plasmawave_core`).
 
 ## Still in Kotlin/Java
@@ -26,6 +27,7 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-23 — Flow varieties (moods and genres): three pickers (Çark, Alt sayfa, Kart üstünde) chosen in settings, opened from the home card, quick access, library and player; a playing variety refills itself when five tracks remain. Kotlin keeps the token exchange and HTTP (`DeezerPipe`) next to the existing session code, plus Compose UI. Deezer's Pipe API is unofficial (`android: Flow çeşitleri ve üç seçici eklendi`).
 - 2026-12-08 — Version 1.1.3.
 - 2026-12-08 — Device scan no longer deletes rows of downloads that older builds indexed as device music when a favorite or playlist points at them (the delete cascaded into favorites/playlists); those stay in the device list, unreferenced ones are deleted. New `LibraryRepository::is_track_referenced` (`rust: favori ve listedeki indirmeler cihaz taramasında silinmiyor`).
 - 2026-12-08 — Downloads vs device music: device scan passes MediaStore `RELATIVE_PATH`/`DATA` to Rust; downloads list and download lookups keep only files `classify_local_media` marks as app downloads (bracketed device files no longer leak in); UniFFI export `classifyLocalMedia` (`android: cihaz müziği ve indirilenler ortak Rust kuralıyla ayrıldı`).

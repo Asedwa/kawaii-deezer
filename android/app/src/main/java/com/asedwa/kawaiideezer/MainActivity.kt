@@ -1,5 +1,8 @@
 package com.asedwa.kawaiideezer
 
+import com.asedwa.kawaiideezer.ui.FlowPickerStyle
+import com.asedwa.kawaiideezer.ui.components.FlowSheetPicker
+import com.asedwa.kawaiideezer.ui.components.FlowWheelPicker
 import com.asedwa.kawaiideezer.ui.components.ScreenTransitionHost
 import com.asedwa.kawaiideezer.ui.components.NavBarStyle
 import com.asedwa.kawaiideezer.ui.components.NavBarDestination
@@ -576,6 +579,8 @@ class MainActivity : ComponentActivity() {
                         onShowSleepTimer = { showSleepTimerDialog = true }
                     )
 
+                    FlowPickerHost(viewModel)
+
                     if (showSleepTimerDialog) {
                         SleepTimerDialogHost(
                             viewModel = viewModel,
@@ -743,6 +748,8 @@ private fun FullPlayerHost(
     val pinnedPlayerActions by viewModel.pinnedPlayerActions.collectAsState()
     val soundBoostEnabled by viewModel.playbackManager.soundBoostEnabled.collectAsState()
     val soundBoostPercent by viewModel.playbackManager.soundBoostPercent.collectAsState()
+    val flowPicker by viewModel.flowPicker.collectAsState()
+    val flowPickerStyle by viewModel.flowPickerStyle.collectAsState()
     val jamState by viewModel.jamState.collectAsState()
     var showJamSheet by remember { mutableStateOf(false) }
     var showJamBlockedDialog by remember { mutableStateOf(false) }
@@ -840,7 +847,12 @@ private fun FullPlayerHost(
         onArtistClick = onArtistClick,
         onAlbumClick = onAlbumClick,
         isJamActive = jamState.mode != JamMode.NONE,
-        onOpenJam = { showJamSheet = true }
+        onOpenJam = { showJamSheet = true },
+        flowPicker = flowPicker,
+        flowPickerStyle = flowPickerStyle,
+        onPickFlow = viewModel::startFlow,
+        onOpenFlowPicker = viewModel::openFlowPicker,
+        onLoadFlowVarieties = viewModel::ensureFlowVarieties
     )
 
     if (showJamSheet) {
@@ -858,6 +870,22 @@ private fun FullPlayerHost(
             onAddTrack = { viewModel.jamManager.addTrackToJam(it) },
             onSearchTracks = { viewModel.searchTracksForJam(it) }
         )
+    }
+}
+
+/** The Flow variety picker, above every screen and the full player. */
+@Composable
+private fun FlowPickerHost(viewModel: MainViewModel) {
+    val state by viewModel.flowPicker.collectAsState()
+    if (!state.open) return
+    val style by viewModel.flowPickerStyle.collectAsState()
+    val playerState by viewModel.playbackManager.overview.collectAsState()
+    val selectedId = (playerState.queueSnapshot?.flow ?: state.lastVariety).id
+    val onRetry = { viewModel.ensureFlowVarieties(force = true) }
+    if (style == FlowPickerStyle.WHEEL) {
+        FlowWheelPicker(state, selectedId, viewModel::startFlow, onRetry, viewModel::closeFlowPicker)
+    } else {
+        FlowSheetPicker(state, selectedId, viewModel::startFlow, onRetry, viewModel::closeFlowPicker)
     }
 }
 

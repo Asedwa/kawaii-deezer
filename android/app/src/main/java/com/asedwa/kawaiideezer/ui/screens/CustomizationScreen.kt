@@ -65,6 +65,7 @@ import com.asedwa.kawaiideezer.ui.QuickCardContentMode
 import com.asedwa.kawaiideezer.ui.QuickCardLayout
 import com.asedwa.kawaiideezer.ui.QuickCardShape
 import com.asedwa.kawaiideezer.ui.QuickCardStyle
+import com.asedwa.kawaiideezer.ui.components.FlowPickerStyleOptions
 import com.asedwa.kawaiideezer.ui.components.*
 
 private enum class CropTarget {
@@ -2047,6 +2048,24 @@ fun CustomizationScreen(
             }
 
             if (category == CustomizationCategory.HOME_AND_SHORTCUTS) {
+                item {
+                    val flowPickerStyle by viewModel.flowPickerStyle.collectAsState()
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text(
+                        text = sectionHeading("FLOW SEÇİCİ", colors.legacyUiMode),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textSecondary
+                        )
+                    )
+                    Text(
+                        text = "Flow'un ruh hâlini ve türünü nereden seçeceğini belirle",
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowPickerStyleOptions(selected = flowPickerStyle, onSelect = viewModel::setFlowPickerStyle)
+                    Spacer(modifier = Modifier.height(18.dp))
+                }
                 item {
                 // Deezer Flow Yerleşimi
                 Text(

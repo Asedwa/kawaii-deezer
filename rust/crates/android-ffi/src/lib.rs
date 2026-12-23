@@ -44,6 +44,7 @@ uniffi::setup_scaffolding!();
 const SAVED_ALBUMS_OWNER_KEY: &str = "deezer.saved_albums_owner";
 
 mod catalog;
+mod flow;
 mod jam_relay;
 pub use jam_relay::{JamRelayChannel, JamRelayCipher};
 
@@ -200,6 +201,38 @@ pub struct FfiQueueSnapshot {
     pub current_index: Option<u32>,
     pub repeat_mode: FfiRepeatMode,
     pub is_shuffled: bool,
+    /// Variety of the running Flow; `None` for any other queue.
+    #[uniffi(default = None)]
+    pub flow: Option<FfiFlowVariety>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiFlowVarietyKind {
+    Mix,
+    Mood,
+    Genre,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFlowVariety {
+    pub id: String,
+    pub kind: FfiFlowVarietyKind,
+    pub title: String,
+    pub icon_key: String,
+}
+
+/// A refill the platform should fetch now.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFlowRefill {
+    pub session_id: u64,
+    pub variety_id: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFlowRefillResult {
+    pub appended: u32,
+    /// The batch held nothing new; fetch one more for the same refill.
+    pub fetch_again: bool,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -344,6 +377,8 @@ pub trait DeezerGwTransport: Send + Sync {
     fn call(&self, method: String, body_json: String) -> Result<String, FfiError>;
     /// Aktif oturumun Deezer kullanıcı kimliği; oturum yoksa `NotAuthenticated`.
     fn user_id(&self) -> Result<String, FfiError>;
+    /// Posts a GraphQL body to `pipe.deezer.com` and returns the raw response text.
+    fn graphql(&self, body_json: String) -> Result<String, FfiError>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -402,6 +437,7 @@ pub struct FfiSettings {
     pub flow_hero_card_enabled: bool,
     pub flow_quick_access_pinned: bool,
     pub flow_library_pinned: bool,
+    pub flow_picker_style: String,
     pub downloads_quick_access_pinned: bool,
     pub downloads_library_pinned: bool,
     pub resume_playback_enabled: bool,
@@ -437,6 +473,7 @@ impl From<Settings> for FfiSettings {
             flow_hero_card_enabled: s.flow_hero_card_enabled,
             flow_quick_access_pinned: s.flow_quick_access_pinned,
             flow_library_pinned: s.flow_library_pinned,
+            flow_picker_style: s.flow_picker_style,
             downloads_quick_access_pinned: s.downloads_quick_access_pinned,
             downloads_library_pinned: s.downloads_library_pinned,
             resume_playback_enabled: s.resume_playback_enabled,
@@ -1429,6 +1466,11 @@ pub struct FfiPrivateSessionStatus {
 #[derive(uniffi::Object)]
 pub struct PlasmaWaveCore {
     queue: Mutex<Queue>,
+    /// Always locked after `queue`.
+    flow: Mutex<flow::FlowState>,
+    /// Serializes refresh and sign-out clear of the Flow variety list, so a
+    /// clear never loses to a refresh that was already running.
+    flow_list_lock: Mutex<()>,
     database: Arc<Database>,
     library_service: LibraryService,
     settings_service: SettingsService,
@@ -1585,6 +1627,8 @@ impl PlasmaWaveCore {
 
         Ok(Arc::new(Self {
             queue: Mutex::new(Queue::default()),
+            flow: Mutex::new(flow::FlowState::default()),
+            flow_list_lock: Mutex::new(()),
             database,
             library_service,
             settings_service,
@@ -1889,11 +1933,146 @@ impl PlasmaWaveCore {
             tracks.into_iter().map(Track::try_from).collect();
         let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         let cur = q.replace(core_tracks?, start_index as usize);
+        self.flow.lock().unwrap_or_else(|e| e.into_inner()).end();
         Ok(cur.map(|e| FfiQueueEntry {
             entry_id: e.entry_id,
             track: FfiTrack::from(e.track.clone()),
         }))
     }
+
+    /// Replaces the queue with the first batch of a Flow variety and remembers
+    /// the variety. An empty batch or unknown variety leaves the queue alone.
+    pub fn queue_replace_with_flow(
+        &self,
+        variety_id: String,
+        tracks: Vec<FfiTrack>,
+    ) -> FfiResult<FfiQueueEntry> {
+        let variety = flow::cached_varieties(&self.database)?
+            .into_iter()
+            .find(|v| v.id == variety_id)
+            .ok_or_else(|| FfiError::OperationFailed {
+                reason: "unknown Flow variety".into(),
+            })?;
+        let core_tracks = tracks
+            .into_iter()
+            .map(Track::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
+        let entry = {
+            let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
+            let mut flow = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+            if !flow.start(&mut q, variety, core_tracks) {
+                return Err(FfiError::OperationFailed {
+                    reason: "Flow returned no tracks".into(),
+                });
+            }
+            q.current().cloned()
+        };
+        if let Err(e) = self
+            .settings_service
+            .update(|s| s.flow_last_variety = variety_id)
+        {
+            log::warn!("last Flow variety not saved: {e}");
+        }
+        entry
+            .map(|e| FfiQueueEntry {
+                entry_id: e.entry_id,
+                track: FfiTrack::from(e.track),
+            })
+            .ok_or_else(|| FfiError::OperationFailed {
+                reason: "Flow queue has no current track".into(),
+            })
+    }
+
+    /// Claims a Flow refill if one is due. Every claim must be answered with
+    /// `finish_flow_refill` or `cancel_flow_refill`.
+    pub fn begin_flow_refill(&self) -> Option<FfiFlowRefill> {
+        let q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
+        let mut flow = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+        flow.begin_refill(&q)
+            .map(|(session_id, variety_id)| FfiFlowRefill {
+                session_id,
+                variety_id,
+            })
+    }
+
+    pub fn finish_flow_refill(
+        &self,
+        session_id: u64,
+        tracks: Vec<FfiTrack>,
+    ) -> FfiFlowRefillResult {
+        // One malformed track must not cost the whole batch.
+        let batch = tracks
+            .into_iter()
+            .filter_map(|t| Track::try_from(t).ok())
+            .collect();
+        let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
+        let mut flow = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+        flow.finish_refill(&mut q, session_id, batch)
+    }
+
+    pub fn cancel_flow_refill(&self, session_id: u64) {
+        let q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
+        let mut flow = self.flow.lock().unwrap_or_else(|e| e.into_inner());
+        flow.cancel_refill(&q, session_id);
+    }
+
+    // ------------------------------------------------------------------------
+    // Flow varieties
+    // ------------------------------------------------------------------------
+
+    /// Cached varieties. The first entry is always the plain Flow, so a list
+    /// of one means nothing has been loaded yet.
+    pub fn get_flow_varieties(&self) -> FfiResult<Vec<FfiFlowVariety>> {
+        let list = flow::cached_varieties(&self.database)?;
+        Ok(list.into_iter().map(FfiFlowVariety::from).collect())
+    }
+
+    pub fn refresh_flow_varieties(
+        &self,
+        transport: Box<dyn DeezerGwTransport>,
+    ) -> FfiResult<Vec<FfiFlowVariety>> {
+        let _guard = self
+            .flow_list_lock
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let user_id = Self::transport_user_id(transport.as_ref())?;
+        let list = flow::refresh_varieties(&self.database, &user_id, transport.as_ref())?;
+        Ok(list.into_iter().map(FfiFlowVariety::from).collect())
+    }
+
+    /// Drops the cached list and ends a running Flow (Deezer sign-out). Waits
+    /// for a refresh in progress, so the cache always ends empty.
+    pub fn clear_flow_varieties(&self) -> FfiResult<()> {
+        self.flow.lock().unwrap_or_else(|e| e.into_inner()).end();
+        let _guard = self
+            .flow_list_lock
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        flow::clear_varieties(&self.database)
+    }
+
+    /// The variety started last, or the plain Flow when it is no longer offered.
+    pub fn get_last_flow_variety(&self) -> FfiResult<FfiFlowVariety> {
+        let last = self.settings_service.load()?.flow_last_variety;
+        let variety = flow::cached_varieties(&self.database)?
+            .into_iter()
+            .find(|v| v.id == last)
+            .unwrap_or_else(provider_deezer::flow::FlowVariety::mix);
+        Ok(variety.into())
+    }
+
+    /// One fresh batch of a mood or genre. The plain Flow is fetched by the platform.
+    pub fn fetch_flow_tracks(
+        &self,
+        variety_id: String,
+        transport: Box<dyn DeezerGwTransport>,
+    ) -> FfiResult<Vec<FfiTrack>> {
+        flow::fetch_tracks(&variety_id, transport.as_ref())
+    }
+
+    // ------------------------------------------------------------------------
+    // Queue edits
+    // ------------------------------------------------------------------------
 
     pub fn queue_play_next(&self, tracks: Vec<FfiTrack>) -> FfiResult<Vec<u64>> {
         let core_tracks: Result<Vec<Track>, FfiError> =
@@ -1985,6 +2164,13 @@ impl PlasmaWaveCore {
             current_index: snap.current_index.map(|i| i as u32),
             repeat_mode: snap.repeat.into(),
             is_shuffled: snap.shuffle,
+            flow: self
+                .flow
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .variety()
+                .cloned()
+                .map(FfiFlowVariety::from),
         }
     }
 
@@ -3147,6 +3333,8 @@ impl PlasmaWaveCore {
             s.flow_hero_card_enabled = settings.flow_hero_card_enabled;
             s.flow_quick_access_pinned = settings.flow_quick_access_pinned;
             s.flow_library_pinned = settings.flow_library_pinned;
+            s.flow_picker_style =
+                core_settings::normalize_flow_picker_style(&settings.flow_picker_style).to_owned();
             s.downloads_quick_access_pinned = settings.downloads_quick_access_pinned;
             s.downloads_library_pinned = settings.downloads_library_pinned;
             s.resume_playback_enabled = settings.resume_playback_enabled;
@@ -5498,6 +5686,139 @@ mod tests {
         fn user_id(&self) -> Result<String, FfiError> {
             self.user.clone().ok_or(FfiError::NotAuthenticated)
         }
+
+        fn graphql(&self, body_json: String) -> Result<String, FfiError> {
+            self.call("graphql".into(), body_json)
+        }
+    }
+
+    const FLOW_LIST: &str = r#"{"data":{"me":{"flowConfigs":{
+      "moods":{"edges":[{"node":{"id":"flow_config:happy","title":"Happy"}}]},
+      "genres":{"edges":[{"node":{"id":"flow_config:rock","title":"Rock"}}]}}}}}"#;
+    const FLOW_LIST_EMPTY: &str =
+        r#"{"data":{"me":{"flowConfigs":{"moods":{"edges":[]},"genres":{"edges":[]}}}}}"#;
+
+    fn offline() -> Result<String, FfiError> {
+        Err(FfiError::OperationFailed {
+            reason: "offline".into(),
+        })
+    }
+
+    fn flow_batch(ids: std::ops::Range<u32>) -> Vec<FfiTrack> {
+        let rows: Vec<String> = ids
+            .map(|n| format!(r#"{{"track":{{"id":"{n}","title":"Song {n}","duration":1}}}}"#))
+            .collect();
+        let raw = format!(
+            r#"{{"data":{{"flowConfig":{{"tracks":[{}]}}}}}}"#,
+            rows.join(",")
+        );
+        let (_dir, core) = new_core();
+        core.fetch_flow_tracks(
+            "flow_config:happy".into(),
+            FakeTransport::new(vec![Ok(raw)]),
+        )
+        .unwrap()
+    }
+
+    fn variety_ids(core: &PlasmaWaveCore) -> Vec<String> {
+        let list = core.get_flow_varieties().unwrap();
+        list.into_iter().map(|v| v.id).collect()
+    }
+
+    fn core_with_varieties() -> (tempfile::TempDir, Arc<PlasmaWaveCore>) {
+        let (dir, core) = new_core();
+        core.refresh_flow_varieties(FakeTransport::new(vec![Ok(FLOW_LIST.into())]))
+            .unwrap();
+        (dir, core)
+    }
+
+    #[test]
+    fn flow_list_survives_failed_and_empty_refreshes() {
+        let (_dir, core) = new_core();
+        assert_eq!(variety_ids(&core), ["mix"]);
+        core.refresh_flow_varieties(FakeTransport::new(vec![Ok(FLOW_LIST.into())]))
+            .unwrap();
+        let full = ["mix", "flow_config:happy", "flow_config:rock"];
+        assert_eq!(variety_ids(&core), full);
+
+        assert!(core
+            .refresh_flow_varieties(FakeTransport::new(vec![offline()]))
+            .is_err());
+        assert_eq!(variety_ids(&core), full);
+        let kept = core
+            .refresh_flow_varieties(FakeTransport::new(vec![Ok(FLOW_LIST_EMPTY.into())]))
+            .unwrap();
+        assert_eq!(kept.len(), 3);
+    }
+
+    #[test]
+    fn flow_list_of_another_account_is_dropped_even_when_offline() {
+        let (_dir, core) = core_with_varieties();
+        let other = FakeTransport::for_user(Some("77"), vec![offline()]);
+        assert!(core.refresh_flow_varieties(other).is_err());
+        assert_eq!(variety_ids(&core), ["mix"]);
+        let signed_out = FakeTransport::for_user(None, vec![Ok(FLOW_LIST.into())]);
+        assert!(core.refresh_flow_varieties(signed_out).is_err());
+        assert_eq!(variety_ids(&core), ["mix"]);
+    }
+
+    #[test]
+    fn only_a_queue_replacement_ends_flow() {
+        let (_dir, core) = core_with_varieties();
+        let playing = || core.get_queue_snapshot().flow.map(|v| v.title);
+        core.queue_replace_with_flow("flow_config:happy".into(), flow_batch(1..4))
+            .unwrap();
+        assert_eq!(playing().as_deref(), Some("Mutlu"));
+        core.queue_add(flow_batch(10..11)).unwrap();
+        core.queue_play_next(flow_batch(11..12)).unwrap();
+        assert_eq!(playing().as_deref(), Some("Mutlu"));
+
+        let refill = core.begin_flow_refill().unwrap();
+        assert_eq!(refill.variety_id, "flow_config:happy");
+        core.queue_replace(flow_batch(20..22), 0).unwrap();
+        assert_eq!(playing(), None);
+        let late = core.finish_flow_refill(refill.session_id, flow_batch(30..33));
+        assert_eq!(late.appended, 0);
+        assert_eq!(core.get_queue_snapshot().entries.len(), 2);
+    }
+
+    #[test]
+    fn unusable_flow_start_leaves_the_queue_playing() {
+        let (_dir, core) = core_with_varieties();
+        core.queue_replace(flow_batch(1..3), 1).unwrap();
+        assert!(core
+            .queue_replace_with_flow("flow_config:happy".into(), Vec::new())
+            .is_err());
+        assert!(core
+            .queue_replace_with_flow("flow_config:gone".into(), flow_batch(5..6))
+            .is_err());
+        let snapshot = core.get_queue_snapshot();
+        assert_eq!(
+            (snapshot.entries.len(), snapshot.current_index),
+            (2, Some(1))
+        );
+        assert_eq!(core.get_last_flow_variety().unwrap().id, "mix");
+    }
+
+    #[test]
+    fn last_variety_survives_settings_writes_and_falls_back_when_gone() {
+        let (_dir, core) = core_with_varieties();
+        let stale = core.get_settings().unwrap();
+        core.queue_replace_with_flow("flow_config:rock".into(), flow_batch(1..3))
+            .unwrap();
+        let updated = core
+            .update_settings(FfiSettings {
+                flow_picker_style: "nope".into(),
+                ..stale
+            })
+            .unwrap();
+        assert_eq!(updated.flow_picker_style, "SHEET");
+        assert_eq!(core.get_last_flow_variety().unwrap().id, "flow_config:rock");
+
+        core.clear_flow_varieties().unwrap();
+        assert_eq!(core.get_last_flow_variety().unwrap().id, "mix");
+        assert_eq!(core.get_queue_snapshot().flow, None);
+        assert_eq!(core.get_queue_snapshot().entries.len(), 2);
     }
 
     fn local_input(n: u32, path: Option<&str>) -> FfiLocalTrackInput {
@@ -5886,6 +6207,10 @@ mod tests {
                 self.release.lock().unwrap().recv().unwrap();
                 favorites_page(&[1, 2])
             }
+            fn graphql(&self, _body_json: String) -> Result<String, FfiError> {
+                Err(FfiError::NotAuthenticated)
+            }
+
             fn user_id(&self) -> Result<String, FfiError> {
                 Ok("42".into())
             }

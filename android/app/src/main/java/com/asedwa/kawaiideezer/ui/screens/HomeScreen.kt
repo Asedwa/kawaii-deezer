@@ -66,6 +66,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.asedwa.kawaiideezer.ui.FlowPickerState
+import com.asedwa.kawaiideezer.ui.FlowPickerStyle
+import com.asedwa.kawaiideezer.ui.components.FlowInlineRail
+import com.asedwa.kawaiideezer.ui.components.FlowRailColors
+import com.asedwa.kawaiideezer.ui.components.flowVarietyIcon
+import uniffi.plasmawave_core.FfiFlowVariety
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -1094,10 +1100,22 @@ private fun RenderHomeLayoutItem(
     when (item.kind) {
         "block_flow_hero" -> {
             if (deezerLoggedIn) {
+                val flowPicker by viewModel.flowPicker.collectAsState()
+                val flowPickerStyle by viewModel.flowPickerStyle.collectAsState()
+                val playerState by viewModel.playbackManager.overview.collectAsState()
+                if (flowPickerStyle == FlowPickerStyle.INLINE) {
+                    LaunchedEffect(Unit) { viewModel.ensureFlowVarieties() }
+                }
                 DeezerFlowHeroCard(
                     isLoading = flowLoading,
                     onStartFlow = { viewModel.startFlow() },
                     widgetItem = item,
+                    picker = flowPicker,
+                    pickerStyle = flowPickerStyle,
+                    selected = playerState.queueSnapshot?.flow ?: flowPicker.lastVariety,
+                    onPick = viewModel::startFlow,
+                    onOpenPicker = viewModel::openFlowPicker,
+                    onRetry = { viewModel.ensureFlowVarieties(force = true) },
                     modifier = Modifier.padding(outerPad)
                 )
             } else if (isEditMode) {
@@ -1989,6 +2007,14 @@ private fun QuickCard(
                                 menu = false
                             }
                         )
+                        DropdownMenuItem(
+                            text = { Text("Çeşidi değiştir") },
+                            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                            onClick = {
+                                viewModel.openFlowPicker()
+                                menu = false
+                            }
+                        )
                     } else if (pin is PinnedItem.Playlist && pin.playlist.id == LOCAL_DOWNLOADS_ID) {
                         val downloadedTracks by viewModel.downloadedTracks.collectAsState()
                         if (downloadedTracks.isNotEmpty()) {
@@ -2025,6 +2051,12 @@ private fun DeezerFlowHeroCard(
     isLoading: Boolean,
     onStartFlow: () -> Unit,
     widgetItem: FfiHomeWidgetItem,
+    picker: FlowPickerState,
+    pickerStyle: FlowPickerStyle,
+    selected: FfiFlowVariety,
+    onPick: (FfiFlowVariety) -> Unit,
+    onOpenPicker: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalPlasmaColors.current
@@ -2050,7 +2082,7 @@ private fun DeezerFlowHeroCard(
         border = visuals.borderStroke,
         tonalElevation = 0.dp
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
@@ -2068,17 +2100,16 @@ private fun DeezerFlowHeroCard(
                         Modifier
                     }
                 )
-                .padding(
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(
                     horizontal = if (isCompact) 12.dp else 16.dp,
                     vertical = when {
                         isCompact -> 10.dp
                         isExpanded -> 18.dp
                         else -> 14.dp
                     }
-                )
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -2170,7 +2201,102 @@ private fun DeezerFlowHeroCard(
                     }
                 }
             }
+            FlowHeroVarieties(
+                isCompact = isCompact,
+                picker = picker,
+                pickerStyle = pickerStyle,
+                selected = selected,
+                accent = visuals.accentColor,
+                onPick = onPick,
+                onOpenPicker = onOpenPicker,
+                onRetry = onRetry
+            )
         }
+    }
+}
+
+/** Lower part of the Flow card: a row that opens the picker, or the chips themselves. */
+@Composable
+private fun FlowHeroVarieties(
+    isCompact: Boolean,
+    picker: FlowPickerState,
+    pickerStyle: FlowPickerStyle,
+    selected: FfiFlowVariety,
+    accent: Color,
+    onPick: (FfiFlowVariety) -> Unit,
+    onOpenPicker: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val colors = LocalPlasmaColors.current
+    val legacyUi = colors.legacyUiMode
+    val content = if (legacyUi) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondary = if (legacyUi) Color.White.copy(alpha = 0.7f) else colors.textSecondary
+    val sidePadding = if (isCompact) 12.dp else 16.dp
+    if (pickerStyle == FlowPickerStyle.INLINE) {
+        val rails = if (isCompact || !picker.hasVarieties) {
+            listOf(picker.varieties)
+        } else {
+            listOf(listOf(picker.mix) + picker.moods, picker.genres).filter { it.isNotEmpty() }
+        }
+        val railColors = FlowRailColors(
+            chip = if (legacyUi) Color.White.copy(alpha = 0.1f) else colors.cardPressed,
+            content = content,
+            icon = accent,
+            selectedChip = if (legacyUi) Color.White else MaterialTheme.colorScheme.primary,
+            selectedContent = if (legacyUi) Color(0xFF1E1B2E) else MaterialTheme.colorScheme.onPrimary
+        )
+        Column(
+            Modifier.padding(bottom = if (isCompact) 10.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            rails.forEach { varieties ->
+                FlowInlineRail(
+                    varieties = varieties,
+                    state = picker,
+                    selectedId = selected.id,
+                    colors = railColors,
+                    onPick = onPick,
+                    onRetry = onRetry,
+                    contentPadding = PaddingValues(horizontal = sidePadding)
+                )
+            }
+        }
+        return
+    }
+    HorizontalDivider(
+        color = if (legacyUi) Color.White.copy(alpha = 0.14f) else colors.divider,
+        modifier = Modifier.padding(horizontal = sidePadding)
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenPicker)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = sidePadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            flowVarietyIcon(selected.iconKey),
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            selected.title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text("Çeşidi değiştir", style = MaterialTheme.typography.labelMedium, color = secondary)
+        Icon(
+            Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+            tint = secondary,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

@@ -660,25 +660,50 @@ internal interface UniffiCallbackInterfaceDeezerGwTransportMethod0 : com.sun.jna
 internal interface UniffiCallbackInterfaceDeezerGwTransportMethod1 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("call", "userId", "uniffiFree")
+internal interface UniffiCallbackInterfaceDeezerGwTransportMethod2 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`bodyJson`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("call", "userId", "graphql", "uniffiFree")
 internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
     @JvmField internal var `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
     @JvmField internal var `userId`: UniffiCallbackInterfaceDeezerGwTransportMethod1? = null,
+    @JvmField internal var `graphql`: UniffiCallbackInterfaceDeezerGwTransportMethod2? = null,
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
 ) : Structure() {
     class UniffiByValue(
         `call`: UniffiCallbackInterfaceDeezerGwTransportMethod0? = null,
         `userId`: UniffiCallbackInterfaceDeezerGwTransportMethod1? = null,
+        `graphql`: UniffiCallbackInterfaceDeezerGwTransportMethod2? = null,
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
-    ): UniffiVTableCallbackInterfaceDeezerGwTransport(`call`,`userId`,`uniffiFree`,), Structure.ByValue
+    ): UniffiVTableCallbackInterfaceDeezerGwTransport(`call`,`userId`,`graphql`,`uniffiFree`,), Structure.ByValue
 
    internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceDeezerGwTransport) {
         `call` = other.`call`
         `userId` = other.`userId`
+        `graphql` = other.`graphql`
         `uniffiFree` = other.`uniffiFree`
     }
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1156,17 +1181,23 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_add_tracks_to_playlist(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_begin_flow_refill(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_build_listening_stats_csv(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_build_user_data_export_json(`ptr`: Pointer,`exportedAtEpochMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_cancel_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_cancel_flow_refill(`ptr`: Pointer,`sessionId`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_check_app_update(`ptr`: Pointer,`currentVersion`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_all_collected_user_data(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_deezer_user(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_flow_varieties(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_clear_last_24h_data(`ptr`: Pointer,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1204,7 +1235,11 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_execute_track_mod_action(`ptr`: Pointer,`modId`: RustBuffer.ByValue,`trackIdStr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_flow_tracks(`ptr`: Pointer,`varietyId`: RustBuffer.ByValue,`transport`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_lyrics(`ptr`: Pointer,`title`: RustBuffer.ByValue,`artist`: RustBuffer.ByValue,`album`: RustBuffer.ByValue,`durationMs`: Long,`forceRefresh`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_finish_flow_refill(`ptr`: Pointer,`sessionId`: Long,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_forget_playlist_open(`ptr`: Pointer,`playlistId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1250,9 +1285,13 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_favorites(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_flow_varieties(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_layout(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_widget_catalog(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_last_flow_variety(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_get_library_layout(`ptr`: Pointer,`flowPinned`: Byte,`downloadsPinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1364,6 +1403,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_replace(`ptr`: Pointer,`tracks`: RustBuffer.ByValue,`startIndex`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_replace_with_flow(`ptr`: Pointer,`varietyId`: RustBuffer.ByValue,`tracks`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_set_repeat(`ptr`: Pointer,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_queue_set_shuffle(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1376,6 +1417,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_record_track_play(`ptr`: Pointer,`track`: RustBuffer.ByValue,`collectStats`: Byte,`collectHistory`: Byte,`timestampMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_plasmawave_core_fn_method_plasmawavecore_refresh_flow_varieties(`ptr`: Pointer,`transport`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_download(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_plasmawave_core_fn_method_plasmawavecore_remove_home_widget(`ptr`: Pointer,`instanceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1652,17 +1695,23 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_begin_flow_refill(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_build_listening_stats_csv(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_build_user_data_export_json(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_download(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_flow_refill(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_check_app_update(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_all_collected_user_data(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_deezer_user(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_flow_varieties(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_last_24h_data(
     ): Short
@@ -1700,7 +1749,11 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_execute_track_mod_action(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_flow_tracks(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_finish_flow_refill(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_forget_playlist_open(
     ): Short
@@ -1746,9 +1799,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_favorites(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_flow_varieties(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_layout(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_widget_catalog(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_last_flow_variety(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout(
     ): Short
@@ -1860,6 +1917,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace_with_flow(
+    ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_set_repeat(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_set_shuffle(
@@ -1871,6 +1930,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_outcome(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_play(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_method_plasmawavecore_refresh_flow_varieties(
     ): Short
     fun uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_download(
     ): Short
@@ -1988,6 +2049,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_method_deezergwtransport_user_id(
     ): Short
+    fun uniffi_plasmawave_core_checksum_method_deezergwtransport_graphql(
+    ): Short
     fun ffi_plasmawave_core_uniffi_contract_version(
     ): Int
     
@@ -2056,6 +2119,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_add_tracks_to_playlist() != 53916.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_begin_flow_refill() != 27366.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_build_listening_stats_csv() != 20015.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2065,6 +2131,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_download() != 60058.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_cancel_flow_refill() != 35026.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_check_app_update() != 41654.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2072,6 +2141,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_deezer_user() != 8855.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_flow_varieties() != 40080.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_clear_last_24h_data() != 52220.toShort()) {
@@ -2128,7 +2200,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_execute_track_mod_action() != 53765.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_flow_tracks() != 38321.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_fetch_lyrics() != 5653.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_finish_flow_refill() != 38767.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_forget_playlist_open() != 5743.toShort()) {
@@ -2197,10 +2275,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_favorites() != 10962.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_flow_varieties() != 16345.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_layout() != 64841.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_home_widget_catalog() != 21207.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_last_flow_variety() != 6150.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_get_library_layout() != 58094.toShort()) {
@@ -2368,6 +2452,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace() != 49010.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_replace_with_flow() != 49251.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_queue_set_repeat() != 45971.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2384,6 +2471,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_record_track_play() != 3832.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_refresh_flow_varieties() != 12006.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_plasmawavecore_remove_download() != 5406.toShort()) {
@@ -2558,6 +2648,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_method_deezergwtransport_user_id() != 65515.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_method_deezergwtransport_graphql() != 22793.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -3275,17 +3368,31 @@ public interface PlasmaWaveCoreInterface {
     
     fun `addTracksToPlaylist`(`playlistId`: kotlin.String, `tracks`: List<FfiTrack>)
     
+    /**
+     * Claims a Flow refill if one is due. Every claim must be answered with
+     * `finish_flow_refill` or `cancel_flow_refill`.
+     */
+    fun `beginFlowRefill`(): FfiFlowRefill?
+    
     fun `buildListeningStatsCsv`(): kotlin.String
     
     fun `buildUserDataExportJson`(`exportedAtEpochMs`: kotlin.ULong): kotlin.String
     
     fun `cancelDownload`(`id`: kotlin.Long): FfiDownloadTask
     
+    fun `cancelFlowRefill`(`sessionId`: kotlin.ULong)
+    
     fun `checkAppUpdate`(`currentVersion`: kotlin.String): FfiAppUpdateRelease?
     
     fun `clearAllCollectedUserData`()
     
     fun `clearDeezerUser`()
+    
+    /**
+     * Drops the cached list and ends a running Flow (Deezer sign-out). Waits
+     * for a refresh in progress, so the cache always ends empty.
+     */
+    fun `clearFlowVarieties`()
     
     fun `clearLast24hData`(`nowMs`: kotlin.ULong)
     
@@ -3327,7 +3434,14 @@ public interface PlasmaWaveCoreInterface {
     
     fun `executeTrackModAction`(`modId`: kotlin.String, `trackIdStr`: kotlin.String): kotlin.String
     
+    /**
+     * One fresh batch of a mood or genre. The plain Flow is fetched by the platform.
+     */
+    fun `fetchFlowTracks`(`varietyId`: kotlin.String, `transport`: DeezerGwTransport): List<FfiTrack>
+    
     fun `fetchLyrics`(`title`: kotlin.String, `artist`: kotlin.String, `album`: kotlin.String?, `durationMs`: kotlin.ULong, `forceRefresh`: kotlin.Boolean): FfiLyricsResult
+    
+    fun `finishFlowRefill`(`sessionId`: kotlin.ULong, `tracks`: List<FfiTrack>): FfiFlowRefillResult
     
     fun `forgetPlaylistOpen`(`playlistId`: kotlin.String)
     
@@ -3373,9 +3487,20 @@ public interface PlasmaWaveCoreInterface {
     
     fun `getFavorites`(): List<FfiTrack>
     
+    /**
+     * Cached varieties. The first entry is always the plain Flow, so a list
+     * of one means nothing has been loaded yet.
+     */
+    fun `getFlowVarieties`(): List<FfiFlowVariety>
+    
     fun `getHomeLayout`(): List<FfiHomeWidgetItem>
     
     fun `getHomeWidgetCatalog`(): List<FfiHomeWidgetCatalogEntry>
+    
+    /**
+     * The variety started last, or the plain Flow when it is no longer offered.
+     */
+    fun `getLastFlowVariety`(): FfiFlowVariety
     
     fun `getLibraryLayout`(`flowPinned`: kotlin.Boolean, `downloadsPinned`: kotlin.Boolean): List<FfiHomeWidgetItem>
     
@@ -3490,6 +3615,12 @@ public interface PlasmaWaveCoreInterface {
     
     fun `queueReplace`(`tracks`: List<FfiTrack>, `startIndex`: kotlin.UInt): FfiQueueEntry?
     
+    /**
+     * Replaces the queue with the first batch of a Flow variety and remembers
+     * the variety. An empty batch or unknown variety leaves the queue alone.
+     */
+    fun `queueReplaceWithFlow`(`varietyId`: kotlin.String, `tracks`: List<FfiTrack>): FfiQueueEntry
+    
     fun `queueSetRepeat`(`mode`: FfiRepeatMode)
     
     fun `queueSetShuffle`(`enabled`: kotlin.Boolean)
@@ -3501,6 +3632,8 @@ public interface PlasmaWaveCoreInterface {
     fun `recordTrackOutcome`(`completed`: kotlin.Boolean, `collectStats`: kotlin.Boolean, `timestampMs`: kotlin.ULong)
     
     fun `recordTrackPlay`(`track`: FfiTrack, `collectStats`: kotlin.Boolean, `collectHistory`: kotlin.Boolean, `timestampMs`: kotlin.ULong)
+    
+    fun `refreshFlowVarieties`(`transport`: DeezerGwTransport): List<FfiFlowVariety>
     
     fun `removeDownload`(`id`: kotlin.Long)
     
@@ -3764,6 +3897,22 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    /**
+     * Claims a Flow refill if one is due. Every claim must be answered with
+     * `finish_flow_refill` or `cancel_flow_refill`.
+     */override fun `beginFlowRefill`(): FfiFlowRefill? {
+            return FfiConverterOptionalTypeFfiFlowRefill.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_begin_flow_refill(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `buildListeningStatsCsv`(): kotlin.String {
             return FfiConverterString.lift(
     callWithPointer {
@@ -3802,6 +3951,17 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     
 
+    override fun `cancelFlowRefill`(`sessionId`: kotlin.ULong)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_cancel_flow_refill(
+        it, FfiConverterULong.lower(`sessionId`),_status)
+}
+    }
+    
+    
+
     
     @Throws(FfiException::class)override fun `checkAppUpdate`(`currentVersion`: kotlin.String): FfiAppUpdateRelease? {
             return FfiConverterOptionalTypeFfiAppUpdateRelease.lift(
@@ -3833,6 +3993,22 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_deezer_user(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Drops the cached list and ends a running Flow (Deezer sign-out). Waits
+     * for a refresh in progress, so the cache always ends empty.
+     */
+    @Throws(FfiException::class)override fun `clearFlowVarieties`()
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_clear_flow_varieties(
         it, _status)
 }
     }
@@ -4068,12 +4244,40 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    /**
+     * One fresh batch of a mood or genre. The plain Flow is fetched by the platform.
+     */
+    @Throws(FfiException::class)override fun `fetchFlowTracks`(`varietyId`: kotlin.String, `transport`: DeezerGwTransport): List<FfiTrack> {
+            return FfiConverterSequenceTypeFfiTrack.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_flow_tracks(
+        it, FfiConverterString.lower(`varietyId`),FfiConverterTypeDeezerGwTransport.lower(`transport`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `fetchLyrics`(`title`: kotlin.String, `artist`: kotlin.String, `album`: kotlin.String?, `durationMs`: kotlin.ULong, `forceRefresh`: kotlin.Boolean): FfiLyricsResult {
             return FfiConverterTypeFfiLyricsResult.lift(
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_fetch_lyrics(
         it, FfiConverterString.lower(`title`),FfiConverterString.lower(`artist`),FfiConverterOptionalString.lower(`album`),FfiConverterULong.lower(`durationMs`),FfiConverterBoolean.lower(`forceRefresh`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `finishFlowRefill`(`sessionId`: kotlin.ULong, `tracks`: List<FfiTrack>): FfiFlowRefillResult {
+            return FfiConverterTypeFfiFlowRefillResult.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_finish_flow_refill(
+        it, FfiConverterULong.lower(`sessionId`),FfiConverterSequenceTypeFfiTrack.lower(`tracks`),_status)
 }
     }
     )
@@ -4361,6 +4565,23 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     
 
     
+    /**
+     * Cached varieties. The first entry is always the plain Flow, so a list
+     * of one means nothing has been loaded yet.
+     */
+    @Throws(FfiException::class)override fun `getFlowVarieties`(): List<FfiFlowVariety> {
+            return FfiConverterSequenceTypeFfiFlowVariety.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_flow_varieties(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(FfiException::class)override fun `getHomeLayout`(): List<FfiHomeWidgetItem> {
             return FfiConverterSequenceTypeFfiHomeWidgetItem.lift(
     callWithPointer {
@@ -4378,6 +4599,22 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_home_widget_catalog(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The variety started last, or the plain Flow when it is no longer offered.
+     */
+    @Throws(FfiException::class)override fun `getLastFlowVariety`(): FfiFlowVariety {
+            return FfiConverterTypeFfiFlowVariety.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_get_last_flow_variety(
         it, _status)
 }
     }
@@ -5086,6 +5323,23 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
     }
     
 
+    
+    /**
+     * Replaces the queue with the first batch of a Flow variety and remembers
+     * the variety. An empty batch or unknown variety leaves the queue alone.
+     */
+    @Throws(FfiException::class)override fun `queueReplaceWithFlow`(`varietyId`: kotlin.String, `tracks`: List<FfiTrack>): FfiQueueEntry {
+            return FfiConverterTypeFfiQueueEntry.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_queue_replace_with_flow(
+        it, FfiConverterString.lower(`varietyId`),FfiConverterSequenceTypeFfiTrack.lower(`tracks`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `queueSetRepeat`(`mode`: FfiRepeatMode)
         = 
     callWithPointer {
@@ -5155,6 +5409,19 @@ open class PlasmaWaveCore: Disposable, AutoCloseable, PlasmaWaveCoreInterface {
 }
     }
     
+    
+
+    
+    @Throws(FfiException::class)override fun `refreshFlowVarieties`(`transport`: DeezerGwTransport): List<FfiFlowVariety> {
+            return FfiConverterSequenceTypeFfiFlowVariety.lift(
+    callWithPointer {
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_method_plasmawavecore_refresh_flow_varieties(
+        it, FfiConverterTypeDeezerGwTransport.lower(`transport`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -6721,6 +6988,116 @@ public object FfiConverterTypeFfiExtractedArtworkColors: FfiConverterRustBuffer<
 
 
 
+/**
+ * A refill the platform should fetch now.
+ */
+data class FfiFlowRefill (
+    var `sessionId`: kotlin.ULong, 
+    var `varietyId`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowRefill: FfiConverterRustBuffer<FfiFlowRefill> {
+    override fun read(buf: ByteBuffer): FfiFlowRefill {
+        return FfiFlowRefill(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowRefill) = (
+            FfiConverterULong.allocationSize(value.`sessionId`) +
+            FfiConverterString.allocationSize(value.`varietyId`)
+    )
+
+    override fun write(value: FfiFlowRefill, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`sessionId`, buf)
+            FfiConverterString.write(value.`varietyId`, buf)
+    }
+}
+
+
+
+data class FfiFlowRefillResult (
+    var `appended`: kotlin.UInt, 
+    /**
+     * The batch held nothing new; fetch one more for the same refill.
+     */
+    var `fetchAgain`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowRefillResult: FfiConverterRustBuffer<FfiFlowRefillResult> {
+    override fun read(buf: ByteBuffer): FfiFlowRefillResult {
+        return FfiFlowRefillResult(
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowRefillResult) = (
+            FfiConverterUInt.allocationSize(value.`appended`) +
+            FfiConverterBoolean.allocationSize(value.`fetchAgain`)
+    )
+
+    override fun write(value: FfiFlowRefillResult, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`appended`, buf)
+            FfiConverterBoolean.write(value.`fetchAgain`, buf)
+    }
+}
+
+
+
+data class FfiFlowVariety (
+    var `id`: kotlin.String, 
+    var `kind`: FfiFlowVarietyKind, 
+    var `title`: kotlin.String, 
+    var `iconKey`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowVariety: FfiConverterRustBuffer<FfiFlowVariety> {
+    override fun read(buf: ByteBuffer): FfiFlowVariety {
+        return FfiFlowVariety(
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiFlowVarietyKind.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFlowVariety) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeFfiFlowVarietyKind.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`iconKey`)
+    )
+
+    override fun write(value: FfiFlowVariety, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeFfiFlowVarietyKind.write(value.`kind`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`iconKey`, buf)
+    }
+}
+
+
+
 data class FfiHomeWidgetCatalogEntry (
     var `kind`: kotlin.String, 
     var `category`: kotlin.String, 
@@ -7888,7 +8265,11 @@ data class FfiQueueSnapshot (
     var `entries`: List<FfiQueueEntry>, 
     var `currentIndex`: kotlin.UInt?, 
     var `repeatMode`: FfiRepeatMode, 
-    var `isShuffled`: kotlin.Boolean
+    var `isShuffled`: kotlin.Boolean, 
+    /**
+     * Variety of the running Flow; `None` for any other queue.
+     */
+    var `flow`: FfiFlowVariety? = null
 ) {
     
     companion object
@@ -7904,6 +8285,7 @@ public object FfiConverterTypeFfiQueueSnapshot: FfiConverterRustBuffer<FfiQueueS
             FfiConverterOptionalUInt.read(buf),
             FfiConverterTypeFfiRepeatMode.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeFfiFlowVariety.read(buf),
         )
     }
 
@@ -7911,7 +8293,8 @@ public object FfiConverterTypeFfiQueueSnapshot: FfiConverterRustBuffer<FfiQueueS
             FfiConverterSequenceTypeFfiQueueEntry.allocationSize(value.`entries`) +
             FfiConverterOptionalUInt.allocationSize(value.`currentIndex`) +
             FfiConverterTypeFfiRepeatMode.allocationSize(value.`repeatMode`) +
-            FfiConverterBoolean.allocationSize(value.`isShuffled`)
+            FfiConverterBoolean.allocationSize(value.`isShuffled`) +
+            FfiConverterOptionalTypeFfiFlowVariety.allocationSize(value.`flow`)
     )
 
     override fun write(value: FfiQueueSnapshot, buf: ByteBuffer) {
@@ -7919,6 +8302,7 @@ public object FfiConverterTypeFfiQueueSnapshot: FfiConverterRustBuffer<FfiQueueS
             FfiConverterOptionalUInt.write(value.`currentIndex`, buf)
             FfiConverterTypeFfiRepeatMode.write(value.`repeatMode`, buf)
             FfiConverterBoolean.write(value.`isShuffled`, buf)
+            FfiConverterOptionalTypeFfiFlowVariety.write(value.`flow`, buf)
     }
 }
 
@@ -8189,6 +8573,7 @@ data class FfiSettings (
     var `flowHeroCardEnabled`: kotlin.Boolean, 
     var `flowQuickAccessPinned`: kotlin.Boolean, 
     var `flowLibraryPinned`: kotlin.Boolean, 
+    var `flowPickerStyle`: kotlin.String, 
     var `downloadsQuickAccessPinned`: kotlin.Boolean, 
     var `downloadsLibraryPinned`: kotlin.Boolean, 
     var `resumePlaybackEnabled`: kotlin.Boolean, 
@@ -8230,6 +8615,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -8264,6 +8650,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.allocationSize(value.`flowHeroCardEnabled`) +
             FfiConverterBoolean.allocationSize(value.`flowQuickAccessPinned`) +
             FfiConverterBoolean.allocationSize(value.`flowLibraryPinned`) +
+            FfiConverterString.allocationSize(value.`flowPickerStyle`) +
             FfiConverterBoolean.allocationSize(value.`downloadsQuickAccessPinned`) +
             FfiConverterBoolean.allocationSize(value.`downloadsLibraryPinned`) +
             FfiConverterBoolean.allocationSize(value.`resumePlaybackEnabled`) +
@@ -8297,6 +8684,7 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.write(value.`flowHeroCardEnabled`, buf)
             FfiConverterBoolean.write(value.`flowQuickAccessPinned`, buf)
             FfiConverterBoolean.write(value.`flowLibraryPinned`, buf)
+            FfiConverterString.write(value.`flowPickerStyle`, buf)
             FfiConverterBoolean.write(value.`downloadsQuickAccessPinned`, buf)
             FfiConverterBoolean.write(value.`downloadsLibraryPinned`, buf)
             FfiConverterBoolean.write(value.`resumePlaybackEnabled`, buf)
@@ -8642,6 +9030,37 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
     }
 
 }
+
+
+
+
+enum class FfiFlowVarietyKind {
+    
+    MIX,
+    MOOD,
+    GENRE;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFlowVarietyKind: FfiConverterRustBuffer<FfiFlowVarietyKind> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiFlowVarietyKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiFlowVarietyKind) = 4UL
+
+    override fun write(value: FfiFlowVarietyKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -9151,6 +9570,11 @@ public interface DeezerGwTransport {
      */
     fun `userId`(): kotlin.String
     
+    /**
+     * Posts a GraphQL body to `pipe.deezer.com` and returns the raw response text.
+     */
+    fun `graphql`(`bodyJson`: kotlin.String): kotlin.String
+    
     companion object
 }
 
@@ -9223,6 +9647,23 @@ internal object uniffiCallbackInterfaceDeezerGwTransport {
             )
         }
     }
+    internal object `graphql`: UniffiCallbackInterfaceDeezerGwTransportMethod2 {
+        override fun callback(`uniffiHandle`: Long,`bodyJson`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeDeezerGwTransport.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`graphql`(
+                    FfiConverterString.lift(`bodyJson`),
+                )
+            }
+            val writeReturn = { value: kotlin.String -> uniffiOutReturn.setValue(FfiConverterString.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: FfiException -> FfiConverterTypeFfiError.lower(e) }
+            )
+        }
+    }
 
     internal object uniffiFree: UniffiCallbackInterfaceFree {
         override fun callback(handle: Long) {
@@ -9233,6 +9674,7 @@ internal object uniffiCallbackInterfaceDeezerGwTransport {
     internal var vtable = UniffiVTableCallbackInterfaceDeezerGwTransport.UniffiByValue(
         `call`,
         `userId`,
+        `graphql`,
         uniffiFree,
     )
 
@@ -9566,6 +10008,70 @@ public object FfiConverterOptionalTypeFfiDeezerUser: FfiConverterRustBuffer<FfiD
         } else {
             buf.put(1)
             FfiConverterTypeFfiDeezerUser.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiFlowRefill: FfiConverterRustBuffer<FfiFlowRefill?> {
+    override fun read(buf: ByteBuffer): FfiFlowRefill? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiFlowRefill.read(buf)
+    }
+
+    override fun allocationSize(value: FfiFlowRefill?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiFlowRefill.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiFlowRefill?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiFlowRefill.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiFlowVariety: FfiConverterRustBuffer<FfiFlowVariety?> {
+    override fun read(buf: ByteBuffer): FfiFlowVariety? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiFlowVariety.read(buf)
+    }
+
+    override fun allocationSize(value: FfiFlowVariety?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiFlowVariety.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiFlowVariety?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiFlowVariety.write(value, buf)
         }
     }
 }
@@ -10218,6 +10724,34 @@ public object FfiConverterSequenceTypeFfiDownloadTask: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiDownloadTask.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiFlowVariety: FfiConverterRustBuffer<List<FfiFlowVariety>> {
+    override fun read(buf: ByteBuffer): List<FfiFlowVariety> {
+        val len = buf.getInt()
+        return List<FfiFlowVariety>(len) {
+            FfiConverterTypeFfiFlowVariety.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiFlowVariety>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiFlowVariety.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiFlowVariety>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiFlowVariety.write(it, buf)
         }
     }
 }

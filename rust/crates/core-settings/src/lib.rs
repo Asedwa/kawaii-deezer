@@ -119,6 +119,10 @@ pub struct Settings {
     pub flow_hero_card_enabled: bool,
     pub flow_quick_access_pinned: bool,
     pub flow_library_pinned: bool,
+    /// How the Flow variety picker looks; always one of [`FLOW_PICKER_STYLES`].
+    pub flow_picker_style: String,
+    /// Id of the Flow variety started last; [`DEFAULT_FLOW_VARIETY`] is the plain Flow.
+    pub flow_last_variety: String,
     pub downloads_quick_access_pinned: bool,
     pub downloads_library_pinned: bool,
     pub resume_playback_enabled: bool,
@@ -154,6 +158,8 @@ impl Default for Settings {
             flow_hero_card_enabled: true,
             flow_quick_access_pinned: true,
             flow_library_pinned: true,
+            flow_picker_style: FLOW_PICKER_STYLES[0].into(),
+            flow_last_variety: DEFAULT_FLOW_VARIETY.into(),
             downloads_quick_access_pinned: true,
             downloads_library_pinned: true,
             resume_playback_enabled: true,
@@ -189,6 +195,8 @@ mod keys {
     pub const FLOW_HERO_CARD: &str = "ui.flow_hero_card_enabled";
     pub const FLOW_QUICK_ACCESS: &str = "ui.flow_quick_access_pinned";
     pub const FLOW_LIBRARY: &str = "ui.flow_library_pinned";
+    pub const FLOW_PICKER_STYLE: &str = "ui.flow_picker_style";
+    pub const FLOW_LAST_VARIETY: &str = "ui.flow_last_variety";
     pub const DOWNLOADS_QUICK_ACCESS: &str = "ui.downloads_quick_access_pinned";
     pub const DOWNLOADS_LIBRARY: &str = "ui.downloads_library_pinned";
     pub const RESUME_PLAYBACK: &str = "ui.resume_playback_enabled";
@@ -290,6 +298,14 @@ impl SettingsService {
                 d.flow_quick_access_pinned,
             ),
             flow_library_pinned: parse_bool(get(keys::FLOW_LIBRARY), d.flow_library_pinned),
+            flow_picker_style: normalize_flow_picker_style(
+                get(keys::FLOW_PICKER_STYLE).unwrap_or(""),
+            )
+            .to_owned(),
+            flow_last_variety: get(keys::FLOW_LAST_VARIETY)
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_owned)
+                .unwrap_or(d.flow_last_variety),
             downloads_quick_access_pinned: parse_bool(
                 get(keys::DOWNLOADS_QUICK_ACCESS),
                 d.downloads_quick_access_pinned,
@@ -368,11 +384,12 @@ impl SettingsService {
             serde_json::to_string(&s.enabled_home_widgets).unwrap_or_else(|_| "[]".into());
         let norm_nav = normalize_nav_bar_style(&s.nav_bar_style);
         let norm_transition = normalize_screen_transition(Some(&s.screen_transition));
+        let norm_picker = normalize_flow_picker_style(&s.flow_picker_style);
         let clamped_hold = s.home_edit_hold_seconds.clamp(3, 10);
         let hold_secs = clamped_hold.to_string();
         let local_filter_short = s.local_filter_short_tracks.to_string();
 
-        let entries: [(&str, Option<&str>); 30] = [
+        let entries: [(&str, Option<&str>); 32] = [
             (keys::THEME, Some(&s.theme_id)),
             (keys::LANGUAGE, Some(s.language.as_key())),
             (keys::DEV_FIXTURES, Some(&dev_fixtures)),
@@ -394,6 +411,8 @@ impl SettingsService {
             (keys::FLOW_HERO_CARD, Some(&flow_hero)),
             (keys::FLOW_QUICK_ACCESS, Some(&flow_qa)),
             (keys::FLOW_LIBRARY, Some(&flow_lib)),
+            (keys::FLOW_PICKER_STYLE, Some(norm_picker)),
+            (keys::FLOW_LAST_VARIETY, Some(&s.flow_last_variety)),
             (keys::DOWNLOADS_QUICK_ACCESS, Some(&dl_qa)),
             (keys::DOWNLOADS_LIBRARY, Some(&dl_lib)),
             (keys::RESUME_PLAYBACK, Some(&resume_pb)),
@@ -410,6 +429,7 @@ impl SettingsService {
             let mut cached = s.clone();
             cached.nav_bar_style = norm_nav.to_string();
             cached.screen_transition = norm_transition.to_string();
+            cached.flow_picker_style = norm_picker.to_string();
             cached.home_edit_hold_seconds = clamped_hold;
             *guard = Some(cached);
         }
@@ -462,6 +482,22 @@ pub fn normalize_screen_transition(style: Option<&str>) -> &'static str {
         .copied()
         .find(|known| known.eq_ignore_ascii_case(trimmed))
         .unwrap_or(SCREEN_TRANSITIONS[0])
+}
+
+/// Flow variety pickers: bottom sheet, wheel, chips inside the card.
+pub const FLOW_PICKER_STYLES: [&str; 3] = ["SHEET", "WHEEL", "INLINE"];
+
+/// Flow variety used until the user picks one.
+pub const DEFAULT_FLOW_VARIETY: &str = "mix";
+
+/// Maps a stored or requested Flow picker style to a known id, falling back to `SHEET`.
+pub fn normalize_flow_picker_style(style: &str) -> &'static str {
+    let trimmed = style.trim();
+    FLOW_PICKER_STYLES
+        .iter()
+        .copied()
+        .find(|known| known.eq_ignore_ascii_case(trimmed))
+        .unwrap_or(FLOW_PICKER_STYLES[0])
 }
 
 pub fn is_valid_hex_color(color: &str) -> bool {
@@ -558,6 +594,31 @@ mod tests {
         assert_eq!(s.language, Language::System);
         assert_eq!(s.theme_id, DEFAULT_THEME_ID);
         assert!(s.downloads_wifi_only);
+    }
+
+    #[test]
+    fn flow_picker_settings_persist_and_fall_back() {
+        let store = Arc::new(MemoryStore::default());
+        let svc = SettingsService::new(store.clone());
+        let d = svc.load().unwrap();
+        assert_eq!(d.flow_picker_style, "SHEET");
+        assert_eq!(d.flow_last_variety, "mix");
+
+        svc.update(|s| {
+            s.flow_picker_style = "wheel".into();
+            s.flow_last_variety = "flow_config:happy".into();
+        })
+        .unwrap();
+        assert_eq!(svc.load().unwrap().flow_picker_style, "WHEEL");
+        let reloaded = SettingsService::new(store.clone()).load().unwrap();
+        assert_eq!(reloaded.flow_picker_style, "WHEEL");
+        assert_eq!(reloaded.flow_last_variety, "flow_config:happy");
+
+        store.set(keys::FLOW_PICKER_STYLE, "??").unwrap();
+        store.set(keys::FLOW_LAST_VARIETY, " ").unwrap();
+        let broken = SettingsService::new(store).load().unwrap();
+        assert_eq!(broken.flow_picker_style, "SHEET");
+        assert_eq!(broken.flow_last_variety, "mix");
     }
 
     #[test]

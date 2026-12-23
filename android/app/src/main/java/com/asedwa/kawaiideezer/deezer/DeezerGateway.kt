@@ -317,6 +317,11 @@ internal class DeezerGateway(private val arl: String, private val transport: Tra
     /** Rust çekirdeği için ham gw çağrısı; açılmış `results` JSON metni döner. */
     fun rawCall(method: String, bodyJson: String): String = callWithRefresh(method, JSONObject(bodyJson)).toString()
 
+    private val pipe by lazy { DeezerPipe(arl) }
+
+    /** GraphQL call for the Rust core; returns the raw response text. */
+    fun graphql(bodyJson: String): String = pipe.query(bodyJson)
+
     private fun callWithRefresh(method: String, body: JSONObject): JSONObject {
         val usedToken = synchronized(authLock) { apiToken }
         return try {
