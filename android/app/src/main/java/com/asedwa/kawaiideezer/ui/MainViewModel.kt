@@ -290,7 +290,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             flowHeroCardEnabled = true,
             flowQuickAccessPinned = true,
             flowLibraryPinned = true,
-            flowPickerStyle = FlowPickerStyle.SHEET.id,
+            flowPickerStyle = FlowPickerStyle.WHEEL.id,
             downloadsQuickAccessPinned = true,
             downloadsLibraryPinned = true,
             resumePlaybackEnabled = true,

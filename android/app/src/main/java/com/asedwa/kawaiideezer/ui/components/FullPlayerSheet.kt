@@ -217,7 +217,7 @@ fun FullPlayerSheet(
     isJamActive: Boolean = false,
     onOpenJam: () -> Unit = {},
     flowPicker: FlowPickerState = FlowPickerState(),
-    flowPickerStyle: FlowPickerStyle = FlowPickerStyle.SHEET,
+    flowPickerStyle: FlowPickerStyle = FlowPickerStyle.WHEEL,
     onPickFlow: (FfiFlowVariety) -> Unit = {},
     onOpenFlowPicker: () -> Unit = {},
     onLoadFlowVarieties: (Boolean) -> Unit = {}

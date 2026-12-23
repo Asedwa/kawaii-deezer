@@ -5830,7 +5830,7 @@ mod tests {
                 ..stale
             })
             .unwrap();
-        assert_eq!(updated.flow_picker_style, "SHEET");
+        assert_eq!(updated.flow_picker_style, "WHEEL");
         assert_eq!(core.get_last_flow_variety().unwrap().id, "flow_config:rock");
 
         core.clear_flow_varieties().unwrap();

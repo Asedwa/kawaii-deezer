@@ -27,6 +27,7 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-23 — Flow picker: the wheel (Çark) is the default style; a style already saved in settings is kept.
 - 2026-12-23 — Version 1.2.3.
 - 2026-12-23 — Flow wheel: discs roll while they are swiped and their items open out of the centre one after another (plain sliding when system animations are off). Disc and backdrop colours come from the theme accent through `core-themes::flow_wheel_colors`, which keeps white labels readable. A selected item near the rim is no longer cut off. The motion itself is Compose drawing code and stays in Kotlin.
 - 2026-12-23 — Turning the phone sideways no longer crashes (`Key Ana sayfa was used multiple times`): portrait and landscape share one Scaffold in `MainActivity`, so the tab content is no longer built twice and keeps its scroll position. `DownloadPersistenceTest` looks for the renamed work queue again (`android: ekran döndürünce oluşan çökme düzeltildi`).

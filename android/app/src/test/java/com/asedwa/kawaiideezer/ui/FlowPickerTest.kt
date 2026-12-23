@@ -46,8 +46,8 @@ class FlowPickerTest {
         assertEquals("mix", state.mix.id)
     }
 
-    @Test fun unknownPickerStyleFallsBackToTheSheet() {
-        assertEquals(FlowPickerStyle.SHEET, FlowPickerStyle.fromId("??"))
+    @Test fun unknownPickerStyleFallsBackToTheWheel() {
+        assertEquals(FlowPickerStyle.WHEEL, FlowPickerStyle.fromId("??"))
         FlowPickerStyle.entries.forEach { assertEquals(it, FlowPickerStyle.fromId(it.id)) }
     }
 }

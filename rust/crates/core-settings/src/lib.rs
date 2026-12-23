@@ -484,13 +484,13 @@ pub fn normalize_screen_transition(style: Option<&str>) -> &'static str {
         .unwrap_or(SCREEN_TRANSITIONS[0])
 }
 
-/// Flow variety pickers: bottom sheet, wheel, chips inside the card.
-pub const FLOW_PICKER_STYLES: [&str; 3] = ["SHEET", "WHEEL", "INLINE"];
+/// Flow variety pickers: wheel (default), bottom sheet, chips inside the card.
+pub const FLOW_PICKER_STYLES: [&str; 3] = ["WHEEL", "SHEET", "INLINE"];
 
 /// Flow variety used until the user picks one.
 pub const DEFAULT_FLOW_VARIETY: &str = "mix";
 
-/// Maps a stored or requested Flow picker style to a known id, falling back to `SHEET`.
+/// Maps a stored or requested Flow picker style to a known id, falling back to `WHEEL`.
 pub fn normalize_flow_picker_style(style: &str) -> &'static str {
     let trimmed = style.trim();
     FLOW_PICKER_STYLES
@@ -601,23 +601,23 @@ mod tests {
         let store = Arc::new(MemoryStore::default());
         let svc = SettingsService::new(store.clone());
         let d = svc.load().unwrap();
-        assert_eq!(d.flow_picker_style, "SHEET");
+        assert_eq!(d.flow_picker_style, "WHEEL");
         assert_eq!(d.flow_last_variety, "mix");
 
         svc.update(|s| {
-            s.flow_picker_style = "wheel".into();
+            s.flow_picker_style = "sheet".into();
             s.flow_last_variety = "flow_config:happy".into();
         })
         .unwrap();
-        assert_eq!(svc.load().unwrap().flow_picker_style, "WHEEL");
+        assert_eq!(svc.load().unwrap().flow_picker_style, "SHEET");
         let reloaded = SettingsService::new(store.clone()).load().unwrap();
-        assert_eq!(reloaded.flow_picker_style, "WHEEL");
+        assert_eq!(reloaded.flow_picker_style, "SHEET");
         assert_eq!(reloaded.flow_last_variety, "flow_config:happy");
 
         store.set(keys::FLOW_PICKER_STYLE, "??").unwrap();
         store.set(keys::FLOW_LAST_VARIETY, " ").unwrap();
         let broken = SettingsService::new(store).load().unwrap();
-        assert_eq!(broken.flow_picker_style, "SHEET");
+        assert_eq!(broken.flow_picker_style, "WHEEL");
         assert_eq!(broken.flow_last_variety, "mix");
     }
 

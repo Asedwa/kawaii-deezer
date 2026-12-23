@@ -13,7 +13,7 @@ enum class FlowPickerStyle(val title: String, val description: String) {
     val id: String get() = name
 
     companion object {
-        fun fromId(id: String): FlowPickerStyle = entries.firstOrNull { it.name == id } ?: SHEET
+        fun fromId(id: String): FlowPickerStyle = entries.firstOrNull { it.name == id } ?: WHEEL
     }
 }
 
