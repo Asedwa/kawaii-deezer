@@ -26,6 +26,10 @@
 
 ## Preview
 
+<a href="https://github.com/Asedwa/kawaii-deezer/releases/download/v1.1.3/kawaii-deezer-promo.mp4">
+  <img src="docs/images/promo-preview.jpg" alt="Watch the Kawaii Deezer promo video (40 seconds)" width="100%" />
+</a>
+
 https://github.com/user-attachments/assets/0e7050b3-c3e0-490d-b5cc-8272c1c09e37
 
 Hey everyone! For a while I've been working on an open-source Android music player project out of personal need and curiosity, and now that it's ready to share, I wanted to post it here. It's called **Kawaii Deezer**.
