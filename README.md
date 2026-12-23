@@ -26,9 +26,7 @@
 
 ## Preview
 
-<a href="https://github.com/Asedwa/kawaii-deezer/releases/download/v1.1.3/kawaii-deezer-promo.mp4">
-  <img src="docs/images/promo-preview.jpg" alt="Watch the Kawaii Deezer promo video (40 seconds)" width="100%" />
-</a>
+https://github.com/user-attachments/assets/18d9681b-af98-4971-ace2-d90f708d0921
 
 https://github.com/user-attachments/assets/0e7050b3-c3e0-490d-b5cc-8272c1c09e37
 
