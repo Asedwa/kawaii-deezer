@@ -3,6 +3,7 @@ package com.asedwa.kawaiideezer.player
 import android.app.Application
 import android.content.Context
 import android.os.Looper
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
@@ -50,6 +51,21 @@ class QueueSessionPlayerTest {
         assertEquals(2, nextCount)
         assertEquals(2, previousCount)
         assertTrue(delegate.seeks.isEmpty())
+    }
+
+    @Test fun loadingFlagLeftOverAfterPlaybackEndsDoesNotCrashTheSession() {
+        for (endedState in listOf(Player.STATE_IDLE, Player.STATE_ENDED)) {
+            val delegate = object : ForwardingPlayer(SingleStreamPlayer()) {
+                override fun getPlaybackState() = endedState
+                override fun isLoading() = true
+            }
+            val player = QueueSessionPlayer(delegate, ::completedJob, ::completedJob)
+
+            player.updateQueue(queue(size = 1))
+
+            assertEquals(endedState, player.playbackState)
+            assertFalse(player.isLoading)
+        }
     }
 
     @Test fun queueChangesNotifyControllersWithoutReloadingTheStream() {

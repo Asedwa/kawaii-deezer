@@ -17,6 +17,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
+import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -139,6 +140,11 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Compose 1.7 crashes ("LayoutNode should be attached to an owner") when the screen
+            // changes during a scrolling screenshot. Ordinary screenshots are unaffected.
+            window.decorView.scrollCaptureHint = View.SCROLL_CAPTURE_HINT_EXCLUDE_DESCENDANTS
+        }
         handleIncomingIntent(intent)
         setContent {
             val activeTheme by viewModel.activeTheme.collectAsState()

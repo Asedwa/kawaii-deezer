@@ -1,5 +1,6 @@
 package com.asedwa.kawaiideezer.player
 
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -16,7 +17,7 @@ internal class QueueSessionPlayer(
     private val skipNext: () -> Job,
     private val skipPrevious: () -> Job,
     private val resumeFromIdle: (() -> Job)? = null
-) : ForwardingSimpleBasePlayer(delegate) {
+) : ForwardingSimpleBasePlayer(ConsistentLoadingPlayer(delegate)) {
     private var canSkipNext = false
     private var canSkipPrevious = false
 
@@ -71,4 +72,14 @@ internal class QueueSessionPlayer(
             }
         }
     }
+}
+
+/**
+ * ExoPlayer can still report loading for a moment after it goes idle or ends, a combination
+ * [ForwardingSimpleBasePlayer] rejects by throwing, which would crash the app during playback.
+ */
+@UnstableApi
+private class ConsistentLoadingPlayer(player: Player) : ForwardingPlayer(player) {
+    override fun isLoading(): Boolean =
+        super.isLoading() && playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED
 }
