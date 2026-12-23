@@ -1,7 +1,7 @@
 # Flow varieties (moods and genres) — design
 
 Date: 2026-12-23
-Status: waiting for user approval
+Status: approved by the user on 2026-12-23
 
 ## Intent
 
@@ -130,7 +130,8 @@ small preview, title and one-line description. The change applies at once.
 
 - Token exchange (`auth.deezer.com/login/arl`) and the HTTP post: the session cookie lives in Android's Keystore
   storage and `DeezerGateway` already owns the session. The token is kept in memory only, renewed shortly before
-  expiry or once on HTTP 401, and never logged.
+  expiry or once when Deezer rejects it, and never logged. Checked on 2026-12-23: the API reports a bad token as
+  HTTP 200 with an error type starting with `JwtToken`, and a token lives about 6 minutes.
 - "Karışık" keeps using today's `DeezerSession.flow()`, for the first batch and for refills.
 - `PlaybackManager` asks Rust whether a refill is due when the track changes.
 - Compose: one `FlowPickerState` in `MainViewModel`, three views (`FlowWheelPicker`, `FlowSheetPicker`,
@@ -145,8 +146,7 @@ small preview, title and one-line description. The change applies at once.
 4. Settings section, then the wheel, then the rails.
 5. Endless refill.
 
-Each step ends with a debug build. Automated tests are written with the Rust code but only run after the user
-agrees (AGENTS.md section 8).
+Each step ends with a debug build. The user agreed to running the automated tests for this work.
 
 ## Risks
 
