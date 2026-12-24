@@ -21,6 +21,21 @@ if [[ "$(git rev-parse origin/main)" != "$target" ]]; then
 fi
 repo_name="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 
+# Load local release signing environment if not already exported, and refuse debug-signed publishes.
+signing_env="${KAWAII_DEEZER_SIGNING_ENV:-$repo_dir/../kawaii-deezer-imza-anahtari/signing.env}"
+if [[ -z "${KAWAII_DEEZER_RELEASE_STORE_FILE:-}" && -z "${PLASMAWAVE_RELEASE_STORE_FILE:-}" && -f "$signing_env" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$signing_env"
+    set +a
+fi
+store_file="${KAWAII_DEEZER_RELEASE_STORE_FILE:-${PLASMAWAVE_RELEASE_STORE_FILE:-}}"
+if [[ -z "$store_file" || ! -f "$store_file" ]]; then
+    echo "Release keystore is not configured; refusing to publish a debug-signed APK." >&2
+    echo "Set KAWAII_DEEZER_RELEASE_STORE_FILE (or provide $signing_env) and retry." >&2
+    exit 1
+fi
+
 # The Rust libraries are ignored by Git, so rebuild them from this commit.
 (
     cd rust
@@ -44,6 +59,13 @@ artifact_dir="$(mktemp -d "${TMPDIR:-/tmp}/kawaii-deezer-apk.XXXXXX")"
 trap 'rm -rf -- "$artifact_dir"' EXIT
 artifact_name="kawaii-deezer-${version}.apk"
 cp android/app/build/outputs/apk/release/app-release.apk "$artifact_dir/$artifact_name"
+apksigner_bin="$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+if [[ -n "$apksigner_bin" ]]; then
+    if "$apksigner_bin" verify --print-certs "$artifact_dir/$artifact_name" | grep -q "CN=Android Debug"; then
+        echo "Built release APK is signed with Android Debug key; aborting publication." >&2
+        exit 1
+    fi
+fi
 
 tag="v${version}"
 if gh release view "$tag" --repo "$repo_name" >/dev/null 2>&1; then
