@@ -71,8 +71,9 @@ fn foreground_on(surface: u32) -> u32 {
 }
 
 pub fn component_colors(background: u32, card: u32, accent: u32) -> ComponentColors {
-    let is_dark = relative_luminance(card) < 0.34;
     let on_card = foreground_on(card);
+    // Decided by the text that reads best, not by a luminance limit: a mid grey counts as light.
+    let is_dark = on_card == WHITE;
     // The surface closest to the text decides: cards on dark themes, the background on light ones.
     let hardest = if is_dark == (relative_luminance(card) >= relative_luminance(background)) {
         card
@@ -167,7 +168,7 @@ mod tests {
                             let best = contrast_ratio(foreground_on(bg), bg);
                             let ratio = contrast_ratio(fg, bg);
                             assert!(
-                                ratio >= min.min(best - 0.7),
+                                ratio >= f32::min(min, best - 0.7),
                                 "{name}: {fg:08X} on {bg:08X} is {ratio} (accent {accent:08X})"
                             );
                         }
