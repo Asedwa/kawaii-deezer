@@ -27,6 +27,7 @@ Migration status and change log. Read only the section relevant to the task.
 - `LyricsRepository`, `AppUpdater` — use Rust types; part of their I/O is in Kotlin. Not audited.
 
 ## Done
+- 2026-12-24 — Ambient backgrounds: per-scene loop tempos, depth layers, rocking/radial-fade/meteor-tail/bokeh visual polish in `core-themes::ambient` & `AmbientSceneRenderer`, 60 FPS shaped rendering, global speed/intensity settings with one-tap default reset in `core-settings`, categorized picker, and edge-to-edge safe bottom spacing in the full-screen preview (`arka plan: sahne bazlı ritim, hız/yoğunluk ayarı ve önizleme alt menüsü düzeltildi`).
 - 2026-12-24 — Version 1.3.1.
 - 2026-12-24 — Two crashes fixed: the media session no longer throws when ExoPlayer still reports loading after going idle or ending, and scrolling screenshots are disabled because Compose 1.7 crashes when the screen changes during one (`Oynatma sonunda ve uzun ekran görüntüsünde oluşan çökmeler düzeltildi`).
 - 2026-12-24 — A track downloaded in several qualities now plays its best copy from every list, and the quality label follows the file that is playing, also after automatic transitions. The ranking lives in `core-downloads` (`İndirilen şarkılarda en iyi kopya seçiliyor ve kalite etiketi düzeltildi`).

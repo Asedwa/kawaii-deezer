@@ -29,6 +29,8 @@ pub enum AmbientShape {
     /// Large blurred light.
     Glow,
     Dot,
+    /// Soft radial-bokeh dot for dreamy near-field snow/particles.
+    SoftDot,
     Heart,
     Star,
     Sparkle,
@@ -71,6 +73,8 @@ pub struct AmbientSprite {
     pub hop: f32,
     pub hop_cycles: i32,
     pub spin_turns: i32,
+    /// Gentle oscillation amplitude in degrees around `rotation_deg` (follows `sway_cycles`).
+    pub rock_deg: f32,
     /// Edge-on flips per loop, for tumbling petals.
     pub flutter_cycles: i32,
     pub alpha: f32,
@@ -105,6 +109,7 @@ impl AmbientSprite {
             hop: 0.0,
             hop_cycles: 0,
             spin_turns: 0,
+            rock_deg: 0.0,
             flutter_cycles: 0,
             alpha,
             twinkle: 0.0,
@@ -181,6 +186,8 @@ pub struct AmbientMeteor {
 /// Layers are drawn in field order; clouds and sprites follow the backdrop.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AmbientScene {
+    /// Natural duration of one seamless loop at 1.0x speed, in milliseconds.
+    pub loop_millis: u32,
     pub rays: Option<AmbientRays>,
     pub dot_grid: Option<AmbientDotGrid>,
     pub staves: Vec<AmbientStaff>,
@@ -277,13 +284,14 @@ fn sky_stars(count: u32, seed: u32, bottom: f32) -> impl Iterator<Item = Ambient
 
 fn sun_rays() -> AmbientScene {
     AmbientScene {
+        loop_millis: 20_000,
         rays: Some(AmbientRays {
             x: 0.5,
-            y: 0.40,
-            count: 14,
+            y: 0.36,
+            count: 12,
             slots_per_loop: 2,
             tone: AmbientTone::Soft,
-            alpha: 0.13,
+            alpha: 0.18,
         }),
         dot_grid: Some(AmbientDotGrid {
             step: 0.105,
@@ -295,9 +303,9 @@ fn sun_rays() -> AmbientScene {
             AmbientShape::Glow,
             AmbientTone::Soft,
             0.5,
-            0.40,
-            0.70,
-            0.20,
+            0.36,
+            0.78,
+            0.24,
         )],
         ..AmbientScene::default()
     }
@@ -308,25 +316,26 @@ fn cloud_night() -> AmbientScene {
         AmbientSprite::still(
             AmbientShape::Glow,
             AmbientTone::Soft,
-            0.18,
-            0.13,
-            0.55,
-            0.26,
+            0.82,
+            0.14,
+            0.52,
+            0.25,
         ),
         AmbientSprite {
-            rotation_deg: 20.0,
-            sway_y: 0.008,
+            rotation_deg: -18.0,
+            sway_y: 0.014,
+            rock_deg: 5.0,
             ..AmbientSprite::still(
                 AmbientShape::Crescent,
                 AmbientTone::Highlight,
-                0.18,
-                0.13,
-                0.085,
-                0.36,
+                0.82,
+                0.14,
+                0.082,
+                0.40,
             )
         },
     ];
-    sprites.extend(sky_stars(34, 11, 0.70));
+    sprites.extend(sky_stars(34, 11, 0.62));
     let layer =
         |y, size, spacing, pattern, patterns_per_loop, tone, background_mix| AmbientCloudLayer {
             y,
@@ -339,34 +348,35 @@ fn cloud_night() -> AmbientScene {
             alpha: 0.92,
         };
     AmbientScene {
+        loop_millis: 24_000,
         sprites,
         clouds: vec![
             layer(
-                0.70,
-                0.15,
+                0.58,
+                0.14,
                 0.27,
-                vec![1.0, 0.8],
+                vec![1.0, 0.82],
                 -1,
                 AmbientTone::Deep,
-                0.80,
+                0.82,
             ),
             layer(
-                0.775,
-                0.17,
-                0.31,
-                vec![0.85, 1.1, 0.95],
+                0.66,
+                0.16,
+                0.30,
+                vec![0.85, 1.12, 0.94],
                 -1,
                 AmbientTone::Mid,
-                0.72,
+                0.74,
             ),
             layer(
-                0.85,
-                0.19,
-                0.36,
-                vec![1.05, 0.8, 1.15, 0.9],
-                -1,
+                0.74,
+                0.18,
+                0.33,
+                vec![1.05, 0.82, 1.15, 0.90],
+                -2,
                 AmbientTone::Soft,
-                0.62,
+                0.64,
             ),
         ],
         ..AmbientScene::default()
@@ -374,17 +384,50 @@ fn cloud_night() -> AmbientScene {
 }
 
 fn kawaii_confetti() -> AmbientScene {
-    const COUNT: u32 = 28;
-    let sprites = (0..COUNT)
-        .map(|i| {
-            let (x, y) = scatter(i, COUNT, 23);
+    struct ConfettiLayer {
+        count: u32,
+        fall: i32,
+        min_size: f32,
+        max_size: f32,
+        min_sway: f32,
+        max_sway: f32,
+        alpha: f32,
+        seed: u32,
+    }
+    // Two depth layers (far slow/soft, near faster/clearer) create natural parallax.
+    const LAYERS: [ConfettiLayer; 2] = [
+        ConfettiLayer {
+            count: 16,
+            fall: 1,
+            min_size: 0.013,
+            max_size: 0.022,
+            min_sway: 0.018,
+            max_sway: 0.038,
+            alpha: 0.25,
+            seed: 23,
+        },
+        ConfettiLayer {
+            count: 14,
+            fall: 2,
+            min_size: 0.023,
+            max_size: 0.036,
+            min_sway: 0.028,
+            max_sway: 0.055,
+            alpha: 0.42,
+            seed: 37,
+        },
+    ];
+    let mut sprites = Vec::with_capacity(30);
+    for layer in LAYERS {
+        for i in 0..layer.count {
+            let (x, y) = scatter(i, layer.count, layer.seed);
             let shape = pick(
                 [
                     AmbientShape::Heart,
                     AmbientShape::Sparkle,
                     AmbientShape::Star,
                 ],
-                i,
+                i + layer.seed,
             );
             let tone = pick(
                 [
@@ -393,21 +436,22 @@ fn kawaii_confetti() -> AmbientScene {
                     AmbientTone::Bright,
                     AmbientTone::Mid,
                 ],
-                i,
+                i + layer.seed,
             );
-            // Hearts only rock; a spinning heart reads as clutter.
-            let spin_turns = if shape == AmbientShape::Heart {
-                0
+            // Hearts gently rock side to side; stars and sparkles slowly spin.
+            let (spin_turns, rock_deg) = if shape == AmbientShape::Heart {
+                (0, 16.0)
             } else {
-                pick([1, -1], i / 3)
+                (pick([1, -1], i / 3), 0.0)
             };
-            AmbientSprite {
-                rotation_deg: noise_in(i, 24, -24.0, 24.0),
-                travel_y: 1,
-                sway_x: noise_in(i, 25, 0.02, 0.06),
-                sway_cycles: pick([1, 2], i),
-                sway_phase: noise(i, 26) * std::f32::consts::TAU,
+            sprites.push(AmbientSprite {
+                rotation_deg: noise_in(i, layer.seed + 1, -18.0, 18.0),
+                travel_y: layer.fall,
+                sway_x: noise_in(i, layer.seed + 2, layer.min_sway, layer.max_sway),
+                sway_cycles: pick([2, 3], i),
+                sway_phase: noise(i, layer.seed + 3) * std::f32::consts::TAU,
                 spin_turns,
+                rock_deg,
                 twinkle: 0.35,
                 twinkle_cycles: 3,
                 ..AmbientSprite::still(
@@ -415,13 +459,14 @@ fn kawaii_confetti() -> AmbientScene {
                     tone,
                     x,
                     wrap_range(y),
-                    noise_in(i, 27, 0.016, 0.034),
-                    0.36,
+                    noise_in(i, layer.seed + 4, layer.min_size, layer.max_size),
+                    layer.alpha,
                 )
-            }
-        })
-        .collect();
+            });
+        }
+    }
     AmbientScene {
+        loop_millis: 24_000,
         sprites,
         ..AmbientScene::default()
     }
@@ -431,51 +476,57 @@ fn note_staff() -> AmbientScene {
     const NOTES_PER_STAFF: u32 = 6;
     let staff = |y, waves, cycles, tone| AmbientStaff {
         y,
-        amplitude: 0.045,
+        amplitude: 0.042,
         waves,
         cycles,
-        line_gap: 0.028,
+        line_gap: 0.026,
         line_width: 0.0035,
         tone,
         alpha: 0.30,
     };
     let staves = vec![
-        staff(0.22, 1.0, 2, AmbientTone::Soft),
-        staff(0.72, 1.25, -2, AmbientTone::Mid),
+        staff(0.24, 1.0, 3, AmbientTone::Soft),
+        staff(0.62, 1.25, -3, AmbientTone::Mid),
     ];
-    let mut sprites = vec![AmbientSprite::still(
-        AmbientShape::Glow,
-        AmbientTone::Soft,
-        0.5,
-        0.22,
-        0.75,
-        0.16,
-    )];
+    let mut sprites = vec![
+        AmbientSprite::still(
+            AmbientShape::Glow,
+            AmbientTone::Soft,
+            0.45,
+            0.24,
+            0.72,
+            0.16,
+        ),
+        AmbientSprite::still(AmbientShape::Glow, AmbientTone::Mid, 0.55, 0.62, 0.64, 0.13),
+    ];
     for (row, staff) in staves.iter().enumerate() {
         for i in 0..NOTES_PER_STAFF {
             let id = row as u32 * NOTES_PER_STAFF + i;
-            let x = (i as f32 + 0.5) / NOTES_PER_STAFF as f32;
+            let jitter = noise_in(id, 30, -0.032, 0.032);
+            let x = ((i as f32 + 0.5) / NOTES_PER_STAFF as f32 + jitter).clamp(0.08, 0.92);
             sprites.push(AmbientSprite {
                 // Same phase as the staff at this x, so the note rides the wave.
                 offset_y: (noise(id, 31) * 4.0).round() * staff.line_gap - 2.0 * staff.line_gap,
-                rotation_deg: noise_in(id, 32, -10.0, 10.0),
+                rotation_deg: noise_in(id, 32, -8.0, 8.0),
                 sway_y: staff.amplitude,
                 sway_cycles: -staff.cycles,
                 sway_phase: staff.waves * x * std::f32::consts::TAU,
-                hop: 0.035,
-                hop_cycles: 11,
+                hop: 0.028,
+                hop_cycles: 10,
+                rock_deg: 10.0,
                 ..AmbientSprite::still(
                     pick([AmbientShape::Note, AmbientShape::BeamedNotes], id),
                     pick([AmbientTone::Highlight, AmbientTone::Bright], id / 2),
                     x,
                     staff.y,
-                    0.020,
+                    0.021,
                     0.50,
                 )
             });
         }
     }
     AmbientScene {
+        loop_millis: 20_000,
         staves,
         sprites,
         ..AmbientScene::default()
@@ -483,7 +534,12 @@ fn note_staff() -> AmbientScene {
 }
 
 fn sakura() -> AmbientScene {
-    const COUNT: u32 = 24;
+    // (count, fall, min size, max size, alpha, flutter range start, seed) from far to near.
+    const DEPTHS: [(u32, i32, f32, f32, f32, i32, u32); 3] = [
+        (10, 1, 0.014, 0.020, 0.25, 4, 41),
+        (10, 1, 0.020, 0.028, 0.37, 5, 48),
+        (6, 2, 0.028, 0.036, 0.48, 6, 55),
+    ];
     let mut sprites = vec![
         AmbientSprite::still(
             AmbientShape::Glow,
@@ -493,92 +549,133 @@ fn sakura() -> AmbientScene {
             0.75,
             0.22,
         ),
-        AmbientSprite::still(AmbientShape::Glow, AmbientTone::Mid, 0.90, 0.85, 0.65, 0.14),
+        AmbientSprite::still(AmbientShape::Glow, AmbientTone::Mid, 0.90, 0.82, 0.65, 0.14),
     ];
-    sprites.extend((0..COUNT).map(|i| {
-        let (x, y) = scatter(i, COUNT, 41);
-        AmbientSprite {
-            rotation_deg: noise_in(i, 42, 0.0, 360.0),
-            travel_x: 1,
-            travel_y: pick([1, 2], i),
-            sway_x: noise_in(i, 43, 0.02, 0.05),
-            sway_y: 0.012,
-            sway_cycles: pick([2, 3], i / 2),
-            sway_phase: noise(i, 44) * std::f32::consts::TAU,
-            spin_turns: pick([1, -2, 2], i),
-            flutter_cycles: pick([3, 4, 5], i),
-            ..AmbientSprite::still(
-                AmbientShape::Petal,
-                pick(
-                    [
-                        AmbientTone::Soft,
-                        AmbientTone::Highlight,
-                        AmbientTone::Bright,
-                    ],
-                    i,
-                ),
-                wrap_range(x),
-                wrap_range(y),
-                noise_in(i, 45, 0.018, 0.034),
-                0.42,
-            )
-        }
-    }));
+    for (count, fall, min_size, max_size, alpha, flutter_base, seed) in DEPTHS {
+        sprites.extend((0..count).map(move |i| {
+            let (x, y) = scatter(i, count, seed);
+            AmbientSprite {
+                rotation_deg: noise_in(i, seed + 1, 0.0, 360.0),
+                travel_x: 1,
+                travel_y: if fall == 1 && i % 3 == 0 { 2 } else { fall },
+                sway_x: noise_in(i, seed + 2, 0.022, 0.048),
+                sway_y: 0.012,
+                sway_cycles: pick([2, 3], i / 2),
+                sway_phase: noise(i, seed + 3) * std::f32::consts::TAU,
+                spin_turns: pick([1, -2, 2], i),
+                flutter_cycles: pick([flutter_base, flutter_base + 1], i),
+                ..AmbientSprite::still(
+                    AmbientShape::Petal,
+                    pick(
+                        [
+                            AmbientTone::Soft,
+                            AmbientTone::Highlight,
+                            AmbientTone::Bright,
+                        ],
+                        i + seed,
+                    ),
+                    wrap_range(x),
+                    wrap_range(y),
+                    noise_in(i, seed + 4, min_size, max_size),
+                    alpha,
+                )
+            }
+        }));
+    }
     AmbientScene {
+        loop_millis: 26_000,
         sprites,
         ..AmbientScene::default()
     }
 }
 
 fn bubbles() -> AmbientScene {
-    const COUNT: u32 = 18;
+    struct BubbleTier {
+        count: u32,
+        rise: i32,
+        min_size: f32,
+        max_size: f32,
+        min_sway: f32,
+        max_sway: f32,
+        alpha: f32,
+        seed: u32,
+    }
+    const TIERS: [BubbleTier; 3] = [
+        BubbleTier {
+            count: 8,
+            rise: -2,
+            min_size: 0.013,
+            max_size: 0.024,
+            min_sway: 0.015,
+            max_sway: 0.030,
+            alpha: 0.30,
+            seed: 51,
+        },
+        BubbleTier {
+            count: 6,
+            rise: -2,
+            min_size: 0.026,
+            max_size: 0.042,
+            min_sway: 0.022,
+            max_sway: 0.040,
+            alpha: 0.42,
+            seed: 57,
+        },
+        BubbleTier {
+            count: 6,
+            rise: -1,
+            min_size: 0.048,
+            max_size: 0.072,
+            min_sway: 0.032,
+            max_sway: 0.052,
+            alpha: 0.48,
+            seed: 63,
+        },
+    ];
     let mut sprites = vec![AmbientSprite::still(
         AmbientShape::Glow,
         AmbientTone::Mid,
         0.5,
-        1.0,
-        0.90,
-        0.24,
+        0.95,
+        0.88,
+        0.22,
     )];
-    sprites.extend((0..COUNT).map(|i| {
-        let (x, y) = scatter(i, COUNT, 51);
-        // Small bubbles rise faster so the big ones stay calm.
-        let small = i % 3 != 0;
-        let size = if small {
-            noise_in(i, 52, 0.014, 0.032)
-        } else {
-            noise_in(i, 52, 0.045, 0.075)
-        };
-        AmbientSprite {
-            travel_y: if small { -2 } else { -1 },
-            sway_x: noise_in(i, 53, 0.015, 0.04),
-            sway_cycles: pick([2, 3], i),
-            sway_phase: noise(i, 54) * std::f32::consts::TAU,
-            ..AmbientSprite::still(
-                AmbientShape::Bubble,
-                pick(
-                    [
-                        AmbientTone::Highlight,
-                        AmbientTone::Soft,
-                        AmbientTone::Bright,
-                    ],
-                    i,
-                ),
-                x,
-                wrap_range(y),
-                size,
-                0.46,
-            )
-        }
-    }));
+    for tier in TIERS {
+        sprites.extend((0..tier.count).map(move |i| {
+            let (x, y) = scatter(i, tier.count, tier.seed);
+            AmbientSprite {
+                travel_y: tier.rise,
+                sway_x: noise_in(i, tier.seed + 1, tier.min_sway, tier.max_sway),
+                sway_cycles: if tier.rise == -1 { 3 } else { pick([2, 3], i) },
+                sway_phase: noise(i, tier.seed + 2) * std::f32::consts::TAU,
+                ..AmbientSprite::still(
+                    AmbientShape::Bubble,
+                    pick(
+                        [
+                            AmbientTone::Highlight,
+                            AmbientTone::Soft,
+                            AmbientTone::Bright,
+                        ],
+                        i + tier.seed,
+                    ),
+                    x,
+                    wrap_range(y),
+                    noise_in(i, tier.seed + 3, tier.min_size, tier.max_size),
+                    tier.alpha,
+                )
+            }
+        }));
+    }
     AmbientScene {
+        loop_millis: 24_000,
         sprites,
         ..AmbientScene::default()
     }
 }
 
 fn shooting_stars() -> AmbientScene {
-    const METEORS: u32 = 5;
+    const METEORS: u32 = 6;
+    const ANGLES: [(f32, f32); 3] = [(-0.78, 0.42), (-0.68, 0.48), (-0.84, 0.34)];
     let mut sprites = vec![
         AmbientSprite::still(
             AmbientShape::Glow,
@@ -590,20 +687,24 @@ fn shooting_stars() -> AmbientScene {
         ),
         AmbientSprite::still(AmbientShape::Glow, AmbientTone::Mid, 0.85, 0.75, 0.75, 0.16),
     ];
-    sprites.extend(sky_stars(46, 61, 1.0));
+    sprites.extend(sky_stars(46, 61, 0.92));
     let meteors = (0..METEORS)
-        .map(|i| AmbientMeteor {
-            x: noise_in(i, 62, 0.45, 1.05),
-            y: noise_in(i, 63, 0.02, 0.50),
-            dx: -0.75,
-            dy: 0.42,
-            tail: noise_in(i, 64, 0.22, 0.34),
-            start: (i as f32 + 0.6 * noise(i, 65)) / METEORS as f32,
-            duration: 0.055,
-            alpha: 0.70,
+        .map(|i| {
+            let (dx, dy) = pick(ANGLES, i);
+            AmbientMeteor {
+                x: noise_in(i, 62, 0.48, 1.05),
+                y: noise_in(i, 63, 0.03, 0.46),
+                dx,
+                dy,
+                tail: noise_in(i, 64, 0.22, 0.34),
+                start: (i as f32 + 0.55 * noise(i, 65)) / METEORS as f32,
+                duration: 0.036,
+                alpha: 0.78,
+            }
         })
         .collect();
     AmbientScene {
+        loop_millis: 18_000,
         sprites,
         meteors,
         ..AmbientScene::default()
@@ -611,11 +712,51 @@ fn shooting_stars() -> AmbientScene {
 }
 
 fn snow_night() -> AmbientScene {
-    // (count, min size, max size, falls per loop, alpha) from far to near.
-    const DEPTHS: [(u32, f32, f32, i32, f32); 3] = [
-        (34, 0.0035, 0.0055, 1, 0.34),
-        (22, 0.0070, 0.0100, 2, 0.46),
-        (11, 0.0130, 0.0190, 3, 0.40),
+    struct SnowLayer {
+        count: u32,
+        shape: AmbientShape,
+        min_size: f32,
+        max_size: f32,
+        drift_x: i32,
+        falls: i32,
+        min_sway: f32,
+        max_sway: f32,
+        alpha: f32,
+    }
+    const DEPTHS: [SnowLayer; 3] = [
+        SnowLayer {
+            count: 34,
+            shape: AmbientShape::Dot,
+            min_size: 0.0032,
+            max_size: 0.0052,
+            drift_x: 0,
+            falls: 1,
+            min_sway: 0.018,
+            max_sway: 0.035,
+            alpha: 0.32,
+        },
+        SnowLayer {
+            count: 22,
+            shape: AmbientShape::SoftDot,
+            min_size: 0.009,
+            max_size: 0.014,
+            drift_x: 1,
+            falls: 2,
+            min_sway: 0.025,
+            max_sway: 0.048,
+            alpha: 0.46,
+        },
+        SnowLayer {
+            count: 12,
+            shape: AmbientShape::SoftDot,
+            min_size: 0.018,
+            max_size: 0.028,
+            drift_x: 1,
+            falls: 3,
+            min_sway: 0.032,
+            max_sway: 0.058,
+            alpha: 0.42,
+        },
     ];
     let mut sprites = vec![AmbientSprite::still(
         AmbientShape::Glow,
@@ -625,27 +766,29 @@ fn snow_night() -> AmbientScene {
         0.95,
         0.22,
     )];
-    for (depth, (count, min, max, falls, alpha)) in DEPTHS.into_iter().enumerate() {
+    for (depth, layer) in DEPTHS.into_iter().enumerate() {
         let seed = 71 + depth as u32 * 10;
-        sprites.extend((0..count).map(|i| {
-            let (x, y) = scatter(i, count, seed);
+        sprites.extend((0..layer.count).map(move |i| {
+            let (x, y) = scatter(i, layer.count, seed);
             AmbientSprite {
-                travel_y: falls,
-                sway_x: noise_in(i, seed + 1, 0.01, 0.035),
+                travel_x: layer.drift_x,
+                travel_y: layer.falls,
+                sway_x: noise_in(i, seed + 1, layer.min_sway, layer.max_sway),
                 sway_cycles: pick([1, 2, 3], i),
                 sway_phase: noise(i, seed + 2) * std::f32::consts::TAU,
                 ..AmbientSprite::still(
-                    AmbientShape::Dot,
+                    layer.shape,
                     AmbientTone::Highlight,
-                    x,
+                    if layer.drift_x != 0 { wrap_range(x) } else { x },
                     wrap_range(y),
-                    noise_in(i, seed + 3, min, max),
-                    alpha,
+                    noise_in(i, seed + 3, layer.min_size, layer.max_size),
+                    layer.alpha,
                 )
             }
         }));
     }
     AmbientScene {
+        loop_millis: 30_000,
         sprites,
         ..AmbientScene::default()
     }
@@ -677,6 +820,11 @@ mod tests {
     fn every_scene_id_resolves() {
         for (id, scene) in scenes() {
             assert_ne!(scene, AmbientScene::default(), "{id} is empty");
+            assert!(
+                (12_000..=36_000).contains(&scene.loop_millis),
+                "{id}: loop_millis={} out of range",
+                scene.loop_millis
+            );
         }
     }
 

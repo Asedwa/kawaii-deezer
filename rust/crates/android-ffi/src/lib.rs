@@ -449,6 +449,8 @@ pub struct FfiSettings {
     pub enabled_home_widgets: Vec<String>,
     pub home_edit_hold_seconds: u8,
     pub local_filter_short_tracks: bool,
+    pub ambient_speed: f32,
+    pub ambient_intensity: f32,
 }
 
 impl From<Settings> for FfiSettings {
@@ -485,6 +487,8 @@ impl From<Settings> for FfiSettings {
             enabled_home_widgets: s.enabled_home_widgets,
             home_edit_hold_seconds: s.home_edit_hold_seconds,
             local_filter_short_tracks: s.local_filter_short_tracks,
+            ambient_speed: f32::from(s.ambient_speed_pct) / 100.0,
+            ambient_intensity: f32::from(s.ambient_intensity_pct) / 100.0,
         }
     }
 }
@@ -3346,6 +3350,10 @@ impl PlasmaWaveCore {
             s.enabled_home_widgets = settings.enabled_home_widgets.clone();
             s.home_edit_hold_seconds = settings.home_edit_hold_seconds.clamp(3, 10);
             s.local_filter_short_tracks = settings.local_filter_short_tracks;
+            s.ambient_speed_pct =
+                core_settings::ambient_speed_pct_from_multiplier(settings.ambient_speed);
+            s.ambient_intensity_pct =
+                core_settings::ambient_intensity_pct_from_multiplier(settings.ambient_intensity);
         })?;
         *self
             .active_theme_id

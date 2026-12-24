@@ -5,6 +5,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import uniffi.plasmawave_core.FfiAmbientCloudLayer
@@ -35,6 +36,7 @@ private const val MAX_ALPHA = 0.95f
  * cached, so a frame just moves, rotates and fades it. UI thread only.
  */
 internal class AmbientSceneRenderer(private val scene: FfiAmbientScene) {
+    val loopMillis: Int = scene.loopMillis.toInt().coerceAtLeast(1_000)
     private val wrapMargin = ambientWrapMargin()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -52,6 +54,8 @@ internal class AmbientSceneRenderer(private val scene: FfiAmbientScene) {
     private var gridPoints = FloatArray(0)
     private var staffPaths = emptyList<Path>()
     private var cloudPaths = emptyList<Path>()
+    private var raysShader: RadialGradient? = null
+    private var raysRgb = 0
     private var meteorShader: LinearGradient? = null
     private var meteorRgb = 0
 
@@ -92,14 +96,33 @@ internal class AmbientSceneRenderer(private val scene: FfiAmbientScene) {
         val rays = scene.rays ?: return
         val path = raysPath ?: return
         val reach = hypot(width, height)
-        fill.shader = null
-        fill.color = withAlpha(palette.argb(rays.tone), rays.alpha * gain)
+        val rgb = palette.argb(rays.tone) and 0xFFFFFF
+        val shader = raysShader?.takeIf { raysRgb == rgb }
+            ?: RadialGradient(
+                0f,
+                0f,
+                1f,
+                intArrayOf(
+                    rgb or (0xFF shl 24),
+                    rgb or (0xD8 shl 24),
+                    rgb or (0x4D shl 24),
+                    rgb
+                ),
+                floatArrayOf(0f, 0.38f, 0.76f, 1f),
+                Shader.TileMode.CLAMP
+            ).also {
+                raysShader = it
+                raysRgb = rgb
+            }
+        fill.color = withAlpha(0xFFFFFF, rays.alpha * gain)
+        fill.shader = shader
         canvas.save()
         canvas.translate(rays.x * width, rays.y * height)
         canvas.rotate(phase * rays.slotsPerLoop * 360f / rays.count.toInt())
         canvas.scale(reach, reach)
         canvas.drawPath(path, fill)
         canvas.restore()
+        fill.shader = null
     }
 
     private fun drawDotGrid(canvas: Canvas, phase: Float, palette: FfiAmbientPalette, gain: Float) {
@@ -165,6 +188,17 @@ internal class AmbientSceneRenderer(private val scene: FfiAmbientScene) {
                 fill.color = withAlpha(argb, alpha)
                 canvas.drawCircle(cx, cy, size.coerceAtLeast(0.8f), fill)
             }
+            FfiAmbientShape.SOFT_DOT -> {
+                val radius = (size * 1.45f).coerceAtLeast(1.5f)
+                val shader = glowShaders.shadersFor(argb).orbRadial
+                matrix.setScale(radius, radius)
+                matrix.postTranslate(cx, cy)
+                shader.setLocalMatrix(matrix)
+                fill.color = withAlpha(0xFFFFFF, alpha)
+                fill.shader = shader
+                canvas.drawCircle(cx, cy, radius, fill)
+                fill.shader = null
+            }
             FfiAmbientShape.BUBBLE -> drawBubble(canvas, cx, cy, size, argb, alpha)
             else -> {
                 val path = UnitPaths.of(sprite.shape) ?: return
@@ -173,11 +207,12 @@ internal class AmbientSceneRenderer(private val scene: FfiAmbientScene) {
                 } else {
                     0.25f + 0.75f * abs(cos(HALF_TURN * sprite.flutterCycles * phase + sprite.swayPhase))
                 }
+                val rock = if (sprite.rockDeg == 0f) 0f else sprite.rockDeg * sin(sway)
                 fill.shader = null
                 fill.color = withAlpha(argb, alpha)
                 canvas.save()
                 canvas.translate(cx, cy)
-                canvas.rotate(sprite.rotationDeg + 360f * sprite.spinTurns * phase)
+                canvas.rotate(sprite.rotationDeg + rock + 360f * sprite.spinTurns * phase)
                 canvas.scale(size * flip, size)
                 canvas.drawPath(path, fill)
                 canvas.restore()
@@ -187,16 +222,29 @@ internal class AmbientSceneRenderer(private val scene: FfiAmbientScene) {
 
     private fun drawBubble(canvas: Canvas, cx: Float, cy: Float, radius: Float, argb: Int, alpha: Float) {
         fill.shader = null
-        fill.color = withAlpha(argb, alpha * 0.18f)
+        fill.color = withAlpha(argb, alpha * 0.14f)
         canvas.drawCircle(cx, cy, radius, fill)
         stroke.shader = null
-        stroke.color = withAlpha(argb, alpha)
+        stroke.color = withAlpha(argb, alpha * 0.95f)
         stroke.strokeWidth = (radius * 0.06f).coerceAtLeast(1f)
         canvas.drawCircle(cx, cy, radius, stroke)
         val inner = radius * 0.70f
         arcBounds.set(cx - inner, cy - inner, cx + inner, cy + inner)
-        stroke.strokeWidth = (radius * 0.13f).coerceAtLeast(1f)
-        canvas.drawArc(arcBounds, 195f, 52f, false, stroke)
+        stroke.strokeWidth = (radius * 0.12f).coerceAtLeast(1f)
+        canvas.drawArc(arcBounds, 196f, 50f, false, stroke)
+        // Subtle lower-right ambient bounce reflection + glossy specular dot.
+        stroke.color = withAlpha(argb, alpha * 0.50f)
+        stroke.strokeWidth = (radius * 0.07f).coerceAtLeast(0.8f)
+        canvas.drawArc(arcBounds, 28f, 30f, false, stroke)
+        if (radius >= 8f) {
+            fill.color = withAlpha(argb, alpha * 0.85f)
+            canvas.drawCircle(
+                cx - inner * 0.54f,
+                cy - inner * 0.50f,
+                (radius * 0.10f).coerceAtLeast(1.2f),
+                fill
+            )
+        }
     }
 
     private fun drawMeteor(
@@ -213,7 +261,8 @@ internal class AmbientSceneRenderer(private val scene: FfiAmbientScene) {
         val alpha = meteor.alpha * sin(HALF_TURN * progress) * gain
         val headX = meteor.x * width + meteor.dx * unit * progress
         val headY = meteor.y * height + meteor.dy * unit * progress
-        val tail = meteor.tail * unit
+        val traveled = length * unit * progress
+        val tail = (minOf(meteor.tail * unit, traveled * 1.15f) * (1f - 0.35f * progress)).coerceAtLeast(2f)
         val tailX = headX - meteor.dx / length * tail
         val tailY = headY - meteor.dy / length * tail
 
@@ -443,7 +492,7 @@ private object UnitPaths {
         FfiAmbientShape.CRESCENT -> crescent
         FfiAmbientShape.NOTE -> note
         FfiAmbientShape.BEAMED_NOTES -> beamedNotes
-        FfiAmbientShape.GLOW, FfiAmbientShape.DOT, FfiAmbientShape.BUBBLE -> null
+        FfiAmbientShape.GLOW, FfiAmbientShape.DOT, FfiAmbientShape.SOFT_DOT, FfiAmbientShape.BUBBLE -> null
     }
 
     private fun noteHead(x: Float, y: Float): Path = Path().apply {

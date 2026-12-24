@@ -6818,6 +6818,7 @@ public object FfiConverterTypeFfiAmbientRing: FfiConverterRustBuffer<FfiAmbientR
 
 
 data class FfiAmbientScene (
+    var `loopMillis`: kotlin.UInt, 
     var `rays`: FfiAmbientRays?, 
     var `dotGrid`: FfiAmbientDotGrid?, 
     var `staves`: List<FfiAmbientStaff>, 
@@ -6835,6 +6836,7 @@ data class FfiAmbientScene (
 public object FfiConverterTypeFfiAmbientScene: FfiConverterRustBuffer<FfiAmbientScene> {
     override fun read(buf: ByteBuffer): FfiAmbientScene {
         return FfiAmbientScene(
+            FfiConverterUInt.read(buf),
             FfiConverterOptionalTypeFfiAmbientRays.read(buf),
             FfiConverterOptionalTypeFfiAmbientDotGrid.read(buf),
             FfiConverterSequenceTypeFfiAmbientStaff.read(buf),
@@ -6845,6 +6847,7 @@ public object FfiConverterTypeFfiAmbientScene: FfiConverterRustBuffer<FfiAmbient
     }
 
     override fun allocationSize(value: FfiAmbientScene) = (
+            FfiConverterUInt.allocationSize(value.`loopMillis`) +
             FfiConverterOptionalTypeFfiAmbientRays.allocationSize(value.`rays`) +
             FfiConverterOptionalTypeFfiAmbientDotGrid.allocationSize(value.`dotGrid`) +
             FfiConverterSequenceTypeFfiAmbientStaff.allocationSize(value.`staves`) +
@@ -6854,6 +6857,7 @@ public object FfiConverterTypeFfiAmbientScene: FfiConverterRustBuffer<FfiAmbient
     )
 
     override fun write(value: FfiAmbientScene, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`loopMillis`, buf)
             FfiConverterOptionalTypeFfiAmbientRays.write(value.`rays`, buf)
             FfiConverterOptionalTypeFfiAmbientDotGrid.write(value.`dotGrid`, buf)
             FfiConverterSequenceTypeFfiAmbientStaff.write(value.`staves`, buf)
@@ -6882,6 +6886,7 @@ data class FfiAmbientSprite (
     var `hop`: kotlin.Float, 
     var `hopCycles`: kotlin.Int, 
     var `spinTurns`: kotlin.Int, 
+    var `rockDeg`: kotlin.Float, 
     var `flutterCycles`: kotlin.Int, 
     var `alpha`: kotlin.Float, 
     var `twinkle`: kotlin.Float, 
@@ -6913,6 +6918,7 @@ public object FfiConverterTypeFfiAmbientSprite: FfiConverterRustBuffer<FfiAmbien
             FfiConverterFloat.read(buf),
             FfiConverterInt.read(buf),
             FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
             FfiConverterInt.read(buf),
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
@@ -6937,6 +6943,7 @@ public object FfiConverterTypeFfiAmbientSprite: FfiConverterRustBuffer<FfiAmbien
             FfiConverterFloat.allocationSize(value.`hop`) +
             FfiConverterInt.allocationSize(value.`hopCycles`) +
             FfiConverterInt.allocationSize(value.`spinTurns`) +
+            FfiConverterFloat.allocationSize(value.`rockDeg`) +
             FfiConverterInt.allocationSize(value.`flutterCycles`) +
             FfiConverterFloat.allocationSize(value.`alpha`) +
             FfiConverterFloat.allocationSize(value.`twinkle`) +
@@ -6960,6 +6967,7 @@ public object FfiConverterTypeFfiAmbientSprite: FfiConverterRustBuffer<FfiAmbien
             FfiConverterFloat.write(value.`hop`, buf)
             FfiConverterInt.write(value.`hopCycles`, buf)
             FfiConverterInt.write(value.`spinTurns`, buf)
+            FfiConverterFloat.write(value.`rockDeg`, buf)
             FfiConverterInt.write(value.`flutterCycles`, buf)
             FfiConverterFloat.write(value.`alpha`, buf)
             FfiConverterFloat.write(value.`twinkle`, buf)
@@ -9212,7 +9220,9 @@ data class FfiSettings (
     var `saveResumePosition`: kotlin.Boolean, 
     var `enabledHomeWidgets`: List<kotlin.String>, 
     var `homeEditHoldSeconds`: kotlin.UByte, 
-    var `localFilterShortTracks`: kotlin.Boolean
+    var `localFilterShortTracks`: kotlin.Boolean, 
+    var `ambientSpeed`: kotlin.Float, 
+    var `ambientIntensity`: kotlin.Float
 ) {
     
     companion object
@@ -9255,6 +9265,8 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterSequenceString.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
         )
     }
 
@@ -9289,7 +9301,9 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterBoolean.allocationSize(value.`saveResumePosition`) +
             FfiConverterSequenceString.allocationSize(value.`enabledHomeWidgets`) +
             FfiConverterUByte.allocationSize(value.`homeEditHoldSeconds`) +
-            FfiConverterBoolean.allocationSize(value.`localFilterShortTracks`)
+            FfiConverterBoolean.allocationSize(value.`localFilterShortTracks`) +
+            FfiConverterFloat.allocationSize(value.`ambientSpeed`) +
+            FfiConverterFloat.allocationSize(value.`ambientIntensity`)
     )
 
     override fun write(value: FfiSettings, buf: ByteBuffer) {
@@ -9324,6 +9338,8 @@ public object FfiConverterTypeFfiSettings: FfiConverterRustBuffer<FfiSettings> {
             FfiConverterSequenceString.write(value.`enabledHomeWidgets`, buf)
             FfiConverterUByte.write(value.`homeEditHoldSeconds`, buf)
             FfiConverterBoolean.write(value.`localFilterShortTracks`, buf)
+            FfiConverterFloat.write(value.`ambientSpeed`, buf)
+            FfiConverterFloat.write(value.`ambientIntensity`, buf)
     }
 }
 
@@ -9594,6 +9610,7 @@ enum class FfiAmbientShape {
     
     GLOW,
     DOT,
+    SOFT_DOT,
     HEART,
     STAR,
     SPARKLE,

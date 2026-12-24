@@ -132,6 +132,10 @@ pub struct Settings {
     pub enabled_home_widgets: Vec<String>,
     pub home_edit_hold_seconds: u8,
     pub local_filter_short_tracks: bool,
+    /// Global live ambient speed percentage (`50..=200`, default `100` = `1.0x`).
+    pub ambient_speed_pct: u16,
+    /// Global live ambient intensity percentage (`50..=150`, default `100` = `1.0x`).
+    pub ambient_intensity_pct: u16,
 }
 
 impl Default for Settings {
@@ -169,6 +173,8 @@ impl Default for Settings {
             enabled_home_widgets: default_home_widgets(),
             home_edit_hold_seconds: 3,
             local_filter_short_tracks: true,
+            ambient_speed_pct: DEFAULT_AMBIENT_SPEED_PCT,
+            ambient_intensity_pct: DEFAULT_AMBIENT_INTENSITY_PCT,
         }
     }
 }
@@ -206,6 +212,8 @@ mod keys {
     pub const ENABLED_HOME_WIDGETS: &str = "ui.enabled_home_widgets";
     pub const HOME_EDIT_HOLD_SECONDS: &str = "ui.home_edit_hold_seconds";
     pub const LOCAL_FILTER_SHORT_TRACKS: &str = "local.filter_short_tracks";
+    pub const AMBIENT_SPEED: &str = "ui.ambient_speed";
+    pub const AMBIENT_INTENSITY: &str = "ui.ambient_intensity";
 }
 
 #[derive(Clone)]
@@ -336,6 +344,14 @@ impl SettingsService {
                 get(keys::LOCAL_FILTER_SHORT_TRACKS),
                 d.local_filter_short_tracks,
             ),
+            ambient_speed_pct: get(keys::AMBIENT_SPEED)
+                .and_then(|v| v.parse::<u16>().ok())
+                .map(normalize_ambient_speed_pct)
+                .unwrap_or(d.ambient_speed_pct),
+            ambient_intensity_pct: get(keys::AMBIENT_INTENSITY)
+                .and_then(|v| v.parse::<u16>().ok())
+                .map(normalize_ambient_intensity_pct)
+                .unwrap_or(d.ambient_intensity_pct),
         }
     }
 
@@ -388,8 +404,12 @@ impl SettingsService {
         let clamped_hold = s.home_edit_hold_seconds.clamp(3, 10);
         let hold_secs = clamped_hold.to_string();
         let local_filter_short = s.local_filter_short_tracks.to_string();
+        let norm_ambient_speed = normalize_ambient_speed_pct(s.ambient_speed_pct);
+        let ambient_speed_str = norm_ambient_speed.to_string();
+        let norm_ambient_intensity = normalize_ambient_intensity_pct(s.ambient_intensity_pct);
+        let ambient_intensity_str = norm_ambient_intensity.to_string();
 
-        let entries: [(&str, Option<&str>); 32] = [
+        let entries: [(&str, Option<&str>); 34] = [
             (keys::THEME, Some(&s.theme_id)),
             (keys::LANGUAGE, Some(s.language.as_key())),
             (keys::DEV_FIXTURES, Some(&dev_fixtures)),
@@ -422,6 +442,8 @@ impl SettingsService {
             (keys::ENABLED_HOME_WIDGETS, Some(&widgets_json)),
             (keys::HOME_EDIT_HOLD_SECONDS, Some(&hold_secs)),
             (keys::LOCAL_FILTER_SHORT_TRACKS, Some(&local_filter_short)),
+            (keys::AMBIENT_SPEED, Some(&ambient_speed_str)),
+            (keys::AMBIENT_INTENSITY, Some(&ambient_intensity_str)),
         ];
 
         self.store.set_batch(&entries)?;
@@ -431,6 +453,8 @@ impl SettingsService {
             cached.screen_transition = norm_transition.to_string();
             cached.flow_picker_style = norm_picker.to_string();
             cached.home_edit_hold_seconds = clamped_hold;
+            cached.ambient_speed_pct = norm_ambient_speed;
+            cached.ambient_intensity_pct = norm_ambient_intensity;
             *guard = Some(cached);
         }
         Ok(())
@@ -498,6 +522,43 @@ pub fn normalize_flow_picker_style(style: &str) -> &'static str {
         .copied()
         .find(|known| known.eq_ignore_ascii_case(trimmed))
         .unwrap_or(FLOW_PICKER_STYLES[0])
+}
+
+pub const DEFAULT_AMBIENT_SPEED_PCT: u16 = 100;
+pub const MIN_AMBIENT_SPEED_PCT: u16 = 50;
+pub const MAX_AMBIENT_SPEED_PCT: u16 = 200;
+
+pub const DEFAULT_AMBIENT_INTENSITY_PCT: u16 = 100;
+pub const MIN_AMBIENT_INTENSITY_PCT: u16 = 50;
+pub const MAX_AMBIENT_INTENSITY_PCT: u16 = 150;
+
+fn normalize_step_pct(pct: u16, min: u16, max: u16) -> u16 {
+    let clamped = pct.clamp(min, max);
+    ((clamped + 2) / 5) * 5
+}
+
+pub fn normalize_ambient_speed_pct(pct: u16) -> u16 {
+    normalize_step_pct(pct, MIN_AMBIENT_SPEED_PCT, MAX_AMBIENT_SPEED_PCT)
+}
+
+pub fn normalize_ambient_intensity_pct(pct: u16) -> u16 {
+    normalize_step_pct(pct, MIN_AMBIENT_INTENSITY_PCT, MAX_AMBIENT_INTENSITY_PCT)
+}
+
+pub fn ambient_speed_pct_from_multiplier(multiplier: f32) -> u16 {
+    if !multiplier.is_finite() {
+        return DEFAULT_AMBIENT_SPEED_PCT;
+    }
+    let scaled = (multiplier.clamp(0.5, 2.0) * 100.0).round() as u16;
+    normalize_ambient_speed_pct(scaled)
+}
+
+pub fn ambient_intensity_pct_from_multiplier(multiplier: f32) -> u16 {
+    if !multiplier.is_finite() {
+        return DEFAULT_AMBIENT_INTENSITY_PCT;
+    }
+    let scaled = (multiplier.clamp(0.5, 1.5) * 100.0).round() as u16;
+    normalize_ambient_intensity_pct(scaled)
 }
 
 pub fn is_valid_hex_color(color: &str) -> bool {
@@ -619,6 +680,39 @@ mod tests {
         let broken = SettingsService::new(store).load().unwrap();
         assert_eq!(broken.flow_picker_style, "WHEEL");
         assert_eq!(broken.flow_last_variety, "mix");
+    }
+
+    #[test]
+    fn ambient_speed_and_intensity_persist_and_clamp() {
+        let store = Arc::new(MemoryStore::default());
+        let svc = SettingsService::new(store.clone());
+        let d = svc.load().unwrap();
+        assert_eq!(d.ambient_speed_pct, DEFAULT_AMBIENT_SPEED_PCT);
+        assert_eq!(d.ambient_intensity_pct, DEFAULT_AMBIENT_INTENSITY_PCT);
+
+        svc.update(|s| {
+            s.ambient_speed_pct = 140;
+            s.ambient_intensity_pct = 70;
+        })
+        .unwrap();
+        let reloaded = SettingsService::new(store.clone()).load().unwrap();
+        assert_eq!(reloaded.ambient_speed_pct, 140);
+        assert_eq!(reloaded.ambient_intensity_pct, 70);
+
+        svc.update(|s| {
+            s.ambient_speed_pct = 900;
+            s.ambient_intensity_pct = ambient_intensity_pct_from_multiplier(f32::NAN);
+        })
+        .unwrap();
+        let clamped = SettingsService::new(store.clone()).load().unwrap();
+        assert_eq!(clamped.ambient_speed_pct, MAX_AMBIENT_SPEED_PCT);
+        assert_eq!(clamped.ambient_intensity_pct, DEFAULT_AMBIENT_INTENSITY_PCT);
+
+        store.set(keys::AMBIENT_SPEED, "bad").unwrap();
+        store.set(keys::AMBIENT_INTENSITY, "10").unwrap();
+        let broken = SettingsService::new(store).load().unwrap();
+        assert_eq!(broken.ambient_speed_pct, DEFAULT_AMBIENT_SPEED_PCT);
+        assert_eq!(broken.ambient_intensity_pct, MIN_AMBIENT_INTENSITY_PCT);
     }
 
     #[test]

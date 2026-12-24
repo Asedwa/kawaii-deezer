@@ -30,6 +30,7 @@ impl From<AmbientTone> for FfiAmbientTone {
 pub enum FfiAmbientShape {
     Glow,
     Dot,
+    SoftDot,
     Heart,
     Star,
     Sparkle,
@@ -45,6 +46,7 @@ impl From<AmbientShape> for FfiAmbientShape {
         match value {
             AmbientShape::Glow => Self::Glow,
             AmbientShape::Dot => Self::Dot,
+            AmbientShape::SoftDot => Self::SoftDot,
             AmbientShape::Heart => Self::Heart,
             AmbientShape::Star => Self::Star,
             AmbientShape::Sparkle => Self::Sparkle,
@@ -96,6 +98,7 @@ pub struct FfiAmbientSprite {
     pub hop: f32,
     pub hop_cycles: i32,
     pub spin_turns: i32,
+    pub rock_deg: f32,
     pub flutter_cycles: i32,
     pub alpha: f32,
     pub twinkle: f32,
@@ -121,6 +124,7 @@ impl From<AmbientSprite> for FfiAmbientSprite {
             hop: value.hop,
             hop_cycles: value.hop_cycles,
             spin_turns: value.spin_turns,
+            rock_deg: value.rock_deg,
             flutter_cycles: value.flutter_cycles,
             alpha: value.alpha,
             twinkle: value.twinkle,
@@ -254,6 +258,7 @@ impl From<AmbientMeteor> for FfiAmbientMeteor {
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiAmbientScene {
+    pub loop_millis: u32,
     pub rays: Option<FfiAmbientRays>,
     pub dot_grid: Option<FfiAmbientDotGrid>,
     pub staves: Vec<FfiAmbientStaff>,
@@ -265,6 +270,7 @@ pub struct FfiAmbientScene {
 impl From<AmbientScene> for FfiAmbientScene {
     fn from(value: AmbientScene) -> Self {
         Self {
+            loop_millis: value.loop_millis,
             rays: value.rays.map(Into::into),
             dot_grid: value.dot_grid.map(Into::into),
             staves: value.staves.into_iter().map(Into::into).collect(),

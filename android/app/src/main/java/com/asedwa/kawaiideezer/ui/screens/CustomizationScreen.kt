@@ -3,18 +3,16 @@ package com.asedwa.kawaiideezer.ui.screens
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.os.Build
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +24,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +56,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.isActive
 import java.io.File
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.asedwa.kawaiideezer.R
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
@@ -112,6 +117,8 @@ fun CustomizationScreen(
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
     val ambientBackgroundEnabled by viewModel.ambientBackgroundEnabled.collectAsState()
     val ambientBackdropStyle by viewModel.ambientBackdropStyle.collectAsState()
+    val ambientSpeed by viewModel.ambientSpeed.collectAsState()
+    val ambientIntensity by viewModel.ambientIntensity.collectAsState()
     val seekbarStyle by viewModel.seekbarStyle.collectAsState()
     val albumFrame by viewModel.albumFrame.collectAsState()
     val swipeToSkipEnabled by viewModel.swipeToSkipEnabled.collectAsState()
@@ -1815,6 +1822,10 @@ fun CustomizationScreen(
                         if (showFullAmbientPreview) {
                             AmbientBackdropPreviewDialog(
                                 initialStyle = ambientBackdropStyle,
+                                speed = ambientSpeed,
+                                intensity = ambientIntensity,
+                                onSpeedChange = viewModel::setAmbientSpeed,
+                                onResetSpeed = viewModel::resetAmbientSpeed,
                                 onApply = { selected ->
                                     viewModel.setAmbientBackdropStyle(selected)
                                     if (!ambientBackgroundEnabled) {
@@ -1825,20 +1836,28 @@ fun CustomizationScreen(
                                 onDismiss = { showFullAmbientPreview = false }
                             )
                         }
-                        val previewTransition = rememberInfiniteTransition(label = "ambientPreviewShared")
-                        // One shared phase per loop length keeps all previews in step.
-                        val previewPhases = AmbientBackdropStyle.entries.map { it.loopMillis }.distinct()
-                            .associateWith { loopMillis ->
-                                previewTransition.animateFloat(
-                                    initialValue = 0f,
-                                    targetValue = 1f,
-                                    animationSpec = infiniteRepeatable(
-                                        animation = tween(durationMillis = loopMillis, easing = LinearEasing),
-                                        repeatMode = RepeatMode.Restart
-                                    ),
-                                    label = "previewPhase$loopMillis"
-                                )
+                        val currentPreviewSpeed by rememberUpdatedState(ambientSpeed)
+                        val previewElapsedNanos = remember { mutableLongStateOf(0L) }
+                        LaunchedEffect(Unit) {
+                            var lastFrame = 0L
+                            var lastEmit = 0L
+                            while (isActive) {
+                                withInfiniteAnimationFrameNanos { frameNanos ->
+                                    if (lastEmit == 0L || frameNanos - lastEmit >= 22_000_000L) {
+                                        if (lastFrame != 0L) {
+                                            val delta = (frameNanos - lastFrame).coerceIn(0L, 50_000_000L)
+                                            previewElapsedNanos.longValue += (delta * currentPreviewSpeed).toLong()
+                                        }
+                                        lastFrame = frameNanos
+                                        lastEmit = frameNanos
+                                    }
+                                }
                             }
+                        }
+                        fun previewPhaseFor(loopMillis: Int): Float {
+                            val loopNanos = loopMillis.coerceAtLeast(1_000) * 1_000_000L
+                            return (previewElapsedNanos.longValue % loopNanos).toFloat() / loopNanos
+                        }
                         Surface(
                             onClick = { showFullAmbientPreview = true },
                             shape = RoundedCornerShape(16.dp),
@@ -1855,7 +1874,8 @@ fun CustomizationScreen(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 AmbientBackdropLayer(
                                     style = ambientBackdropStyle,
-                                    phaseOverride = { previewPhases.getValue(ambientBackdropStyle.loopMillis).value },
+                                    phaseOverride = { previewPhaseFor(ambientBackdropStyle.loopMillis) },
+                                    intensityScale = ambientIntensity,
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 // Simulated PlasmaWave mini UI overlay
@@ -1968,83 +1988,175 @@ fun CustomizationScreen(
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AmbientBackdropStyle.entries.chunked(2).forEach { rowStyles ->
+                        Spacer(modifier = Modifier.height(14.dp))
+                        // Speed & intensity controls (Plan B) with one-tap default reset.
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, colors.border.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val speedIsDefault = abs(ambientSpeed - 1.0f) < 0.01f
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    rowStyles.forEach { styleOption ->
-                                        val isSelected = ambientBackgroundEnabled && ambientBackdropStyle == styleOption
-                                        Surface(
-                                            onClick = { viewModel.setAmbientBackdropStyle(styleOption) },
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = MaterialTheme.colorScheme.background,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .border(
-                                                    width = if (isSelected) 2.dp else 1.dp,
-                                                    color = if (isSelected) primary else colors.border.copy(alpha = 0.45f),
-                                                    shape = RoundedCornerShape(14.dp)
+                                    Text(
+                                        text = "Animasyon Hızı",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = primary.copy(alpha = 0.14f)
+                                    ) {
+                                        Text(
+                                            text = formatMultiplier(ambientSpeed),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = primary
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    TextButton(
+                                        onClick = viewModel::resetAmbientSpeed,
+                                        enabled = !speedIsDefault,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(30.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.RestartAlt,
+                                            contentDescription = "Varsayılan hıza dön",
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text("Varsayılan", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Slider(
+                                    value = ambientSpeed,
+                                    onValueChange = viewModel::setAmbientSpeed,
+                                    valueRange = 0.5f..2.0f,
+                                    steps = 29,
+                                    modifier = Modifier.fillMaxWidth().height(28.dp)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        "Sakin" to 0.7f,
+                                        "Dengeli" to 1.0f,
+                                        "Canlı" to 1.4f
+                                    ).forEach { (label, preset) ->
+                                        val selected = abs(ambientSpeed - preset) < 0.03f
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { viewModel.setAmbientSpeed(preset) },
+                                            label = {
+                                                Text(
+                                                    text = "$label (${formatMultiplier(preset)})",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = colors.border.copy(alpha = 0.35f))
+                                val intensityIsDefault = abs(ambientIntensity - 1.0f) < 0.01f
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Efekt Yoğunluğu",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (!intensityIsDefault) {
+                                        TextButton(
+                                            onClick = viewModel::resetAmbientIntensity,
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.height(28.dp)
                                         ) {
-                                            Column {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(64.dp)
-                                                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                                                        .background(MaterialTheme.colorScheme.background)
-                                                ) {
-                                                    AmbientBackdropLayer(
-                                                        style = styleOption,
-                                                        phaseOverride = { previewPhases.getValue(styleOption.loopMillis).value },
-                                                        modifier = Modifier.fillMaxSize()
-                                                    )
-                                                    if (isSelected) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .align(Alignment.TopEnd)
-                                                                .padding(6.dp)
-                                                                .size(20.dp)
-                                                                .clip(CircleShape)
-                                                                .background(primary),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Check,
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.onPrimary,
-                                                                modifier = Modifier.size(13.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                                    Text(
-                                                        text = styleOption.title,
-                                                        style = MaterialTheme.typography.labelLarge.copy(
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = if (isSelected) primary else MaterialTheme.colorScheme.onBackground
-                                                        ),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Spacer(modifier = Modifier.height(2.dp))
-                                                    Text(
-                                                        text = styleOption.subtitle,
-                                                        style = MaterialTheme.typography.labelSmall.copy(color = colors.textSecondary),
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
+                                            Icon(
+                                                imageVector = Icons.Default.RestartAlt,
+                                                contentDescription = "Varsayılan yoğunluğa dön",
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text("Varsayılan", style = MaterialTheme.typography.labelSmall)
                                         }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        "Hafif" to 0.7f,
+                                        "Normal" to 1.0f,
+                                        "Belirgin" to 1.35f
+                                    ).forEach { (label, preset) ->
+                                        val selected = abs(ambientIntensity - preset) < 0.04f
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { viewModel.setAmbientIntensity(preset) },
+                                            label = {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        val shapedStyles = remember { AmbientBackdropStyle.entries.filter { it.isShapedScene } }
+                        val lightStyles = remember { AmbientBackdropStyle.entries.filterNot { it.isShapedScene } }
+                        AmbientStyleSectionHeader(
+                            title = "Canlı Sahneler",
+                            subtitle = "Her sahne kendi doğal temposunda hareket eder",
+                            count = shapedStyles.size
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AmbientStyleGrid(
+                            styles = shapedStyles,
+                            ambientBackgroundEnabled = ambientBackgroundEnabled,
+                            selectedStyle = ambientBackdropStyle,
+                            intensityScale = ambientIntensity,
+                            phaseFor = ::previewPhaseFor,
+                            onSelect = viewModel::setAmbientBackdropStyle
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        AmbientStyleSectionHeader(
+                            title = "Yumuşak Işıklar",
+                            subtitle = "Okunabilirliği koruyan sakin gradyan efektleri",
+                            count = lightStyles.size
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AmbientStyleGrid(
+                            styles = lightStyles,
+                            ambientBackgroundEnabled = ambientBackgroundEnabled,
+                            selectedStyle = ambientBackdropStyle,
+                            intensityScale = ambientIntensity,
+                            phaseFor = ::previewPhaseFor,
+                            onSelect = viewModel::setAmbientBackdropStyle
+                        )
                     }
                 }
 
@@ -2715,14 +2827,159 @@ private fun sectionHeading(raw: String, legacyUi: Boolean): String {
     return raw.lowercase(trLocale).replaceFirstChar { it.titlecase(trLocale) }
 }
 
+private fun formatMultiplier(value: Float): String =
+    String.format(Locale.US, "%.2f×", value).replace("0×", "×")
+
+@Composable
+private fun AmbientStyleSectionHeader(
+    title: String,
+    subtitle: String,
+    count: Int
+) {
+    val colors = LocalPlasmaColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "$title ($count)",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(color = colors.textSecondary)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AmbientStyleGrid(
+    styles: List<AmbientBackdropStyle>,
+    ambientBackgroundEnabled: Boolean,
+    selectedStyle: AmbientBackdropStyle,
+    intensityScale: Float,
+    phaseFor: (Int) -> Float,
+    onSelect: (AmbientBackdropStyle) -> Unit
+) {
+    val colors = LocalPlasmaColors.current
+    val primary = MaterialTheme.colorScheme.primary
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        styles.chunked(2).forEach { rowStyles ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowStyles.forEach { styleOption ->
+                    val isSelected = ambientBackgroundEnabled && selectedStyle == styleOption
+                    Surface(
+                        onClick = { onSelect(styleOption) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.background,
+                        modifier = Modifier
+                            .weight(1f)
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) primary else colors.border.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                    ) {
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                                    .background(MaterialTheme.colorScheme.background)
+                            ) {
+                                AmbientBackdropLayer(
+                                    style = styleOption,
+                                    phaseOverride = { phaseFor(styleOption.loopMillis) },
+                                    intensityScale = intensityScale,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                if (isSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(primary),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = styleOption.title,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) primary else MaterialTheme.colorScheme.onBackground
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = styleOption.subtitle,
+                                    style = MaterialTheme.typography.labelSmall.copy(color = colors.textSecondary),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                if (rowStyles.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmbientPreviewCoverSystemBars() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        window.setDimAmount(0f)
+        window.attributes = window.attributes.apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+    }
+}
+
 @Composable
 private fun AmbientBackdropPreviewDialog(
     initialStyle: AmbientBackdropStyle,
+    speed: Float,
+    intensity: Float,
+    onSpeedChange: (Float) -> Unit,
+    onResetSpeed: () -> Unit,
     onApply: (AmbientBackdropStyle) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val styles = AmbientBackdropStyle.entries
-    var previewStyle by remember { mutableStateOf(initialStyle) }
+    val styles = remember {
+        AmbientBackdropStyle.entries.filter { it.isShapedScene } +
+            AmbientBackdropStyle.entries.filterNot { it.isShapedScene }
+    }
+    var previewStyle by remember(initialStyle) { mutableStateOf(initialStyle) }
     var isPeekingPattern by remember { mutableStateOf(false) }
     val uiAlpha by animateFloatAsState(
         targetValue = if (isPeekingPattern) 0f else 1f,
@@ -2732,6 +2989,10 @@ private fun AmbientBackdropPreviewDialog(
     val colors = LocalPlasmaColors.current
     val primary = MaterialTheme.colorScheme.primary
     val currentIndex = styles.indexOf(previewStyle).coerceAtLeast(0)
+    val chipListState = rememberLazyListState(initialFirstVisibleItemIndex = currentIndex)
+    LaunchedEffect(currentIndex) {
+        chipListState.animateScrollToItem(currentIndex)
+    }
 
     val holdToPeekModifier = Modifier.pointerInput(Unit) {
         awaitEachGesture {
@@ -2754,13 +3015,21 @@ private fun AmbientBackdropPreviewDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        Box(
+        AmbientPreviewCoverSystemBars()
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            val showMockUi = maxHeight >= 560.dp
+            val safeInsets = WindowInsets.safeDrawing.asPaddingValues()
+            val topPadding = maxOf(safeInsets.calculateTopPadding(), 16.dp) + 12.dp
+            val bottomPadding = maxOf(safeInsets.calculateBottomPadding(), 24.dp) + 28.dp
+
             AmbientBackdropLayer(
                 style = previewStyle,
+                speedMultiplier = speed,
+                intensityScale = intensity,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -2768,15 +3037,13 @@ private fun AmbientBackdropPreviewDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = uiAlpha }
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = bottomPadding),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 // Top bar
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = colors.card.copy(alpha = 0.82f),
+                    color = colors.card.copy(alpha = 0.84f),
                     border = BorderStroke(1.dp, colors.border.copy(alpha = 0.6f))
                 ) {
                     Row(
@@ -2815,71 +3082,73 @@ private fun AmbientBackdropPreviewDialog(
                     }
                 }
 
-                // Middle mock app UI
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
+                // Middle mock app UI (hidden on short/landscape screens so controls never crowd)
+                if (showMockUi) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        listOf("Son Çalınanlar", "Cihazdaki Müzikler").forEach { label ->
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                color = colors.card.copy(alpha = 0.76f),
-                                border = BorderStroke(1.dp, colors.border.copy(alpha = 0.45f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            listOf("Son Çalınanlar", "Cihazdaki Müzikler").forEach { label ->
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = colors.card.copy(alpha = 0.76f),
+                                    border = BorderStroke(1.dp, colors.border.copy(alpha = 0.45f))
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(primary.copy(alpha = 0.28f)),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(primary.copy(alpha = 0.28f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
-                    }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.card.copy(alpha = 0.84f),
-                        border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.card.copy(alpha = 0.84f),
+                            border = BorderStroke(1.dp, colors.border.copy(alpha = 0.5f))
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(primary.copy(alpha = 0.30f)),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.GraphicEq, contentDescription = null, tint = primary)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(primary.copy(alpha = 0.30f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.GraphicEq, contentDescription = null, tint = primary)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Örnek Parça", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                                    Text("Kawaii Deezer Sanatçı", style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary))
+                                }
+                                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = primary)
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Örnek Parça", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-                                Text("Kawaii Deezer Sanatçı", style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary))
-                            }
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = primary)
                         }
                     }
                 }
 
-                // Bottom hold-to-peek pill + style switcher & apply
+                // Bottom hold-to-peek pill + style switcher, live speed & apply
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2887,7 +3156,7 @@ private fun AmbientBackdropPreviewDialog(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = colors.card.copy(alpha = 0.82f),
+                        color = colors.card.copy(alpha = 0.84f),
                         border = BorderStroke(1.dp, colors.border.copy(alpha = 0.6f)),
                         modifier = holdToPeekModifier
                     ) {
@@ -2912,22 +3181,55 @@ private fun AmbientBackdropPreviewDialog(
 
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = colors.card.copy(alpha = 0.88f),
+                        color = colors.card.copy(alpha = 0.90f),
                         border = BorderStroke(1.dp, colors.border.copy(alpha = 0.6f))
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(
+                                state = chipListState,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 itemsIndexed(styles) { _, option ->
                                     FilterChip(
                                         selected = option == previewStyle,
                                         onClick = { previewStyle = option },
                                         label = { Text(option.title) }
                                     )
+                                }
+                            }
+                            // Inline live speed tweak + default reset
+                            val speedIsDefault = abs(speed - 1.0f) < 0.01f
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Hız ${formatMultiplier(speed)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (speedIsDefault) colors.textSecondary else primary
+                                    )
+                                )
+                                Slider(
+                                    value = speed,
+                                    onValueChange = onSpeedChange,
+                                    valueRange = 0.5f..2.0f,
+                                    steps = 29,
+                                    modifier = Modifier.weight(1f).height(26.dp)
+                                )
+                                TextButton(
+                                    onClick = onResetSpeed,
+                                    enabled = !speedIsDefault,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(30.dp)
+                                ) {
+                                    Text("Varsayılan", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             Row(

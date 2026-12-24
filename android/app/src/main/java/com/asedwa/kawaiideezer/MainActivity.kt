@@ -64,6 +64,8 @@ import com.asedwa.kawaiideezer.ui.components.FullPlayerSheet
 import com.asedwa.kawaiideezer.ui.components.FullPlayerSheetController
 import com.asedwa.kawaiideezer.ui.components.JamSheet
 import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropEnabled
+import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropIntensity
+import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropSpeed
 import com.asedwa.kawaiideezer.ui.components.LocalDeezerConnected
 import com.asedwa.kawaiideezer.ui.components.LocalDownloadStatus
 import com.asedwa.kawaiideezer.ui.components.MiniPlayer
@@ -151,6 +153,8 @@ class MainActivity : ComponentActivity() {
             val legacyUiMode by viewModel.legacyUiMode.collectAsState()
             val ambientBackgroundEnabled by viewModel.ambientBackgroundEnabled.collectAsState()
             val ambientBackdropStyle by viewModel.ambientBackdropStyle.collectAsState()
+            val ambientSpeed by viewModel.ambientSpeed.collectAsState()
+            val ambientIntensity by viewModel.ambientIntensity.collectAsState()
             val navBarStyle by viewModel.navBarStyle.collectAsState()
             val screenTransition by viewModel.screenTransition.collectAsState()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
@@ -289,7 +293,9 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalDeezerConnected provides (deezerUser != null),
                     LocalDownloadStatus provides downloadStatus,
-                    LocalAmbientBackdropEnabled provides ambientBackgroundEnabled
+                    LocalAmbientBackdropEnabled provides ambientBackgroundEnabled,
+                    LocalAmbientBackdropSpeed provides ambientSpeed,
+                    LocalAmbientBackdropIntensity provides ambientIntensity
                 ) {
                     val colors = LocalPlasmaColors.current
                     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE

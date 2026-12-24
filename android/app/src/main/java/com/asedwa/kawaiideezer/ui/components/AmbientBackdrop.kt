@@ -13,8 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -37,8 +39,8 @@ enum class AmbientBackdropStyle(
     val subtitle: String,
     /** Scene comes from the Rust core and is drawn by [AmbientSceneRenderer]. */
     val isShapedScene: Boolean = false,
-    /** Duration of one seamless loop. Shaped scenes cross the whole screen, so they run slower. */
-    val loopMillis: Int = if (isShapedScene) 33_000 else 22_000
+    /** Fallback loop duration when no Rust scene recipe overrides it. */
+    val loopMillis: Int = 22_000
 ) {
     SILK_AURORA(
         id = "silk_aurora",
@@ -103,50 +105,58 @@ enum class AmbientBackdropStyle(
     SUN_RAYS(
         id = "sun_rays",
         title = "Güneş Işınları",
-        subtitle = "Yavaşça dönen geniş ışınlar ve puantiyeler",
-        isShapedScene = true
+        subtitle = "Yavaşça dönen yumuşak ışınlar ve puantiyeler",
+        isShapedScene = true,
+        loopMillis = 20_000
     ),
     CLOUD_NIGHT(
         id = "cloud_night",
         title = "Bulut Gecesi",
-        subtitle = "Hilal, yıldızlar ve kayan bulut katmanları",
-        isShapedScene = true
+        subtitle = "Hilal, yıldızlar ve katmanlı kayan bulutlar",
+        isShapedScene = true,
+        loopMillis = 24_000
     ),
     KAWAII_CONFETTI(
         id = "kawaii_confetti",
         title = "Kawaii Konfeti",
-        subtitle = "Süzülen kalpler, yıldızlar ve parıltılar",
-        isShapedScene = true
+        subtitle = "İki derinlikte süzülen kalpler, yıldızlar ve parıltılar",
+        isShapedScene = true,
+        loopMillis = 24_000
     ),
     NOTE_STAFF(
         id = "note_staff",
         title = "Nota Şeridi",
-        subtitle = "Dalgalanan portede zıplayan notalar",
-        isShapedScene = true
+        subtitle = "Dalgalanan portede ritmik salınan notalar",
+        isShapedScene = true,
+        loopMillis = 20_000
     ),
     SAKURA(
         id = "sakura",
         title = "Sakura",
-        subtitle = "Dönerek düşen kiraz çiçeği yaprakları",
-        isShapedScene = true
+        subtitle = "Üç derinlikte süzülüp çırpınan kiraz yaprakları",
+        isShapedScene = true,
+        loopMillis = 26_000
     ),
     BUBBLES(
         id = "bubbles",
         title = "Baloncuklar",
         subtitle = "Yukarı süzülen parlak sabun köpükleri",
-        isShapedScene = true
+        isShapedScene = true,
+        loopMillis = 24_000
     ),
     SHOOTING_STARS(
         id = "shooting_stars",
         title = "Kayan Yıldızlar",
-        subtitle = "Sakin gökte ara sıra geçen kuyruklu yıldızlar",
-        isShapedScene = true
+        subtitle = "Yıldızlı gökte hızlıca parlayıp geçen meteorlar",
+        isShapedScene = true,
+        loopMillis = 18_000
     ),
     SNOW_NIGHT(
         id = "snow_night",
         title = "Kar Gecesi",
-        subtitle = "Üç derinlikte yavaşça yağan kar",
-        isShapedScene = true
+        subtitle = "Üç derinlikte yumuşakça yağan kar",
+        isShapedScene = true,
+        loopMillis = 30_000
     );
 
     companion object {
@@ -156,6 +166,8 @@ enum class AmbientBackdropStyle(
 }
 
 val LocalAmbientBackdropEnabled = compositionLocalOf { false }
+val LocalAmbientBackdropSpeed = compositionLocalOf { 1f }
+val LocalAmbientBackdropIntensity = compositionLocalOf { 1f }
 
 private fun withAlphaArgb(rgb: Int, alpha255: Int): Int =
     (alpha255.coerceIn(0, 255) shl 24) or (rgb and 0x00FFFFFF)
@@ -718,18 +730,22 @@ private object AmbientPhaseClock {
     private var lastFrameNanos: Long = 0L
 
     fun phase(loopMillis: Int): Float {
-        val loopNanos = loopMillis * 1_000_000L
+        val loopNanos = loopMillis.coerceAtLeast(1_000) * 1_000_000L
         return (accumulatedNanos % loopNanos).toFloat() / loopNanos
     }
 
-    fun advance(frameTimeNanos: Long) {
+    fun advance(frameTimeNanos: Long, speedMultiplier: Float) {
         val prev = lastFrameNanos
-        if (prev != 0L) accumulatedNanos += (frameTimeNanos - prev).coerceIn(0L, MAX_STEP_NANOS)
+        if (prev != 0L) {
+            val rawDelta = (frameTimeNanos - prev).coerceIn(0L, MAX_STEP_NANOS)
+            accumulatedNanos += (rawDelta * speedMultiplier.coerceIn(0.5f, 2.0f)).toLong()
+        }
         lastFrameNanos = frameTimeNanos
     }
 }
 
-private const val AMBIENT_FRAME_INTERVAL_NANOS = 33_333_333L // ~30 FPS is enough for slow drift
+private const val AMBIENT_LIGHT_FRAME_INTERVAL_NANOS = 33_333_333L // ~30 FPS for soft blurred light drift
+private const val AMBIENT_SHAPED_FRAME_INTERVAL_NANOS = 16_666_666L // ~60 FPS so crisp vector shapes stay silky
 
 @Composable
 fun AmbientBackdropLayer(
@@ -741,30 +757,18 @@ fun AmbientBackdropLayer(
     secondaryOverride: Color? = null,
     backgroundOverride: Color? = null,
     intensityMultiplier: Float = 1f,
+    speedMultiplier: Float? = null,
+    intensityScale: Float? = null,
     modifier: Modifier = Modifier
 ) {
     val primaryArgb = (primaryOverride ?: MaterialTheme.colorScheme.primary).toArgb()
     val secondaryArgb = (secondaryOverride ?: MaterialTheme.colorScheme.secondary).toArgb()
     val backgroundArgb = (backgroundOverride ?: MaterialTheme.colorScheme.background).toArgb()
-
-    val animationFrozen = paused || phaseOverride != null
-    val loopMillis = style.loopMillis
-    val phaseState = remember(loopMillis) { mutableFloatStateOf(AmbientPhaseClock.phase(loopMillis)) }
-
-    LaunchedEffect(animationFrozen, loopMillis) {
-        if (!animationFrozen) {
-            var lastEmitNanos = 0L
-            while (isActive) {
-                withInfiniteAnimationFrameNanos { frameTimeNanos ->
-                    if (lastEmitNanos == 0L || frameTimeNanos - lastEmitNanos >= AMBIENT_FRAME_INTERVAL_NANOS) {
-                        lastEmitNanos = frameTimeNanos
-                        AmbientPhaseClock.advance(frameTimeNanos)
-                        phaseState.floatValue = AmbientPhaseClock.phase(loopMillis)
-                    }
-                }
-            }
-        }
-    }
+    val effectiveSpeed by rememberUpdatedState(
+        (speedMultiplier ?: LocalAmbientBackdropSpeed.current).coerceIn(0.5f, 2.0f)
+    )
+    val effectiveIntensity =
+        (intensityMultiplier * (intensityScale ?: LocalAmbientBackdropIntensity.current)).coerceIn(0f, 2.2f)
 
     val scratch = remember { AmbientFrameScratch() }
     val sceneRenderer = remember(style) {
@@ -775,11 +779,35 @@ fun AmbientBackdropLayer(
             ambientPalette(primaryArgb.toUInt(), secondaryArgb.toUInt(), backgroundArgb.toUInt())
         }
     }
+
+    val animationFrozen = paused || phaseOverride != null
+    val loopMillis = sceneRenderer?.loopMillis ?: style.loopMillis
+    val frameIntervalNanos = if (style.isShapedScene) {
+        AMBIENT_SHAPED_FRAME_INTERVAL_NANOS
+    } else {
+        AMBIENT_LIGHT_FRAME_INTERVAL_NANOS
+    }
+    val phaseState = remember(loopMillis) { mutableFloatStateOf(AmbientPhaseClock.phase(loopMillis)) }
+
+    LaunchedEffect(animationFrozen, loopMillis, frameIntervalNanos) {
+        if (!animationFrozen) {
+            var lastEmitNanos = 0L
+            while (isActive) {
+                withInfiniteAnimationFrameNanos { frameTimeNanos ->
+                    if (lastEmitNanos == 0L || frameTimeNanos - lastEmitNanos >= frameIntervalNanos) {
+                        lastEmitNanos = frameTimeNanos
+                        AmbientPhaseClock.advance(frameTimeNanos, effectiveSpeed)
+                        phaseState.floatValue = AmbientPhaseClock.phase(loopMillis)
+                    }
+                }
+            }
+        }
+    }
     val canvasModifier = if (phaseOverride == null) {
         modifier
             .fillMaxSize()
             .graphicsLayer {
-                alpha = if (paused || intensityMultiplier <= 0f) 0f else 1f
+                alpha = if (paused || effectiveIntensity <= 0f) 0f else 1f
                 compositingStrategy = CompositingStrategy.Offscreen
             }
     } else {
@@ -787,7 +815,7 @@ fun AmbientBackdropLayer(
     }
 
     Canvas(modifier = canvasModifier) {
-        if (paused || intensityMultiplier <= 0f) return@Canvas
+        if (paused || effectiveIntensity <= 0f) return@Canvas
         val currentPhase = phaseOverride?.invoke() ?: phaseState.floatValue
         if (sceneRenderer != null && scenePalette != null) {
             drawIntoCanvas { canvas ->
@@ -798,7 +826,7 @@ fun AmbientBackdropLayer(
                     phase = currentPhase,
                     palette = scenePalette,
                     backgroundArgb = backgroundArgb,
-                    gain = intensityMultiplier.coerceIn(0f, 2.2f),
+                    gain = effectiveIntensity,
                     glowShaders = scratch
                 )
             }
@@ -810,7 +838,7 @@ fun AmbientBackdropLayer(
             primaryArgb = primaryArgb,
             secondaryArgb = secondaryArgb,
             backgroundArgb = backgroundArgb,
-            intensityMultiplier = intensityMultiplier,
+            intensityMultiplier = effectiveIntensity,
             scratch = scratch
         )
     }

@@ -304,7 +304,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             saveResumePosition = true,
             enabledHomeWidgets = HomeWidgetType.entries.filter { it.defaultEnabled }.map { it.id },
             homeEditHoldSeconds = 3u,
-            localFilterShortTracks = true
+            localFilterShortTracks = true,
+            ambientSpeed = 1.0f,
+            ambientIntensity = 1.0f
         )
     }
 
@@ -521,6 +523,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             setAmbientBackgroundEnabled(true)
         }
     }
+
+    private val _ambientSpeed = MutableStateFlow(initialCoreSettings.ambientSpeed.coerceIn(0.5f, 2.0f))
+    val ambientSpeed = _ambientSpeed.asStateFlow()
+    fun setAmbientSpeed(speed: Float) {
+        val snapped = (speed.coerceIn(0.5f, 2.0f) * 20f).let { kotlin.math.round(it) / 20f }
+        _ambientSpeed.value = snapped
+        updateCoreSettings { it.copy(ambientSpeed = snapped) }
+    }
+    fun resetAmbientSpeed() = setAmbientSpeed(1.0f)
+
+    private val _ambientIntensity = MutableStateFlow(initialCoreSettings.ambientIntensity.coerceIn(0.5f, 1.5f))
+    val ambientIntensity = _ambientIntensity.asStateFlow()
+    fun setAmbientIntensity(intensity: Float) {
+        val snapped = (intensity.coerceIn(0.5f, 1.5f) * 20f).let { kotlin.math.round(it) / 20f }
+        _ambientIntensity.value = snapped
+        updateCoreSettings { it.copy(ambientIntensity = snapped) }
+    }
+    fun resetAmbientIntensity() = setAmbientIntensity(1.0f)
 
     private val _seekbarStyle = MutableStateFlow(
         runCatching { SeekbarStyle.valueOf(initialCoreSettings.seekbarStyle) }.getOrDefault(SeekbarStyle.CLASSIC)
@@ -2457,6 +2477,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _saveResumePositionEnabled.value = s.saveResumePosition
                     _homeEditHoldSeconds.value = s.homeEditHoldSeconds.toInt().coerceIn(3, 10)
                     _localFilterShortTracks.value = s.localFilterShortTracks
+                    _ambientSpeed.value = s.ambientSpeed.coerceIn(0.5f, 2.0f)
+                    _ambientIntensity.value = s.ambientIntensity.coerceIn(0.5f, 1.5f)
                 }
                 val layout = runCatching { core.getHomeLayout() }.getOrDefault(emptyList())
                 _homeLayout.value = layout
