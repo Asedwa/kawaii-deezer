@@ -9,12 +9,12 @@ enum class HeaderLogoStyle(
 ) {
     ORIGINAL(
         title = "Klasik (Orijinal)",
-        subtitle = "Klasik müzik dalgası ikonu ve başlık",
+        subtitle = "Maskot ve uygulama adı",
         drawableRes = null
     ),
     CUSTOM(
         title = "Özel PNG Logosu",
-        subtitle = "Kendi yükleyip kırptığınız PNG logosu",
+        subtitle = "Kendi yüklediğin görsel",
         drawableRes = null
     )
 }

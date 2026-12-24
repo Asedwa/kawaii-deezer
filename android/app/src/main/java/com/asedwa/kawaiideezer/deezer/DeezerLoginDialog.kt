@@ -411,11 +411,11 @@ fun DeezerLoginDialog(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Deezer web tarayıcınızdaki (Chrome / Firefox) 'arl' çerezini buraya yapıştırarak doğrudan giriş yapabilirsiniz.\n\n" +
+                            "Deezer'ın web tarayıcındaki (Chrome / Firefox) 'arl' çerezini buraya yapıştırarak doğrudan giriş yapabilirsin.\n\n" +
                             "Nasıl bulunur:\n" +
                             "1. Bilgisayarda veya telefonda tarayıcıdan deezer.com'a girin ve giriş yapın.\n" +
                             "2. Tarayıcı Geliştirici Araçları (F12) > Application/Depolama > Cookies > deezer.com sekmesini açın.\n" +
-                            "3. 'arl' çerezinin değerini kopyalayıp aşağıdaki kutucuğa yapıştırın.",
+                            "3. 'arl' çerezinin değerini kopyalayıp aşağıdaki kutuya yapıştır.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                             lineHeight = 19.sp

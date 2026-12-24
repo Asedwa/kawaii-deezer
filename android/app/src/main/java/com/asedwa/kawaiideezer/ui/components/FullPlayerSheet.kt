@@ -54,11 +54,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -212,6 +214,7 @@ fun FullPlayerSheet(
     onStartMix: () -> Unit,
     canStartMix: Boolean,
     onShowSleepTimer: () -> Unit,
+    onOpenQueue: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String, String) -> Unit = { _, _ -> },
     isJamActive: Boolean = false,
@@ -279,6 +282,8 @@ fun FullPlayerSheet(
     val glassBorderColor = glassTheme.glassBorder
     val textPrimaryColor = glassTheme.textPrimary
     val textSecondaryColor = glassTheme.textSecondary
+    val coversStatusBar by remember(sheetController) { derivedStateOf { sheetController.expandFraction > 0.5f } }
+    StatusBarIconsFor(textPrimaryColor, isPlayer = true, active = coversStatusBar)
 
     val playingFlow = playerState.queueSnapshot?.flow
     val flowRailShown = playingFlow != null && flowPickerStyle == FlowPickerStyle.INLINE && sheetController.isOpen
@@ -506,8 +511,8 @@ fun FullPlayerSheet(
                             onToggleLyrics = { showLyrics = !showLyrics },
                             onOpenJam = onOpenJam,
                             onDismiss = onDismiss,
-                            onOpenMenu = onOpenMenu,
-                            context = context
+                            onOpenQueue = onOpenQueue,
+                            onOpenMenu = onOpenMenu
                         )
 
                         FlowRow()
@@ -518,6 +523,9 @@ fun FullPlayerSheet(
                             album = entry.track.album,
                             textPrimaryColor = textPrimaryColor,
                             textSecondaryColor = textSecondaryColor,
+                            isFavorite = isFavorite.takeIf { PlayerActionButton.FAVORITE !in pinnedPlayerActions },
+                            favoriteTint = effectiveAccent,
+                            onToggleFavorite = onToggleFavorite,
                             onArtistClick = onArtistClick,
                             onAlbumClick = onAlbumClick
                         )
@@ -600,8 +608,8 @@ fun FullPlayerSheet(
                         onToggleLyrics = { showLyrics = !showLyrics },
                         onOpenJam = onOpenJam,
                         onDismiss = onDismiss,
-                        onOpenMenu = onOpenMenu,
-                        context = context
+                        onOpenQueue = onOpenQueue,
+                        onOpenMenu = onOpenMenu
                     )
 
                     FlowRow()
@@ -652,6 +660,9 @@ fun FullPlayerSheet(
                         album = entry.track.album,
                         textPrimaryColor = textPrimaryColor,
                         textSecondaryColor = textSecondaryColor,
+                        isFavorite = isFavorite.takeIf { PlayerActionButton.FAVORITE !in pinnedPlayerActions },
+                        favoriteTint = effectiveAccent,
+                        onToggleFavorite = onToggleFavorite,
                         onArtistClick = onArtistClick,
                         onAlbumClick = onAlbumClick
                     )
@@ -738,7 +749,7 @@ private fun SoundBoostOverlayCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Ses Yükseltici",
+                    text = "Ses yükseltici",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                     modifier = Modifier.weight(1f)
@@ -795,7 +806,7 @@ private fun SoundBoostOverlayCard(
             if (soundBoostPercent >= 75) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Yüksek güçlendirmede kulaklık ses seviyesine dikkat edin.",
+                    text = "Yüksek güçlendirmede kulaklık ses seviyesine dikkat et.",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFFFBBF24)
                 )
@@ -821,125 +832,108 @@ private fun PlayerHeader(
     onToggleLyrics: () -> Unit,
     onOpenJam: () -> Unit,
     onDismiss: () -> Unit,
-    onOpenMenu: () -> Unit,
-    context: android.content.Context
+    onOpenQueue: () -> Unit,
+    onOpenMenu: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            onClick = onDismiss,
-            shape = RoundedCornerShape(12.dp),
-            color = glassSurfaceColor,
-            border = BorderStroke(1.dp, glassBorderColor)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Kapat",
-                    modifier = Modifier.size(18.dp),
-                    tint = Color.White
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    Icons.AutoMirrored.Filled.QueueMusic,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = Color.White.copy(alpha = 0.85f)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "Çalıyor $currentTrackIndex / $totalTracks",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White
-                )
-            }
-        }
-
+        PlayerGlassButton(
+            icon = Icons.Default.KeyboardArrowDown,
+            contentDescription = "Oynatıcıyı kapat",
+            surface = glassSurfaceColor,
+            border = glassBorderColor,
+            iconSize = 24.dp,
+            onClick = onDismiss
+        )
+        Spacer(Modifier.width(4.dp))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = "Çalma sırasını aç", onClick = onOpenQueue)
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (soundBoostEnabled) {
-                val boostActive = showSoundBoost || soundBoostPercent > 0
-                IconButton(
-                    onClick = onToggleSoundBoost,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(if (boostActive) glassSurfaceActiveColor else glassSurfaceColor)
-                        .border(
-                            1.dp,
-                            if (boostActive) effectiveAccent.copy(alpha = 0.45f) else glassBorderColor,
-                            CircleShape
-                        )
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.VolumeUp,
-                        contentDescription = "Ses Yükseltici",
-                        modifier = Modifier.size(19.dp),
-                        tint = if (boostActive) effectiveAccent else Color.White
-                    )
-                }
-            }
-            IconButton(
-                onClick = onToggleLyrics,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(if (showLyrics) glassSurfaceActiveColor else glassSurfaceColor)
-                    .border(
-                        1.dp,
-                        if (showLyrics) effectiveAccent.copy(alpha = 0.45f) else glassBorderColor,
-                        CircleShape
-                    )
-            ) {
-                Icon(
-                    Icons.Default.Lyrics,
-                    contentDescription = "Şarkı sözleri",
-                    modifier = Modifier.size(19.dp),
-                    tint = if (showLyrics) effectiveAccent else Color.White
-                )
-            }
-            IconButton(
-                onClick = onOpenJam,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(if (isJamActive) glassSurfaceActiveColor else glassSurfaceColor)
-                    .border(
-                        1.dp,
-                        if (isJamActive) effectiveAccent.copy(alpha = 0.45f) else glassBorderColor,
-                        CircleShape
-                    )
-            ) {
-                Icon(
-                    Icons.Default.Group,
-                    contentDescription = "Jam",
-                    modifier = Modifier.size(19.dp),
-                    tint = if (isJamActive) effectiveAccent else Color.White
-                )
-            }
-            IconButton(
-                onClick = onOpenMenu,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(glassSurfaceColor)
-                    .border(1.dp, glassBorderColor, CircleShape)
-            ) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = "Şarkı seçenekleri",
-                    modifier = Modifier.size(20.dp),
-                    tint = Color.White
-                )
-            }
+            Icon(
+                Icons.AutoMirrored.Filled.QueueMusic,
+                contentDescription = "Çalma sırası",
+                modifier = Modifier.size(20.dp),
+                tint = Color.White.copy(alpha = 0.85f)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "$currentTrackIndex / $totalTracks",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (soundBoostEnabled) {
+            val boostActive = showSoundBoost || soundBoostPercent > 0
+            PlayerGlassButton(
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = "Ses yükseltici",
+                surface = if (boostActive) glassSurfaceActiveColor else glassSurfaceColor,
+                border = if (boostActive) effectiveAccent.copy(alpha = 0.45f) else glassBorderColor,
+                tint = if (boostActive) effectiveAccent else Color.White,
+                onClick = onToggleSoundBoost
+            )
+        }
+        PlayerGlassButton(
+            icon = Icons.Default.Lyrics,
+            contentDescription = "Şarkı sözleri",
+            surface = if (showLyrics) glassSurfaceActiveColor else glassSurfaceColor,
+            border = if (showLyrics) effectiveAccent.copy(alpha = 0.45f) else glassBorderColor,
+            tint = if (showLyrics) effectiveAccent else Color.White,
+            onClick = onToggleLyrics
+        )
+        PlayerGlassButton(
+            icon = Icons.Default.Group,
+            contentDescription = "Jam",
+            surface = if (isJamActive) glassSurfaceActiveColor else glassSurfaceColor,
+            border = if (isJamActive) effectiveAccent.copy(alpha = 0.45f) else glassBorderColor,
+            tint = if (isJamActive) effectiveAccent else Color.White,
+            onClick = onOpenJam
+        )
+        PlayerGlassButton(
+            icon = Icons.Default.MoreVert,
+            contentDescription = "Şarkı seçenekleri",
+            surface = glassSurfaceColor,
+            border = glassBorderColor,
+            onClick = onOpenMenu
+        )
+    }
+}
+
+/** Round header button: a 46dp touch target around a 38dp disc, so neighbours never touch. */
+@Composable
+private fun PlayerGlassButton(
+    icon: ImageVector,
+    contentDescription: String,
+    surface: Color,
+    border: Color,
+    tint: Color = Color.White,
+    iconSize: Dp = 20.dp,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .background(surface, CircleShape)
+                .border(1.dp, border, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize), tint = tint)
         }
     }
 }
@@ -1211,13 +1205,19 @@ private fun PlayerInfo(
     album: String,
     textPrimaryColor: Color,
     textSecondaryColor: Color,
+    /** Null hides the heart, when the action bar already shows it. */
+    isFavorite: Boolean?,
+    favoriteTint: Color,
+    onToggleFavorite: () -> Unit,
     onArtistClick: (String) -> Unit,
     onAlbumClick: (String, String) -> Unit
 ) {
+    Box(modifier = Modifier.fillMaxWidth()) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+            // Same room on both sides keeps the title centred next to the heart.
+            .padding(horizontal = if (isFavorite != null) 52.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -1260,6 +1260,17 @@ private fun PlayerInfo(
             )
         }
     }
+    if (isFavorite != null) {
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Icon(
+                if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (isFavorite) "Beğenildi" else "Beğen",
+                modifier = Modifier.size(26.dp),
+                tint = if (isFavorite) favoriteTint else Color.White.copy(alpha = 0.85f)
+            )
+        }
+    }
+    }
 }
 
 @Composable
@@ -1296,7 +1307,7 @@ private fun PlayerControls(
         IconButton(onClick = { onSeekTo((progressFlow.value.positionMs - 10000).coerceAtLeast(0L)) }) {
             Icon(
                 Icons.Default.Replay10,
-                contentDescription = "10s Geri",
+                contentDescription = "10 saniye geri",
                 modifier = Modifier.size(jumpSize),
                 tint = Color.White.copy(alpha = 0.85f)
             )
@@ -1324,7 +1335,7 @@ private fun PlayerControls(
         }) {
             Icon(
                 Icons.Default.Forward10,
-                contentDescription = "10s İleri",
+                contentDescription = "10 saniye ileri",
                 modifier = Modifier.size(jumpSize),
                 tint = Color.White.copy(alpha = 0.85f)
             )
@@ -1367,7 +1378,7 @@ private fun PlayerActionBar(
     val favIconTint = if (colors.legacyUiMode) {
         if (isFavorite) effectiveAccent else Color.White.copy(alpha = 0.80f)
     } else {
-        if (isFavorite) Color.White else Color.White.copy(alpha = 0.65f)
+        if (isFavorite) effectiveAccent else Color.White.copy(alpha = 0.65f)
     }
 
     val visiblePinned = remember(pinnedActions) {
@@ -1375,7 +1386,8 @@ private fun PlayerActionBar(
         if (sanitized.size == 2) sanitized else PlayerActionButton.DEFAULT_PINNED
     }
     val pocketActions = remember(visiblePinned) {
-        PlayerActionButton.entries.filter { it !in visiblePinned }
+        // The heart has its own place next to the title.
+        PlayerActionButton.entries.filter { it !in visiblePinned && it != PlayerActionButton.FAVORITE }
     }
 
     var isPocketOpen by remember { mutableStateOf(false) }
@@ -1417,7 +1429,7 @@ private fun PlayerActionBar(
                 true
             )
             PlayerActionButton.OPTIONS -> Triple(
-                Icons.Default.GraphicEq,
+                Icons.Default.MoreHoriz,
                 Color.White.copy(alpha = 0.85f),
                 true
             )
@@ -1552,7 +1564,7 @@ private fun PlayerActionBar(
                         )
                         Icon(
                             imageVector = if (isPocketOpen) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
-                            contentDescription = if (isPocketOpen) "Cebi kapat" else "Cebi yukarı çek",
+                            contentDescription = if (isPocketOpen) "Diğer düğmeleri gizle" else "Diğer düğmeleri göster",
                             tint = Color.White.copy(alpha = 0.65f),
                             modifier = Modifier.size(16.dp)
                         )
@@ -1584,5 +1596,5 @@ private fun formatMs(ms: Long): String {
     val totalSec = (ms.coerceAtLeast(0L) / 1000).toInt()
     val min = totalSec / 60
     val sec = totalSec % 60
-    return "%02d:%02d".format(min, sec)
+    return "%d:%02d".format(min, sec)
 }

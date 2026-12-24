@@ -9,30 +9,30 @@ enum class HomeWidgetType(
     STATS(
         id = "widget_stats",
         title = "Şarkı ve Dinleme İstatistikleri",
-        subtitle = "Toplam dinleme sürenizi ve en çok dinlediğiniz şarkıların sayaçlarını gösterir",
+        subtitle = "Toplam dinleme süreni ve en çok dinlediğin şarkıları gösterir",
         defaultEnabled = true
     ),
     QUICK_ARTIST(
         id = "widget_quick_artist",
         title = "Hızlıca Sanatçıya Git",
-        subtitle = "En çok dinlediğiniz sanatçılara tek dokunuşla ulaşın ve şarkılarını çalın",
+        subtitle = "En çok dinlediğin sanatçılara tek dokunuşla ulaş",
         defaultEnabled = true
     ),
     QUICK_THEME(
         id = "widget_quick_theme",
         title = "Hızlıca Tema Değiştir",
-        subtitle = "Ana sayfadan çıkmadan Twilight, Pinkie ve Custom temalarınız arasında geçiş yapın",
+        subtitle = "Ana sayfadan çıkmadan temalar arasında geçiş yap",
         defaultEnabled = true
     ),
     LUCKY_PICK(
         id = "widget_lucky_pick",
         title = "Şanslı Şarkı Seçici (Şansımı Dene)",
-        subtitle = "Kitaplığınızdan rastgele bir şarkı önerir ve tek tuşla başlatır",
+        subtitle = "Kitaplığından rastgele bir şarkı önerir",
         defaultEnabled = true
     ),
     SLEEP_TIMER(
         id = "widget_sleep_timer",
-        title = "Hızlı Uyku Zamanlayıcısı",
+        title = "Hızlı uyku zamanlayıcı",
         subtitle = "15 dk, 30 dk, 45 dk veya şarkı sonu için hızlı uyku zamanlayıcısı",
         defaultEnabled = false
     ),

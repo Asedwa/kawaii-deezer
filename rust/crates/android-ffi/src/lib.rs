@@ -5098,6 +5098,65 @@ pub fn compute_adaptive_text_palette(
     }
 }
 
+/// Component colours a theme file does not name, derived from its accent and surfaces.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiComponentColors {
+    pub readable_accent_argb: u32,
+    pub selected_container_argb: u32,
+    pub on_selected_container_argb: u32,
+    pub negative_argb: u32,
+    pub on_negative_argb: u32,
+    pub negative_container_argb: u32,
+    pub on_negative_container_argb: u32,
+    pub positive_argb: u32,
+    pub warning_argb: u32,
+    pub divider_argb: u32,
+    pub control_outline_argb: u32,
+}
+
+#[uniffi::export]
+pub fn compute_component_colors(
+    background_argb: u32,
+    card_argb: u32,
+    accent_argb: u32,
+) -> FfiComponentColors {
+    let c = core_themes::component_colors(background_argb, card_argb, accent_argb);
+    FfiComponentColors {
+        readable_accent_argb: c.readable_accent_argb,
+        selected_container_argb: c.selected_container_argb,
+        on_selected_container_argb: c.on_selected_container_argb,
+        negative_argb: c.negative_argb,
+        on_negative_argb: c.on_negative_argb,
+        negative_container_argb: c.negative_container_argb,
+        on_negative_container_argb: c.on_negative_container_argb,
+        positive_argb: c.positive_argb,
+        warning_argb: c.warning_argb,
+        divider_argb: c.divider_argb,
+        control_outline_argb: c.control_outline_argb,
+    }
+}
+
+/// Mini player colours: the theme card with a hint of the cover, and a progress/icon accent
+/// that stays visible on it.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiMiniPlayerColors {
+    pub container_argb: u32,
+    pub accent_argb: u32,
+}
+
+#[uniffi::export]
+pub fn mini_player_colors(
+    card_argb: u32,
+    artwork_top_argb: u32,
+    artwork_accent_argb: u32,
+) -> FfiMiniPlayerColors {
+    let c = core_themes::mini_player_colors(card_argb, artwork_top_argb, artwork_accent_argb);
+    FfiMiniPlayerColors {
+        container_argb: c.container_argb,
+        accent_argb: c.accent_argb,
+    }
+}
+
 /// Opaque colours of the Flow wheel for the active theme.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiFlowWheelColors {

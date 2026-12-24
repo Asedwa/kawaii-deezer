@@ -6,6 +6,7 @@
 
 mod ambient;
 mod artwork_color;
+mod component_colors;
 mod flow_wheel;
 mod generator;
 mod harmony;
@@ -20,6 +21,10 @@ pub use ambient::{
 pub use artwork_color::{
     argb_to_hsl, argb_to_oklch, blend_argb, extract_artwork_colors, hsl_to_argb, hue_distance,
     lerp_clamped, oklch_to_argb, ArtworkColors, Oklch, FALLBACK_ARTWORK_COLORS,
+};
+pub use component_colors::{
+    component_colors, ensure_contrast, mini_player_colors, ComponentColors, MiniPlayerColors,
+    MIN_ICON_CONTRAST, MIN_TEXT_CONTRAST,
 };
 pub use flow_wheel::{flow_wheel_colors, FlowWheelColors};
 pub use generator::{

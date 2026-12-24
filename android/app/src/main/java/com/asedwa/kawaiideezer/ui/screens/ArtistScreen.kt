@@ -67,6 +67,7 @@ import java.text.NumberFormat
 import java.util.Locale
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
 import com.asedwa.kawaiideezer.ui.MainViewModel
+import com.asedwa.kawaiideezer.ui.components.StatusBarIconsFor
 import com.asedwa.kawaiideezer.ui.components.ArtworkImage
 import com.asedwa.kawaiideezer.ui.components.TrackListItem
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
@@ -123,6 +124,8 @@ fun ArtistScreen(
     val headerScrolledAway by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    // White over the photo; the theme's own icons once the solid top bar covers it.
+    StatusBarIconsFor(if (headerScrolledAway) MaterialTheme.colorScheme.onSurface else Color.White)
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -222,8 +225,7 @@ fun ArtistScreen(
                         track = track,
                         isPlaying = currentTrackId == track.id,
                         onClick = { viewModel.playbackManager.playTrackList(topTracks, index) },
-                        onLongClick = { viewModel.openTrackMenu(track) },
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        onLongClick = { viewModel.openTrackMenu(track) }
                     )
                 }
                 if (topTracks.size > POPULAR_COLLAPSED_COUNT) {

@@ -143,7 +143,7 @@ impl Default for Settings {
         Self {
             theme_id: DEFAULT_THEME_ID.into(),
             language: Language::System,
-            show_dev_fixtures: true,
+            show_dev_fixtures: false,
             downloads_wifi_only: true,
             download_storage_limit_mib: 0,
             mods_enabled: true,

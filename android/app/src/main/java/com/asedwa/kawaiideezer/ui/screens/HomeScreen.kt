@@ -72,7 +72,9 @@ import com.asedwa.kawaiideezer.ui.components.FlowInlineRail
 import com.asedwa.kawaiideezer.ui.components.FlowRailColors
 import com.asedwa.kawaiideezer.ui.components.flowVarietyIcon
 import uniffi.plasmawave_core.FfiFlowVariety
+import com.asedwa.kawaiideezer.ui.components.ThemeDot
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
+import com.asedwa.kawaiideezer.ui.components.topEdgeFade
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import java.io.File
@@ -106,7 +108,6 @@ import com.asedwa.kawaiideezer.ui.components.HomeEditToolbar
 import com.asedwa.kawaiideezer.ui.components.HomeEditableItemShell
 import com.asedwa.kawaiideezer.ui.components.HomeFeedType
 import com.asedwa.kawaiideezer.ui.components.HomeWidgetType
-import com.asedwa.kawaiideezer.ui.components.ListeningStatsDialog
 import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropEnabled
 import com.asedwa.kawaiideezer.ui.components.TrackListItem
 import com.asedwa.kawaiideezer.ui.components.defaultTitleForHomeKind
@@ -122,7 +123,7 @@ private fun formatClockMs(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
     val min = totalSec / 60L
     val sec = totalSec % 60L
-    return "%02d:%02d".format(min, sec)
+    return "%d:%02d".format(min, sec)
 }
 
 private fun parseHexColorSafe(hex: String, fallback: Color): Color {
@@ -150,6 +151,7 @@ fun HomeScreen(
     viewModel: MainViewModel,
     onPlaylistClick: (FfiPlaylist) -> Unit,
     onDownloadsClick: () -> Unit,
+    onStatsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val favorites by viewModel.favorites.collectAsState()
@@ -189,7 +191,6 @@ fun HomeScreen(
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
 
-    var showStatsDialog by remember { mutableStateOf(false) }
     var selectedQuickArtist by remember { mutableStateOf<String?>(null) }
     var isEditMode by remember { mutableStateOf(false) }
     val holdProgressState = remember { mutableStateOf<Float?>(null) }
@@ -221,13 +222,6 @@ fun HomeScreen(
         }
     }
 
-    if (showStatsDialog) {
-        ListeningStatsDialog(
-            viewModel = viewModel,
-            onDismiss = { showStatsDialog = false }
-        )
-    }
-
     val allKnownTracks by viewModel.allKnownTracks.collectAsState()
 
     if (selectedQuickArtist != null) {
@@ -241,7 +235,7 @@ fun HomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Kitaplığınızda bu sanatçıya ait ${artistTracks.size} şarkı bulundu.",
+                        "Kitaplığında bu sanatçıya ait ${artistTracks.size} şarkı bulundu.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -362,12 +356,14 @@ fun HomeScreen(
         )
     }
 
-    val quick = remember(pins, likedPlaylist, downloadedPlaylist, downloadsQuickAccessPinned, deezerPlaylists, localPlaylists, flowQuickAccessPinned, isDeezerConnected) {
+    // The large Flow card already starts Flow; a second tile right below it says the same thing.
+    val flowHeroShown = isDeezerConnected && displayedLayout.any { it.kind == "block_flow_hero" }
+    val quick = remember(flowHeroShown, pins, likedPlaylist, downloadedPlaylist, downloadsQuickAccessPinned, deezerPlaylists, localPlaylists, flowQuickAccessPinned, isDeezerConnected) {
         val currentPlaylists = (deezerPlaylists.map { it.playlist } + localPlaylists).associateBy { it.id }
         val refreshed = pins.map { pin ->
             if (pin is PinnedItem.Playlist) PinnedItem.Playlist(currentPlaylists[pin.playlist.id] ?: pin.playlist) else pin
         }
-        val flowItem = if (flowQuickAccessPinned && isDeezerConnected) listOf(PinnedItem.Flow) else emptyList()
+        val flowItem = if (flowQuickAccessPinned && isDeezerConnected && !flowHeroShown) listOf(PinnedItem.Flow) else emptyList()
         val downloadsItem = if (downloadsQuickAccessPinned) listOf(PinnedItem.Playlist(downloadedPlaylist)) else emptyList()
         val likedItem = listOfNotNull(likedPlaylist?.let { PinnedItem.Playlist(it) })
         (flowItem + downloadsItem + likedItem + refreshed).distinctBy { it.id }
@@ -397,9 +393,9 @@ fun HomeScreen(
         }
     }
 
-    val expandedHeaderHeight = 156.dp
+    val expandedHeaderHeight = 116.dp
     val collapsedHeaderHeight = 60.dp
-    val collapseRangeDp = expandedHeaderHeight - collapsedHeaderHeight // 96.dp
+    val collapseRangeDp = expandedHeaderHeight - collapsedHeaderHeight
 
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -463,8 +459,10 @@ fun HomeScreen(
     Box(modifier = modifier.fillMaxSize().background(bgBrush)) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = bottomBarClearance(96.dp))
+            modifier = Modifier
+                .fillMaxSize()
+                .topEdgeFade(belowStatusBar = false) { collapseFractionState.value >= 1f },
+            contentPadding = PaddingValues(top = statusBarTop + collapsedHeaderHeight, bottom = bottomBarClearance(24.dp))
         ) {
             // Item 0: Dedicated collapse range spacer so firstVisibleItemIndex stays 0 throughout 0..collapseRangeDp
             item(key = "header_collapse_spacer") {
@@ -529,7 +527,7 @@ fun HomeScreen(
                         activeThemeId = activeTheme.id,
                         userCustomThemes = userCustomThemes,
                         onPlaylistClick = onPlaylistClick,
-                        onOpenFullStats = { showStatsDialog = true },
+                        onOpenFullStats = onStatsClick,
                         onArtistClick = { selectedQuickArtist = it }
                     )
                 }
@@ -537,7 +535,8 @@ fun HomeScreen(
                 displayedLayout.forEachIndexed { idx, layoutItem ->
                     val isVisibleOutsideEdit = when (layoutItem.kind) {
                         "block_flow_hero" -> deezerUser != null
-                        "block_resume_playback" -> hasResumeState
+                        // Nothing to resume while a song is loaded; the mini player shows it.
+                        "block_resume_playback" -> hasResumeState && currentTrackId == null
                         "widget_quick_artist", "widget_lucky_pick", "widget_mood_mix" -> allKnownTracks.isNotEmpty()
                         "widget_recent_tracks" -> recentTracks.isNotEmpty()
                         else -> true
@@ -606,7 +605,7 @@ fun HomeScreen(
                                 activeThemeId = activeTheme.id,
                                 userCustomThemes = userCustomThemes,
                                 onPlaylistClick = onPlaylistClick,
-                                onOpenFullStats = { showStatsDialog = true },
+                                onOpenFullStats = onStatsClick,
                                 onArtistClick = { selectedQuickArtist = it }
                             )
                         }
@@ -639,6 +638,18 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary),
                                 textAlign = TextAlign.Center
                             )
+                        }
+                    }
+                }
+            }
+
+            if (!isEditMode && displayedLayout.isNotEmpty()) {
+                item(key = "home_edit_entry") {
+                    Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = { enterEditMode() }) {
+                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Ana sayfayı düzenle")
                         }
                     }
                 }
@@ -1429,14 +1440,14 @@ private fun CollapsingHomeHeader(
     val statusBarTopPx = with(density) { statusBarTop.toPx() }
     val expandedHeaderPx = with(density) { expandedHeaderHeight.toPx() }
     val collapsedHeaderPx = with(density) { collapsedHeaderHeight.toPx() }
-    val expandedLogoSize = 80.dp
+    val expandedLogoSize = 72.dp
     val expandedLogoPx = with(density) { expandedLogoSize.toPx() }
     val collapsedLogoPx = with(density) { 38.dp.toPx() }
     val collapsedLogoXPx = with(density) { 16.dp.toPx() }
-    val expandedLogoYPx = with(density) { 12.dp.toPx() }
+    val expandedLogoYPx = with(density) { 2.dp.toPx() }
     val bottomTitleWidthDp = 140.dp
     val bottomTitleWidthPx = with(density) { bottomTitleWidthDp.toPx() }
-    val bottomTitleGapPx = with(density) { 6.dp.toPx() }
+    val bottomTitleGapPx = with(density) { 2.dp.toPx() }
     val sideTitleXPx = with(density) { (16.dp + 38.dp + 12.dp).toPx() }
     val sideSlideOffsetPx = with(density) { 10.dp.toPx() }
     val downloadTopExpandedPx = with(density) { 10.dp.toPx() }
@@ -1815,7 +1826,7 @@ private fun QuickCard(
                         .weight(1f)
                         .padding(
                             start = if (contentMode == QuickCardContentMode.TITLE_ONLY) 14.dp else 10.dp,
-                            end = 30.dp
+                            end = 36.dp
                         ),
                     color = MaterialTheme.colorScheme.onSurface,
                     style = if (columnsCount >= 3) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
@@ -1964,13 +1975,13 @@ private fun QuickCard(
         ) {
             IconButton(
                 onClick = { if (pin is PinnedItem.Track) viewModel.openTrackMenu(pin.track) else menu = true },
-                modifier = Modifier.size(if (isHorizontal || size < 84.dp) 26.dp else 34.dp)
+                modifier = Modifier.size(if (isHorizontal || size < 84.dp) 36.dp else 40.dp)
             ) {
                 Icon(
                     if (legacyUi && pinned) Icons.Default.PushPin else Icons.Default.MoreVert,
                     contentDescription = "Hızlı erişim seçenekleri",
                     tint = if (!legacyUi || isHorizontal || useThemeAdaptive) colors.textSecondary else Color.White,
-                    modifier = Modifier.size(if (isHorizontal || size < 84.dp) 14.dp else 18.dp)
+                    modifier = Modifier.size(if (isHorizontal || size < 84.dp) 18.dp else 20.dp)
                 )
             }
             if (menu) {
@@ -2421,7 +2432,9 @@ private fun ResumePlaybackCard(
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(50)),
                             color = visuals.accentColor,
-                            trackColor = colors.border
+                            trackColor = colors.border,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -2657,7 +2670,7 @@ private fun QuickArtistWidgetCard(
                     )
                     if (widgetItem.showSubtitle && (legacyUi || isExpanded)) {
                         Text(
-                            "Sanatçıya dokunarak şarkılarını anında çalın veya arayın",
+                            "Sanatçıya dokunup şarkılarını çal veya ara",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                     }
@@ -2748,7 +2761,7 @@ private fun QuickThemeWidgetCard(
                     )
                     if (widgetItem.showSubtitle && legacyUi && !isCompact) {
                         Text(
-                            "Tek dokunuşla temalarınız arasında geçiş yapın",
+                            "Tek dokunuşla temalar arasında geçiş yap",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                     }
@@ -2767,9 +2780,9 @@ private fun QuickThemeWidgetCard(
                             contentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFF3DAEE9)) else null
+                        border = if (selected) BorderStroke(2.dp, if (legacyUi) Color(0xFF3DAEE9) else primary) else null
                     ) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF4A9FD4)))
+                        ThemeDot(surface = Color(0xFF2A2E32), accent = Color(0xFF4A9FD4))
                         Spacer(Modifier.width(6.dp))
                         Text("Breeze", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
                     }
@@ -2784,9 +2797,9 @@ private fun QuickThemeWidgetCard(
                             contentColor = if (legacyUi) Color(0xFFF5EEF8) else MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFFED438D)) else null
+                        border = if (selected) BorderStroke(2.dp, if (legacyUi) Color(0xFFED438D) else primary) else null
                     ) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(dotCol))
+                        ThemeDot(surface = Color(0xFF282348), accent = dotCol)
                         Spacer(Modifier.width(6.dp))
                         Text("Twilight", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
                     }
@@ -2801,9 +2814,9 @@ private fun QuickThemeWidgetCard(
                             contentColor = if (legacyUi) Color(0xFFFFF0F5) else MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFFFF2E93)) else null
+                        border = if (selected) BorderStroke(2.dp, if (legacyUi) Color(0xFFFF2E93) else primary) else null
                     ) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(dotCol))
+                        ThemeDot(surface = Color(0xFF3E1C32), accent = dotCol)
                         Spacer(Modifier.width(6.dp))
                         Text("Pinkie", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
                     }
@@ -2818,9 +2831,9 @@ private fun QuickThemeWidgetCard(
                             contentColor = if (legacyUi) Color(0xFFF2F6F5) else MaterialTheme.colorScheme.onSurface
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = if (selected && legacyUi) BorderStroke(2.dp, Color(0xFFD97742)) else null
+                        border = if (selected) BorderStroke(2.dp, if (legacyUi) Color(0xFFD97742) else primary) else null
                     ) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(dotCol))
+                        ThemeDot(surface = Color(0xFF1B312E), accent = dotCol)
                         Spacer(Modifier.width(6.dp))
                         Text("Oksitli Bakır", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
                     }
@@ -2838,9 +2851,9 @@ private fun QuickThemeWidgetCard(
                             contentColor = textCol
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = if (!legacyUi) null else if (selected) BorderStroke(2.dp, accentCol) else BorderStroke(1.dp, accentCol.copy(alpha = 0.4f))
+                        border = if (selected) BorderStroke(2.dp, if (legacyUi) accentCol else primary) else if (legacyUi) BorderStroke(1.dp, accentCol.copy(alpha = 0.4f)) else null
                     ) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(accentCol))
+                        ThemeDot(surface = parseHexColorSafe(spec.cardHex, Color(0xFF232629)), accent = accentCol)
                         Spacer(Modifier.width(6.dp))
                         Text(spec.name, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium))
                     }
@@ -2990,7 +3003,7 @@ private fun SleepTimerWidgetCard(
     val isCompact = widgetItem.size == FfiHomeWidgetSize.COMPACT
 
     val statusText = when (sleepTimerState) {
-        is SleepTimerState.Off -> if (legacyUi && widgetItem.showSubtitle && !isCompact) "Kapalı • Süre seçerek otomatik duraklatmayı başlatın" else null
+        is SleepTimerState.Off -> if (legacyUi && widgetItem.showSubtitle && !isCompact) "Kapalı • Süre seç, müzik kendiliğinden dursun" else null
         is SleepTimerState.EndOfTrack -> "Aktif • Çalan şarkı bittiğinde duracak"
         is SleepTimerState.Countdown -> "Aktif • Kalan süre: ${formatClockMs(sleepTimerState.remainingMs)}"
     }
@@ -3019,7 +3032,7 @@ private fun SleepTimerWidgetCard(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Hızlı Uyku Zamanlayıcısı",
+                        widgetItem.customTitle?.takeIf { it.isNotBlank() } ?: "Hızlı uyku zamanlayıcı",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                     if (statusText != null) {

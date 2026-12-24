@@ -1,5 +1,7 @@
 package com.asedwa.kawaiideezer.ui.screens
 
+import com.asedwa.kawaiideezer.ui.components.StatusBarIconsFor
+import com.asedwa.kawaiideezer.ui.components.fullBleed
 import com.asedwa.kawaiideezer.ui.components.playlistCoverSharedElement
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -285,6 +286,7 @@ fun PlaylistDetailScreen(
     val listState = rememberLazyListState()
     val headerScrolledAway by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
+    StatusBarIconsFor(glass.textPrimary)
     Box(modifier = modifier.fillMaxSize()) {
     ArtworkGlassBackdrop(
         theme = glass,
@@ -338,7 +340,9 @@ fun PlaylistDetailScreen(
             )
         },
         containerColor = Color.Transparent,
-        contentColor = glass.textPrimary
+        contentColor = glass.textPrimary,
+        // The main scaffold already ends above the bottom bar; the top bar adds the status bar itself.
+        contentWindowInsets = WindowInsets(0)
     ) { padding ->
         val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -370,13 +374,13 @@ fun PlaylistDetailScreen(
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                "ÇALMA LİSTESİ",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 1.2.sp),
+                                "Çalma listesi",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.textSecondary
                             )
                             Text(
                                 playlist.name,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.headlineLarge,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -450,8 +454,8 @@ fun PlaylistDetailScreen(
                                         onClick = { showDownloadedOptions = true },
                                         contentPadding = PaddingValues(horizontal = 14.dp),
                                         colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = Color(0xFF10B981).copy(alpha = 0.16f),
-                                            contentColor = Color(0xFF10B981)
+                                            containerColor = colors.positive.copy(alpha = 0.16f),
+                                            contentColor = colors.positive
                                         )
                                     ) {
                                         Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -554,7 +558,8 @@ fun PlaylistDetailScreen(
                     if (entries.isNotEmpty()) {
                         Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (query.isBlank()) "${entries.size} şarkı" else "${filteredEntries.size} / ${entries.size} şarkı",
+                                // The total already stands in the header; this only reports a search.
+                                if (query.isBlank()) "" else "${filteredEntries.size} / ${entries.size} şarkı",
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                             )
@@ -607,7 +612,8 @@ fun PlaylistDetailScreen(
                             isPlaying = currentTrackId == track.id,
                             isUnavailable = entry.isUnavailable,
                             onClick = { viewModel.playbackManager.playTrackList(tracks, index) },
-                            onLongClick = { viewModel.openTrackMenu(track, playlist, entry.originalIndex) }
+                            onLongClick = { viewModel.openTrackMenu(track, playlist, entry.originalIndex) },
+                            modifier = Modifier.fullBleed()
                         )
                     }
                 }
@@ -636,7 +642,7 @@ private fun PlaylistDownloadProgress(
     unavailableCount: Int,
     isFullyDownloaded: Boolean
 ) {
-    val green = Color(0xFF10B981)
+    val green = LocalPlasmaColors.current.positive
     val contentColor = when {
         isFullyDownloaded -> green
         activeCount > 0 -> MaterialTheme.colorScheme.primary
@@ -658,12 +664,14 @@ private fun PlaylistDownloadProgress(
     }
     val fraction = if (availableCount > 0) (downloadedCount.toFloat() / availableCount).coerceIn(0f, 1f) else 0f
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (availableCount > 0) {
+        // Songs missing on Deezer are no download, so there is no progress to show for them.
+        if (availableCount > 0 && (downloadedCount > 0 || activeCount > 0 || failedCount > 0)) {
             LinearProgressIndicator(
                 progress = { fraction },
                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
                 color = barColor,
                 trackColor = Color.White.copy(alpha = 0.14f),
+                gapSize = 0.dp,
                 drawStopIndicator = {}
             )
         }

@@ -37,7 +37,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -68,7 +67,9 @@ import com.asedwa.kawaiideezer.ui.MainViewModel
 import com.asedwa.kawaiideezer.ui.SearchCategory
 import com.asedwa.kawaiideezer.ui.SearchStatus
 import com.asedwa.kawaiideezer.ui.components.ArtworkImage
+import com.asedwa.kawaiideezer.ui.components.EmptyState
 import com.asedwa.kawaiideezer.ui.components.TrackListItem
+import com.asedwa.kawaiideezer.ui.components.fullBleed
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
 import uniffi.plasmawave_core.FfiAlbum
 import uniffi.plasmawave_core.FfiArtist
@@ -212,15 +213,7 @@ fun SearchScreen(
                     label = { Text(label) },
                     leadingIcon = {
                         Icon(imageVector = categoryIcon(cat), contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                        containerColor = customColors.card,
-                        labelColor = customColors.textSecondary
-                    ),
-                    shape = RoundedCornerShape(20.dp)
+                    }
                 )
             }
         }
@@ -260,7 +253,8 @@ fun SearchScreen(
                             track = track,
                             isPlaying = currentTrackId == track.id,
                             onClick = { playFrom(trackResults, index) },
-                            onLongClick = { viewModel.openTrackMenu(track) }
+                            onLongClick = { viewModel.openTrackMenu(track) },
+                            modifier = Modifier.fullBleed()
                         )
                     }
                 }
@@ -374,7 +368,10 @@ private fun RecentSearches(
     customColors: PlasmaCustomColors
 ) {
     if (recent.isEmpty()) {
-        CenteredHint("Şarkı, sanatçı veya albüm ara", customColors)
+        EmptyState(
+            title = "Ne dinlemek istersin?",
+            message = "Son aramaların burada listelenir."
+        )
         return
     }
     LazyColumn(
@@ -388,7 +385,7 @@ private fun RecentSearches(
             ) {
                 Text(
                     "Son aramalar",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onClear) { Text("Temizle") }
@@ -474,7 +471,8 @@ private fun OverviewResults(
                     track = track,
                     isPlaying = currentTrackId == track.id,
                     onClick = { onPlay(overview.tracks, index) },
-                    onLongClick = { onTrackMenu(track) }
+                    onLongClick = { onTrackMenu(track) },
+                            modifier = Modifier.fullBleed()
                 )
             }
         }

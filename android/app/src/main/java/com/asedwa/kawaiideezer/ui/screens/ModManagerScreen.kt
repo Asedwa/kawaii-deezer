@@ -24,8 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -36,9 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropEnabled
+import com.asedwa.kawaiideezer.ui.components.AppSwitch
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.sp
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
 import com.asedwa.kawaiideezer.ui.MainViewModel
@@ -57,19 +59,22 @@ fun ModManagerScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("WebAssembly Mods") },
+                title = { Text("Eklentiler") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
                     }
                 },
+                windowInsets = WindowInsets(0),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = if (LocalAmbientBackdropEnabled.current) Color.Transparent else MaterialTheme.colorScheme.background,
+        // The main scaffold already keeps this page clear of the system bars.
+        contentWindowInsets = WindowInsets(0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -81,15 +86,15 @@ fun ModManagerScreen(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "SANDBOXED WASMI RUNTIME",
+                    text = "Güvenli alanda çalışır",
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontWeight = FontWeight.Bold,
                         color = customColors.textSecondary
                     )
                 )
                 Text(
-                    text = "Mods run in isolated WebAssembly sandboxes with strict memory limits and capability gating. No arbitrary network, filesystem, or token access.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = customColors.textDisabled),
+                    text = "Eklentiler uygulamanın geri kalanından ayrı çalışır. İnternete, dosyalarına ve Deezer hesabına erişemez.",
+                    style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary),
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -135,9 +140,9 @@ fun ModManagerScreen(
                                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = "BUILT-IN",
+                                                text = "Yerleşik",
                                                 style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 9.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
@@ -146,17 +151,16 @@ fun ModManagerScreen(
                                     }
                                 }
                                 Text(
-                                    text = "v${mod.version} by ${mod.author}",
+                                    text = "v${mod.version} • ${mod.author}",
                                     style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary)
                                 )
                             }
 
-                            Switch(
+                            AppSwitch(
                                 checked = mod.isEnabled,
                                 onCheckedChange = { checked ->
                                     viewModel.setModEnabled(mod.id, checked)
-                                },
-                                colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+                                }
                             )
                         }
 
@@ -169,11 +173,11 @@ fun ModManagerScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Capabilities: ",
+                                text = "İzin: ",
                                 style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary, fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = if (mod.hasCustomTrackMenu) "Custom Track Action" else "None",
+                                text = if (mod.hasCustomTrackMenu) "Şarkı menüsüne işlem ekler" else "Yok",
                                 style = MaterialTheme.typography.bodySmall.copy(color = customColors.positive)
                             )
                         }
@@ -181,7 +185,7 @@ fun ModManagerScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(100.dp)) }
+            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 }

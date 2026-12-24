@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -47,12 +46,15 @@ import kotlinx.coroutines.withContext
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
 import com.asedwa.kawaiideezer.ui.MainViewModel
 import com.asedwa.kawaiideezer.ui.components.ArtworkImage
+import com.asedwa.kawaiideezer.ui.components.PageHeader
 import uniffi.plasmawave_core.FfiDailyListeningPoint
 import uniffi.plasmawave_core.FfiHourlyListeningBucket
 import uniffi.plasmawave_core.FfiListeningAnalytics
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -61,8 +63,14 @@ private enum class StatsPeriod(val id: String, val label: String) {
     WEEK("7d", "7 Gün"),
     MONTH("30d", "30 Gün"),
     YEAR("year", "Bu Yıl"),
-    ALL("all", "Tüm Zamanlar")
+    ALL("all", "Tümü")
 }
+
+private val dayFormatTr = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr-TR"))
+
+/** "2026-12-24" from the Rust analytics as "24 Ara". */
+private fun formatDayTr(dayKey: String): String =
+    runCatching { LocalDate.parse(dayKey).format(dayFormatTr) }.getOrDefault(dayKey)
 
 private enum class StatsSort(val id: String, val label: String) {
     PLAYS("plays", "Dinlenme"),
@@ -112,31 +120,17 @@ fun StatsScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(14.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
-            }
-            Spacer(Modifier.width(4.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Dinleme İstatistikleri",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    if (privateSession.active) "Gizli Oturum Aktif (kayıt duraklatıldı)"
-                    else "Rust Analitik Motoru • ${period.label}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (privateSession.active) Color(0xFFF59E0B) else colors.textSecondary
-                )
-            }
-            IconButton(onClick = { refreshNonce++ }) {
+        PageHeader(title = "Dinleme istatistikleri", onBack = onBack) {
+            IconButton(onClick = { refreshNonce++ }, modifier = Modifier.offset(x = 12.dp)) {
                 Icon(Icons.Default.Refresh, contentDescription = "Yenile")
             }
+        }
+        if (privateSession.active) {
+            Text(
+                "Gizli oturum açık, dinlediklerin kaydedilmiyor",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.warning
+            )
         }
 
         // Period Filter Chips
@@ -179,7 +173,7 @@ fun StatsScreen(
             StatsTab.OVERVIEW -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(24.dp))
                 ) {
                     // Wrapped / Shareable Summary Card
                     item {
@@ -218,7 +212,7 @@ fun StatsScreen(
                             )
                             StatKpiCard(
                                 icon = Icons.Default.LocalFireDepartment,
-                                tint = Color(0xFFF59E0B),
+                                tint = colors.warning,
                                 title = "Dinleme Serisi",
                                 value = "${data.currentStreakDays} gün",
                                 subtitle = "Rekor: ${data.longestStreakDays} gün",
@@ -231,7 +225,7 @@ fun StatsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             StatKpiCard(
                                 icon = Icons.Default.PlayCircleFilled,
-                                tint = Color(0xFF10B981),
+                                tint = colors.positive,
                                 title = "Dinlenme",
                                 value = "${data.totalPlays} kez",
                                 subtitle = "${data.uniqueTracks} şarkı • ${data.uniqueArtists} sanatçı",
@@ -278,7 +272,7 @@ fun StatsScreen(
                                     )
                                     data.peakDayKey?.let { peakDay ->
                                         Text(
-                                            "En yoğun gün: $peakDay (${viewModel.formatDurationTr(data.peakDayMs.toLong())})",
+                                            "En yoğun gün: ${formatDayTr(peakDay)} (${viewModel.formatDurationTr(data.peakDayMs.toLong())})",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = primary
                                         )
@@ -359,7 +353,7 @@ fun StatsScreen(
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Top ${minOf(50, filtered.size)} Çal")
+                                Text("İlk ${minOf(50, filtered.size)} şarkıyı çal")
                             }
                             OutlinedButton(
                                 onClick = {
@@ -378,7 +372,7 @@ fun StatsScreen(
 
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
+                        contentPadding = PaddingValues(bottom = bottomBarClearance(24.dp))
                     ) {
                         itemsIndexed(filtered, key = { _, it -> it.track.id }) { idx, stat ->
                             Card(
@@ -434,7 +428,7 @@ fun StatsScreen(
             StatsTab.ARTISTS -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(24.dp))
                 ) {
                     itemsIndexed(data.topArtists, key = { _, it -> it.artist }) { idx, artist ->
                         Card(
@@ -471,7 +465,7 @@ fun StatsScreen(
             StatsTab.ALBUMS -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(24.dp))
                 ) {
                     itemsIndexed(data.topAlbums, key = { _, it -> "${it.album}::${it.artist}" }) { idx, album ->
                         Card(
@@ -511,7 +505,7 @@ fun StatsScreen(
             StatsTab.HISTORY -> {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
+                    contentPadding = PaddingValues(bottom = bottomBarClearance(24.dp))
                 ) {
                     itemsIndexed(recentTracks, key = { i, t -> "${t.id}_$i" }) { idx, track ->
                         Card(
@@ -574,7 +568,7 @@ fun StatsScreen(
                         }
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
-                            contentPadding = PaddingValues(bottom = bottomBarClearance(96.dp))
+                            contentPadding = PaddingValues(bottom = bottomBarClearance(24.dp))
                         ) {
                             itemsIndexed(forgotten, key = { _, s -> s.track.id }) { idx, stat ->
                                 Card(
@@ -639,7 +633,7 @@ private fun WrappedSummaryCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "MÜZİK ÖZETİN • ${periodLabel.uppercase()}",
+                    "Müzik özetin • $periodLabel",
                     style = MaterialTheme.typography.labelMedium,
                     color = primary,
                     fontWeight = FontWeight.Bold,
@@ -736,7 +730,7 @@ private fun DailyActivityChartCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("GÜNLÜK AKTİVİTE (SON ${points.size} GÜN)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.textSecondary)
+            Text("Son ${points.size} gün", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.textSecondary)
             val maxVal = remember(points) { points.maxOfOrNull { it.listenedMs.toLong() }?.coerceAtLeast(1L) ?: 1L }
             Canvas(
                 modifier = Modifier
@@ -760,9 +754,9 @@ private fun DailyActivityChartCard(
             }
             if (points.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(points.first().dayKey.takeLast(5), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    Text(formatDayTr(points.first().dayKey), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                     Text("En yüksek: ${(maxVal / 60_000L)} dk", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                    Text(points.last().dayKey.takeLast(5), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    Text(formatDayTr(points.last().dayKey), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
             }
         }
@@ -781,7 +775,7 @@ private fun HourlyDistributionChartCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("SAATLİK DİNLEME DAĞILIMI (00:00 – 23:00)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.textSecondary)
+            Text("Günün saatleri", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.textSecondary)
             val maxVal = remember(buckets) {
                 buckets.maxOfOrNull { maxOf(it.listenedMs.toLong(), it.playCount.toLong() * 60_000L) }?.coerceAtLeast(1L) ?: 1L
             }
@@ -799,7 +793,7 @@ private fun HourlyDistributionChartCard(
                     val h = (size.height * frac).coerceAtLeast(3f)
                     val x = i * (barW + gap)
                     drawRoundRect(
-                        color = if (w > 0L) Color(0xFF10B981) else primary.copy(alpha = 0.14f),
+                        color = if (w > 0L) colors.positive else primary.copy(alpha = 0.14f),
                         topLeft = Offset(x, size.height - h),
                         size = Size(barW, h),
                         cornerRadius = CornerRadius(4f, 4f)

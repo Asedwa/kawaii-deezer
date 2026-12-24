@@ -41,7 +41,7 @@ fun SleepTimerDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Uyku zamanı modu") },
+        title = { Text("Uyku zamanlayıcı") },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 val statusText = when (sleepTimerState) {

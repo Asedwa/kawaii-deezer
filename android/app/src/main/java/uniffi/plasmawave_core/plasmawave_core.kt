@@ -1145,6 +1145,10 @@ internal open class UniffiVTableCallbackInterfaceDeezerGwTransport(
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1553,6 +1557,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_ambient_backdrop_styled(`style`: RustBuffer.ByValue,`phase`: Float,`primaryArgb`: Int,`secondaryArgb`: Int,`backgroundArgb`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_compute_component_colors(`backgroundArgb`: Int,`cardArgb`: Int,`accentArgb`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_compute_now_playing_glass_palette(`topArgb`: Int,`bottomArgb`: Int,`accentArgb`: Int,`secondaryArgb`: Int,`themeBgArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_custom_theme_from_artwork(`name`: RustBuffer.ByValue,`topArgb`: Int,`bottomArgb`: Int,`accentArgb`: Int,`secondaryArgb`: Int,`themeBgArgb`: Int,`ambientEnabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1564,6 +1570,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_fn_func_flow_wheel_colors(`accentArgb`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_generate_random_custom_theme(`appearance`: RustBuffer.ByValue,`harmony`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_plasmawave_core_fn_func_mini_player_colors(`cardArgb`: Int,`artworkTopArgb`: Int,`artworkAccentArgb`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_plasmawave_core_fn_func_rank_downloaded_copies(`copies`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1695,6 +1703,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_ambient_backdrop_styled(
     ): Short
+    fun uniffi_plasmawave_core_checksum_func_compute_component_colors(
+    ): Short
     fun uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_custom_theme_from_artwork(
@@ -1706,6 +1716,8 @@ internal interface UniffiLib : Library {
     fun uniffi_plasmawave_core_checksum_func_flow_wheel_colors(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_generate_random_custom_theme(
+    ): Short
+    fun uniffi_plasmawave_core_checksum_func_mini_player_colors(
     ): Short
     fun uniffi_plasmawave_core_checksum_func_rank_downloaded_copies(
     ): Short
@@ -2119,6 +2131,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_plasmawave_core_checksum_func_compute_ambient_backdrop_styled() != 3939.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_plasmawave_core_checksum_func_compute_component_colors() != 37322.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_plasmawave_core_checksum_func_compute_now_playing_glass_palette() != 20312.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2135,6 +2150,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_generate_random_custom_theme() != 8633.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_plasmawave_core_checksum_func_mini_player_colors() != 25470.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_plasmawave_core_checksum_func_rank_downloaded_copies() != 20458.toShort()) {
@@ -7253,6 +7271,77 @@ public object FfiConverterTypeFfiCapabilityStatus: FfiConverterRustBuffer<FfiCap
 
 
 
+/**
+ * Component colours a theme file does not name, derived from its accent and surfaces.
+ */
+data class FfiComponentColors (
+    var `readableAccentArgb`: kotlin.UInt, 
+    var `selectedContainerArgb`: kotlin.UInt, 
+    var `onSelectedContainerArgb`: kotlin.UInt, 
+    var `negativeArgb`: kotlin.UInt, 
+    var `onNegativeArgb`: kotlin.UInt, 
+    var `negativeContainerArgb`: kotlin.UInt, 
+    var `onNegativeContainerArgb`: kotlin.UInt, 
+    var `positiveArgb`: kotlin.UInt, 
+    var `warningArgb`: kotlin.UInt, 
+    var `dividerArgb`: kotlin.UInt, 
+    var `controlOutlineArgb`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiComponentColors: FfiConverterRustBuffer<FfiComponentColors> {
+    override fun read(buf: ByteBuffer): FfiComponentColors {
+        return FfiComponentColors(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiComponentColors) = (
+            FfiConverterUInt.allocationSize(value.`readableAccentArgb`) +
+            FfiConverterUInt.allocationSize(value.`selectedContainerArgb`) +
+            FfiConverterUInt.allocationSize(value.`onSelectedContainerArgb`) +
+            FfiConverterUInt.allocationSize(value.`negativeArgb`) +
+            FfiConverterUInt.allocationSize(value.`onNegativeArgb`) +
+            FfiConverterUInt.allocationSize(value.`negativeContainerArgb`) +
+            FfiConverterUInt.allocationSize(value.`onNegativeContainerArgb`) +
+            FfiConverterUInt.allocationSize(value.`positiveArgb`) +
+            FfiConverterUInt.allocationSize(value.`warningArgb`) +
+            FfiConverterUInt.allocationSize(value.`dividerArgb`) +
+            FfiConverterUInt.allocationSize(value.`controlOutlineArgb`)
+    )
+
+    override fun write(value: FfiComponentColors, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`readableAccentArgb`, buf)
+            FfiConverterUInt.write(value.`selectedContainerArgb`, buf)
+            FfiConverterUInt.write(value.`onSelectedContainerArgb`, buf)
+            FfiConverterUInt.write(value.`negativeArgb`, buf)
+            FfiConverterUInt.write(value.`onNegativeArgb`, buf)
+            FfiConverterUInt.write(value.`negativeContainerArgb`, buf)
+            FfiConverterUInt.write(value.`onNegativeContainerArgb`, buf)
+            FfiConverterUInt.write(value.`positiveArgb`, buf)
+            FfiConverterUInt.write(value.`warningArgb`, buf)
+            FfiConverterUInt.write(value.`dividerArgb`, buf)
+            FfiConverterUInt.write(value.`controlOutlineArgb`, buf)
+    }
+}
+
+
+
 data class FfiCustomThemeSpec (
     var `id`: kotlin.String, 
     var `name`: kotlin.String, 
@@ -8367,6 +8456,42 @@ public object FfiConverterTypeFfiLyricsResult: FfiConverterRustBuffer<FfiLyricsR
             FfiConverterTypeFfiLyricsStatus.write(value.`status`, buf)
             FfiConverterSequenceTypeFfiLyricLine.write(value.`lines`, buf)
             FfiConverterOptionalString.write(value.`plainText`, buf)
+    }
+}
+
+
+
+/**
+ * Mini player colours: the theme card with a hint of the cover, and a progress/icon accent
+ * that stays visible on it.
+ */
+data class FfiMiniPlayerColors (
+    var `containerArgb`: kotlin.UInt, 
+    var `accentArgb`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMiniPlayerColors: FfiConverterRustBuffer<FfiMiniPlayerColors> {
+    override fun read(buf: ByteBuffer): FfiMiniPlayerColors {
+        return FfiMiniPlayerColors(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMiniPlayerColors) = (
+            FfiConverterUInt.allocationSize(value.`containerArgb`) +
+            FfiConverterUInt.allocationSize(value.`accentArgb`)
+    )
+
+    override fun write(value: FfiMiniPlayerColors, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`containerArgb`, buf)
+            FfiConverterUInt.write(value.`accentArgb`, buf)
     }
 }
 
@@ -12499,6 +12624,15 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     )
     }
     
+ fun `computeComponentColors`(`backgroundArgb`: kotlin.UInt, `cardArgb`: kotlin.UInt, `accentArgb`: kotlin.UInt): FfiComponentColors {
+            return FfiConverterTypeFfiComponentColors.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_compute_component_colors(
+        FfiConverterUInt.lower(`backgroundArgb`),FfiConverterUInt.lower(`cardArgb`),FfiConverterUInt.lower(`accentArgb`),_status)
+}
+    )
+    }
+    
 
         /**
          * Pure-Rust translucent Now Playing glass & ambient light-beam palette engine.
@@ -12573,6 +12707,15 @@ public object FfiConverterMapStringSequenceTypeFfiPlaylistTrackEntry: FfiConvert
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_generate_random_custom_theme(
         FfiConverterTypeFfiThemeAppearance.lower(`appearance`),FfiConverterOptionalTypeFfiThemeHarmony.lower(`harmony`),_status)
+}
+    )
+    }
+    
+ fun `miniPlayerColors`(`cardArgb`: kotlin.UInt, `artworkTopArgb`: kotlin.UInt, `artworkAccentArgb`: kotlin.UInt): FfiMiniPlayerColors {
+            return FfiConverterTypeFfiMiniPlayerColors.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_plasmawave_core_fn_func_mini_player_colors(
+        FfiConverterUInt.lower(`cardArgb`),FfiConverterUInt.lower(`artworkTopArgb`),FfiConverterUInt.lower(`artworkAccentArgb`),_status)
 }
     )
     }

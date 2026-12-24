@@ -65,27 +65,22 @@ fun SongLongPressBottomSheet(
                 QuickAction(if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     if (isFavorite) "Beğenildi" else "Beğen", isFavorite) { onToggleFavorite(track); onDismiss() }
                 QuickAction(Icons.AutoMirrored.Filled.PlaylistAdd, "Listeye ekle") { onAddToPlaylist(track); onDismiss() }
-                QuickAction(Icons.Default.GraphicEq, "Şarkı miksi", enabled = track.provider == "deezer" && canDownloadDeezer) { onMix(track); onDismiss() }
+                QuickAction(Icons.Default.Radio, "Şarkı miksi", enabled = track.provider == "deezer" && canDownloadDeezer) { onMix(track); onDismiss() }
                 QuickAction(Icons.Default.CloudDownload, "İndir", enabled = track.provider == "deezer" && canDownloadDeezer) { onDownload(track); onDismiss() }
             }
             HorizontalDivider(color = colors.divider, modifier = Modifier.padding(horizontal = 20.dp))
             MenuAction(Icons.Default.SkipNext, "Sıradaki şarkı olarak çal") { onPlayNext(track); onDismiss() }
             MenuAction(Icons.AutoMirrored.Filled.QueueMusic, "Çalma sırasına ekle") { onAddToQueue(track); onDismiss() }
-            MenuAction(Icons.AutoMirrored.Filled.PlaylistAdd, "Çalma listesine ekle") { onAddToPlaylist(track); onDismiss() }
             if (canRemove) MenuAction(Icons.Default.RemoveCircleOutline, "Bu listeden çıkar") { onRemove(track); onDismiss() }
             MenuAction(Icons.Default.PushPin, if (isPinned) "Ana sayfadan kaldır" else "Ana sayfaya sabitle") { onTogglePin(track); onDismiss() }
-            if (track.provider == "deezer" && canDownloadDeezer) {
-                MenuAction(Icons.Default.GraphicEq, "Bu şarkının miksini başlat") { onMix(track); onDismiss() }
-                MenuAction(Icons.Default.CloudDownload, "Şarkıyı indir") { onDownload(track); onDismiss() }
-            }
             MenuAction(
                 icon = Icons.Default.Bedtime,
-                label = "Uyku zamanı modu",
+                label = "Uyku zamanlayıcı",
                 trailingText = sleepTimerSummary,
                 highlight = sleepTimerSummary != null
             ) { onSleepTimer(); onDismiss() }
             onCopyAlbumTheme?.let { copy ->
-                MenuAction(Icons.Default.Palette, "Albüm teması rengini kopyala") { copy(track); onDismiss() }
+                MenuAction(Icons.Default.Palette, "Kapağın renklerinden tema yap") { copy(track); onDismiss() }
             }
             customModActions.forEach { mod ->
                 MenuAction(Icons.Default.Extension, mod.name) { onExecuteModAction(mod, track); onDismiss() }
@@ -99,7 +94,7 @@ private fun QuickAction(icon: ImageVector, label: String, active: Boolean = fals
     val colors = LocalPlasmaColors.current
     val tint = if (!enabled) {
         colors.textDisabled
-    } else if (active && colors.legacyUiMode) {
+    } else if (active) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.onSurface
@@ -127,7 +122,7 @@ private fun MenuAction(
     onClick: () -> Unit
 ) {
     val colors = LocalPlasmaColors.current
-    val tint = if (highlight && colors.legacyUiMode) MaterialTheme.colorScheme.primary else colors.textSecondary
+    val tint = if (highlight) MaterialTheme.colorScheme.primary else colors.textSecondary
     Row(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = tint)

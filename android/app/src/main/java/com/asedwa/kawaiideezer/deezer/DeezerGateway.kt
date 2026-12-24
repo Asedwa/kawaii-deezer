@@ -220,7 +220,7 @@ internal class DeezerGateway(private val arl: String, private val transport: Tra
             }
             if (combined.length() > 0) return combined
         }
-        throw DeezerException("Deezer Flow yüklenemedi. Favori şarkılarınızı kontrol edin.")
+        throw DeezerException("Deezer Flow yüklenemedi. Favori şarkılarını kontrol et.")
     }
 
     private fun requireNumericId(id: String) {

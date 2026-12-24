@@ -1,5 +1,6 @@
 package com.asedwa.kawaiideezer.ui.components
 
+import android.os.Build
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,7 +50,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -79,6 +79,8 @@ import uniffi.plasmawave_core.FfiTrack
 fun JamSheet(
     jamState: JamUiState,
     localQueueTracks: List<FfiTrack>,
+    /** Suggested instead of the phone's model code, which is all the Jam state knows. */
+    accountName: String?,
     onDismiss: () -> Unit,
     onStartHost: (String) -> Unit,
     onJoinByCode: (code: String, guestName: String) -> Unit,
@@ -96,8 +98,11 @@ fun JamSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
-    var hostNameInput by remember { mutableStateOf(jamState.hostName) }
-    var guestNameInput by remember { mutableStateOf(jamState.guestName) }
+    var nameInput by remember {
+        mutableStateOf(
+            accountName?.takeIf { it.isNotBlank() && jamState.guestName == Build.MODEL } ?: jamState.guestName
+        )
+    }
     var quickCodeInput by remember { mutableStateOf("") }
     var manualAddrInput by remember { mutableStateOf("") }
     var manualCodeInput by remember { mutableStateOf("") }
@@ -176,6 +181,17 @@ fun JamSheet(
             }
 
             if (jamState.mode == JamMode.NONE) {
+                // One name for joining and hosting
+                item {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        label = { Text("Jam'de görünecek adın") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 // Quick 1-step Code Join (Works across any Wi-Fi / Mobile Data)
                 item {
                     Card(
@@ -186,7 +202,7 @@ fun JamSheet(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                "Jam Kodu ile Katıl",
+                                "Kodla katıl",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -197,14 +213,6 @@ fun JamSheet(
                                 color = colors.textSecondary
                             )
                             Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = guestNameInput,
-                                onValueChange = { guestNameInput = it },
-                                label = { Text("Adın") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(8.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -218,10 +226,11 @@ fun JamSheet(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Button(
-                                    onClick = { onJoinByCode(quickCodeInput, guestNameInput) },
+                                    onClick = { onJoinByCode(quickCodeInput, nameInput) },
                                     enabled = quickCodeInput.trim().length >= 4,
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.height(52.dp)
+                                    // The field keeps 8dp above its box for the label; line the button up with the box.
+                                    modifier = Modifier.padding(top = 8.dp).height(56.dp)
                                 ) {
                                     Text("Katıl", fontWeight = FontWeight.Bold)
                                 }
@@ -239,7 +248,7 @@ fun JamSheet(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                "Jam Başlat (Ev Sahibi)",
+                                "Jam başlat",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -250,16 +259,8 @@ fun JamSheet(
                                 color = colors.textSecondary
                             )
                             Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = hostNameInput,
-                                onValueChange = { hostNameInput = it },
-                                label = { Text("Görünen Adın") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(10.dp))
                             Button(
-                                onClick = { onStartHost(hostNameInput) },
+                                onClick = { onStartHost(nameInput) },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
@@ -342,13 +343,13 @@ fun JamSheet(
                                                 Button(
                                                     onClick = {
                                                         if (jam.jamCode.isNotBlank()) {
-                                                            onJoinJam(jam.address, jam.jamCode, guestNameInput)
+                                                            onJoinJam(jam.address, jam.jamCode, nameInput)
                                                         } else {
                                                             manualAddrInput = jam.address
                                                             showManualLan = true
                                                             Toast.makeText(
                                                                 context,
-                                                                "Adres dolduruldu; katılmak için Jam kodunu girin.",
+                                                                "Adres dolduruldu; katılmak için Jam kodunu gir.",
                                                                 Toast.LENGTH_SHORT
                                                             ).show()
                                                         }
@@ -393,7 +394,7 @@ fun JamSheet(
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Button(
-                                    onClick = { onJoinJam(manualAddrInput, manualCodeInput, guestNameInput) },
+                                    onClick = { onJoinJam(manualAddrInput, manualCodeInput, nameInput) },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
@@ -434,8 +435,8 @@ fun JamSheet(
                                 Button(
                                     onClick = onStopJam,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFEF4444).copy(alpha = 0.18f),
-                                        contentColor = Color(0xFFEF4444)
+                                        containerColor = LocalPlasmaColors.current.negative.copy(alpha = 0.18f),
+                                        contentColor = LocalPlasmaColors.current.negative
                                     ),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
@@ -495,7 +496,7 @@ fun JamSheet(
                                         "Misafirler müziği kontrol edebilsin",
                                         style = MaterialTheme.typography.bodyMedium
                                     )
-                                    Switch(
+                                    AppSwitch(
                                         checked = jamState.allowGuestControls,
                                         onCheckedChange = onToggleGuestControls
                                     )

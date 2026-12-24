@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
@@ -294,13 +293,15 @@ private fun LabeledNavItem(destination: NavBarDestination, modifier: Modifier = 
             Icon(destination.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(3.dp))
-        Text(
-            destination.label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (destination.selected) FontWeight.Bold else FontWeight.Medium),
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        CappedFontScale {
+            Text(
+                destination.label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (destination.selected) FontWeight.Bold else FontWeight.Medium),
+                color = color,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -358,13 +359,16 @@ private fun PillNavItem(destination: NavBarDestination) {
             ) + fadeOut(spring(stiffness = Spring.StiffnessMedium)),
             label = "pillItemLabel"
         ) {
-            Text(
-                destination.label,
-                modifier = Modifier.padding(start = 8.dp),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = onAccent,
-                maxLines = 1
-            )
+            CappedFontScale {
+                Text(
+                    destination.label,
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = onAccent,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }

@@ -28,10 +28,10 @@ pub fn sample_mod_manifest() -> ModManifest {
     permissions.insert(ModPermission::ReadMetadata);
     ModManifest {
         id: SAMPLE_MOD_ID.into(),
-        name: "BPM & Tempo Estimator".into(),
+        name: "Tempo tahmini (örnek)".into(),
         version: "1.0.0".into(),
-        author: "PlasmaWave Community".into(),
-        description: "Adds a custom track action to estimate tempo and musical key.".into(),
+        author: "Kawaii Deezer".into(),
+        description: "Şarkı menüsüne örnek bir işlem ekler. Sonuç gerçek bir ölçüm değildir.".into(),
         api_version: 1,
         entry_point: "on_track_action".into(),
         permissions,

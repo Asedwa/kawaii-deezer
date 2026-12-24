@@ -90,17 +90,17 @@ enum class CustomizationCategory(
     val icon: ImageVector
 ) {
     IDENTITY(
-        title = "Uygulama Kimliği & Logo",
+        title = "Uygulama ikonu ve logo",
         subtitle = "Telefon uygulama ikonu ve ana sayfa üst logosu",
         icon = Icons.Default.Apps
     ),
     HOME_AND_SHORTCUTS(
-        title = "Ana Sayfa & Hızlı Erişim",
+        title = "Hızlı erişim ve kitaplık",
         subtitle = "Hızlı erişim kart stilleri, tuş boyutları, öneriler ve widget'lar",
         icon = Icons.Default.Home
     ),
     PLAYER_AND_VISUALS(
-        title = "Oynatıcı & Görsel Efektler",
+        title = "Oynatıcı görünümü",
         subtitle = "Dinamik renkler, kapak çerçevesi ve ilerleme çubuğu stilleri",
         icon = Icons.Default.MusicNote
     )
@@ -194,7 +194,7 @@ fun CustomizationScreen(
             } else {
                 Toast.makeText(
                     context,
-                    "Seçilen dosya geçerli bir görsel formatında değil! Lütfen PNG, JPG veya WebP gibi bir görsel seçin.",
+                    "Seçilen dosya geçerli bir görsel formatında değil! Lütfen PNG, JPG veya WebP gibi bir görsel seç.",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -256,13 +256,16 @@ fun CustomizationScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
                     }
                 },
+                windowInsets = WindowInsets(0),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = if (LocalAmbientBackdropEnabled.current) Color.Transparent else MaterialTheme.colorScheme.background,
+        // The main scaffold already keeps this page clear of the system bars.
+        contentWindowInsets = WindowInsets(0)
     ) { padding ->
         AnimatedContent(
             targetState = activeCategory,
@@ -379,7 +382,7 @@ fun CustomizationScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Telefonunuzun ana ekranında ve uygulama menüsünde görünecek logoyu seçin:",
+                    text = "Telefonunun ana ekranında görünecek ikonu seç:",
                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -495,22 +498,6 @@ fun CustomizationScreen(
                                 )
                             }
 
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Seçili",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
                         }
 
                         if (iconOption == AppLauncherIcon.CUSTOM) {
@@ -577,7 +564,7 @@ fun CustomizationScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Ana sayfanın üstünde gösterilecek klasik logoyu veya özel logonuzu seçin:",
+                    text = "Ana sayfanın üstünde görünecek logoyu seç:",
                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -667,22 +654,6 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Seçili",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
                         }
 
                         // For CUSTOM option: button to pick & crop PNG
@@ -760,7 +731,7 @@ fun CustomizationScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Ana sayfa ve kitaplıktaki kartların görünümünü birlikte veya ayrı ayrı özelleştirin:",
+                                text = "Ana sayfa ve kitaplıktaki kartların görünümünü birlikte veya ayrı ayrı ayarla:",
                                 style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                             )
                             Spacer(modifier = Modifier.height(10.dp))
@@ -1419,7 +1390,7 @@ fun CustomizationScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Ana sayfada gösterilecek şarkı öneri bölümlerini seçin (birden fazla seçebilirsiniz):",
+                    text = "Ana sayfada görünecek öneri bölümlerini seç:",
                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1550,17 +1521,13 @@ fun CustomizationScreen(
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Ana sayfada son dinlediğiniz şarkıyı kaldığınız saniyeden tek tuşla devam ettirin",
+                                text = "Son dinlediğin şarkıya ana sayfadan, kaldığın saniyeden devam et",
                                 style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                             )
                         }
-                        Switch(
+                        AppSwitch(
                             checked = resumePlaybackEnabled,
-                            onCheckedChange = viewModel::setResumePlaybackEnabled,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = primary
-                            )
+                            onCheckedChange = viewModel::setResumePlaybackEnabled
                         )
                     }
                 }
@@ -1629,7 +1596,7 @@ fun CustomizationScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Ana sayfada eklemek/kaldırmak istediğiniz widget'ları seçin (ayrıca Ana Sayfa'da herhangi bir karta basılı tutarak sürükle-bırak ve stil düzenlemesi yapabilirsiniz):",
+                    text = "Ana sayfada görmek istediğin widget'ları seç. Sıralarını ana sayfanın sonundaki “Ana sayfayı düzenle” ile değiştirebilirsin.",
                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1679,13 +1646,9 @@ fun CustomizationScreen(
                                         style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                     )
                                 }
-                                Switch(
+                                AppSwitch(
                                     checked = isEnabled,
-                                    onCheckedChange = { viewModel.setHomeWidgetEnabled(widget, it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = primary
-                                    )
+                                    onCheckedChange = { viewModel.setHomeWidgetEnabled(widget, it) }
                                 )
                             }
                             if (idx < HomeWidgetType.entries.lastIndex) {
@@ -1748,19 +1711,15 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = dynamicColorEnabled,
-                                onCheckedChange = viewModel::setDynamicColorEnabled,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setDynamicColorEnabled
                             )
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Şarkıyı büyüttüğünüzde tam ekran oynatıcı arka planı, çalan şarkının albüm kapağındaki canlı renklere göre otomatik ayarlanır.",
+                            text = "Oynatıcının ve mini oynatıcının renkleri çalan şarkının kapağına uyar.",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                     }
@@ -1803,18 +1762,14 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = ambientBackgroundEnabled,
-                                onCheckedChange = viewModel::setAmbientBackgroundEnabled,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setAmbientBackgroundEnabled
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Tema renklerinizden üretilen hareketli arka planlardan birini seçin. Ekstra bitmap kullanmadan doğrudan çizilir.",
+                            text = "Tema renklerinden üretilen hareketli arka planlardan birini seç.",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -2043,7 +1998,6 @@ fun CustomizationScreen(
                                     value = ambientSpeed,
                                     onValueChange = viewModel::setAmbientSpeed,
                                     valueRange = 0.5f..2.0f,
-                                    steps = 29,
                                     modifier = Modifier.fillMaxWidth().height(28.dp)
                                 )
                                 Row(
@@ -2229,7 +2183,7 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    text = "Flow'un nerelerde gösterileceğini özelleştirin",
+                                    text = "Flow'un nerelerde görüneceğini seç",
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
@@ -2257,13 +2211,9 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = flowHeroCardEnabled,
-                                onCheckedChange = viewModel::setFlowHeroCardEnabled,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setFlowHeroCardEnabled
                             )
                         }
 
@@ -2289,13 +2239,9 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = flowQuickAccessPinned,
-                                onCheckedChange = viewModel::setFlowQuickAccessPinned,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setFlowQuickAccessPinned
                             )
                         }
 
@@ -2321,13 +2267,9 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = flowLibraryPinned,
-                                onCheckedChange = viewModel::setFlowLibraryPinned,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setFlowLibraryPinned
                             )
                         }
                     }
@@ -2381,13 +2323,9 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = downloadsQuickAccessPinned,
-                                onCheckedChange = viewModel::setDownloadsQuickAccessPinned,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setDownloadsQuickAccessPinned
                             )
                         }
 
@@ -2425,13 +2363,9 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = downloadsLibraryPinned,
-                                onCheckedChange = viewModel::setDownloadsLibraryPinned,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setDownloadsLibraryPinned
                             )
                         }
                     }
@@ -2487,19 +2421,15 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = swipeToSkipEnabled,
-                                onCheckedChange = viewModel::setSwipeToSkipEnabled,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = primary
-                                )
+                                onCheckedChange = viewModel::setSwipeToSkipEnabled
                             )
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Oynatıcı ekranında albüm kapağını sola kaydırarak sonraki parçaya, sağa kaydırarak önceki parçaya animasyonlu yumuşak geçiş yapabilirsiniz.",
+                            text = "Oynatıcıda kapağı sola kaydırınca sonraki, sağa kaydırınca önceki şarkıya geçilir.",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                         )
                     }
@@ -2645,22 +2575,6 @@ fun CustomizationScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                                 )
                             }
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Seçili",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -2720,7 +2634,7 @@ fun CustomizationScreen(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Oynatıcı altındaki cepte her zaman dışarıda kalacak 2 tuşu seçin. Kalan 5 tuş cebi yukarı kaydırdığınızda açılır.",
+                    text = "Oynatıcının altında hep görünecek 2 düğmeyi seç. Diğerleri çubuğu yukarı kaydırınca açılır, kalp ise şarkı adının yanında durur.",
                     style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -2828,7 +2742,7 @@ private fun sectionHeading(raw: String, legacyUi: Boolean): String {
 }
 
 private fun formatMultiplier(value: Float): String =
-    String.format(Locale.US, "%.2f×", value).replace("0×", "×")
+    String.format(Locale.forLanguageTag("tr-TR"), "%.2f×", value).replace("0×", "×")
 
 @Composable
 private fun AmbientStyleSectionHeader(
@@ -3220,7 +3134,6 @@ private fun AmbientBackdropPreviewDialog(
                                     value = speed,
                                     onValueChange = onSpeedChange,
                                     valueRange = 0.5f..2.0f,
-                                    steps = 29,
                                     modifier = Modifier.weight(1f).height(26.dp)
                                 )
                                 TextButton(

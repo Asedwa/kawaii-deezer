@@ -60,6 +60,10 @@ import com.asedwa.kawaiideezer.ui.SearchCategory
 import com.asedwa.kawaiideezer.jam.JamMode
 import com.asedwa.kawaiideezer.jam.isValidJamCode
 import com.asedwa.kawaiideezer.ui.components.AmbientBackdropLayer
+import com.asedwa.kawaiideezer.ui.components.CappedFontScale
+import com.asedwa.kawaiideezer.ui.components.LocalSystemBarIcons
+import com.asedwa.kawaiideezer.ui.components.SystemBarIcons
+import com.asedwa.kawaiideezer.ui.components.SystemBarsEffect
 import com.asedwa.kawaiideezer.ui.components.FullPlayerSheet
 import com.asedwa.kawaiideezer.ui.components.FullPlayerSheetController
 import com.asedwa.kawaiideezer.ui.components.JamSheet
@@ -274,6 +278,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(highRefresh) { applyRefreshRate(highRefresh) }
+            // Back returns to the first tab before it leaves the app.
+            BackHandler(enabled = currentSubScreen == SubScreen.None && currentScreen != Screen.Home && !fullPlayerController.isOpen) {
+                currentScreen = Screen.Home
+            }
             BackHandler(enabled = currentSubScreen != SubScreen.None && !fullPlayerController.isOpen) {
                 popSubScreen()
             }
@@ -290,7 +298,10 @@ class MainActivity : ComponentActivity() {
                 legacyUiMode = legacyUiMode,
                 ambientBackgroundEnabled = ambientBackgroundEnabled
             ) {
+                val systemBarIcons = remember { SystemBarIcons() }
+                SystemBarsEffect(window, systemBarIcons)
                 CompositionLocalProvider(
+                    LocalSystemBarIcons provides systemBarIcons,
                     LocalDeezerConnected provides (deezerUser != null),
                     LocalDownloadStatus provides downloadStatus,
                     LocalAmbientBackdropEnabled provides ambientBackgroundEnabled,
@@ -340,7 +351,12 @@ class MainActivity : ComponentActivity() {
                                     onBack = popSubScreen,
                                     onArtistClick = openArtistByName
                                 )
-                                else -> Box(modifier = Modifier.fillMaxSize().padding(top = topPadding)) {
+                                else -> Box(
+                                    // Home draws behind the status bar and adds the inset to its own header.
+                                    modifier = Modifier.fillMaxSize().padding(
+                                        top = if (sub == SubScreen.None && currentScreen == Screen.Home) 0.dp else topPadding
+                                    )
+                                ) {
                                     when (sub) {
                                         SubScreen.Themes -> ThemesScreen(viewModel, onBack = { currentSubScreen = SubScreen.None })
                                         is SubScreen.Customization -> CustomizationScreen(
@@ -361,7 +377,8 @@ class MainActivity : ComponentActivity() {
                                                 Screen.Home -> HomeScreen(
                                                     viewModel,
                                                     onPlaylistClick = { currentSubScreen = SubScreen.PlaylistDetail(it) },
-                                                    onDownloadsClick = { currentSubScreen = SubScreen.Downloads }
+                                                    onDownloadsClick = { currentSubScreen = SubScreen.Downloads },
+                                                    onStatsClick = { currentSubScreen = SubScreen.Stats }
                                                 )
                                                 Screen.Library -> LibraryScreen(
                                                     viewModel,
@@ -375,7 +392,11 @@ class MainActivity : ComponentActivity() {
                                                     onArtistClick = { openDetail(SubScreen.ArtistDetail(it.id, it)) },
                                                     onAlbumClick = { openDetail(SubScreen.AlbumDetail(it)) }
                                                 )
-                                                Screen.Queue -> QueueScreen(playbackManager = viewModel.playbackManager, onTrackMenu = { viewModel.openTrackMenu(it) })
+                                                Screen.Queue -> QueueScreen(
+                                                    playbackManager = viewModel.playbackManager,
+                                                    onTrackMenu = { viewModel.openTrackMenu(it) },
+                                                    onStartFlow = if (deezerUser != null) ({ viewModel.startFlow() }) else null
+                                                )
                                                 Screen.Settings -> SettingsScreen(
                                                     viewModel,
                                                     onNavigateThemes = { currentSubScreen = SubScreen.Themes },
@@ -413,10 +434,10 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(8.dp))
                                 listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                     NavigationRailItem(
-                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail || currentSubScreen is SubScreen.SavedAlbums),
+                                        selected = currentScreen == screen,
                                         onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None },
                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
-                                        label = { Text(screen.title, maxLines = 1) },
+                                        label = { CappedFontScale { Text(screen.title, maxLines = 1, softWrap = false) } },
                                         colors = NavigationRailItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.primary,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -436,7 +457,11 @@ class MainActivity : ComponentActivity() {
                         // saved tab state while the first one still holds it, which crashes.
                         Scaffold(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
-                            contentWindowInsets = if (isLandscape) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
+                            // The rail already keeps clear of the start edge in landscape.
+                            contentWindowInsets = if (isLandscape) {
+                                WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                    .only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
+                            } else ScaffoldDefaults.contentWindowInsets,
                             containerColor = if (ambientBackgroundEnabled) Color.Transparent else MaterialTheme.colorScheme.background,
                             contentColor = MaterialTheme.colorScheme.onBackground,
                             bottomBar = {
@@ -444,7 +469,7 @@ class MainActivity : ComponentActivity() {
                                 fun destination(screen: Screen) = NavBarDestination(
                                     label = screen.title,
                                     icon = screen.icon,
-                                    selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail || currentSubScreen is SubScreen.SavedAlbums),
+                                    selected = currentScreen == screen,
                                     onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None }
                                 )
                                 val floatingMiniPlayer: (@Composable () -> Unit)? =
@@ -456,7 +481,13 @@ class MainActivity : ComponentActivity() {
                                         enter = slideInVertically(initialOffsetY = { it }),
                                         exit = slideOutVertically(targetOffsetY = { it })
                                     ) {
-                                        LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() })
+                                        Box(
+                                            Modifier
+                                                .background(MaterialTheme.colorScheme.surface)
+                                                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                                        ) {
+                                            LiveMiniPlayer(viewModel, onClick = { fullPlayerController.open() })
+                                        }
                                     }
                                     NavBarStyle.DOCK -> DockBottomBar(
                                         destinations = tabs.map(::destination),
@@ -499,10 +530,10 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Queue, Screen.Settings).forEach { screen ->
                                                     NavigationBarItem(
-                                                        selected = currentScreen == screen && (currentSubScreen == SubScreen.None || currentSubScreen is SubScreen.PlaylistDetail || currentSubScreen is SubScreen.SavedAlbums),
+                                                        selected = currentScreen == screen,
                                                         onClick = { resolveJob?.cancel(); currentScreen = screen; currentSubScreen = SubScreen.None },
                                                         icon = { Icon(screen.icon, contentDescription = screen.title) },
-                                                        label = { Text(screen.title, maxLines = 1) },
+                                                        label = { CappedFontScale { Text(screen.title, maxLines = 1, softWrap = false) } },
                                                         colors = NavigationBarItemDefaults.colors(
                                                             selectedIconColor = MaterialTheme.colorScheme.primary,
                                                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -553,6 +584,12 @@ class MainActivity : ComponentActivity() {
                                     viewModel.openTrackMenu(track, fromNowPlaying = true)
                                 },
                                 onShowSleepTimer = { showSleepTimerDialog = true },
+                                onOpenQueue = {
+                                    resolveJob?.cancel()
+                                    currentSubScreen = SubScreen.None
+                                    currentScreen = Screen.Queue
+                                    fullPlayerController.close()
+                                },
                                 onArtistClick = { artistName ->
                                     fullPlayerController.close()
                                     openArtistByName(artistName)
@@ -736,6 +773,7 @@ private fun FullPlayerHost(
     onAddToPlaylist: (FfiTrack) -> Unit,
     onOpenMenu: (FfiTrack) -> Unit,
     onShowSleepTimer: () -> Unit,
+    onOpenQueue: () -> Unit,
     onArtistClick: (String) -> Unit,
     onAlbumClick: (String, String) -> Unit
 ) {
@@ -848,6 +886,7 @@ private fun FullPlayerHost(
         onStartMix = { viewModel.startTrackMix(nowPlaying) },
         canStartMix = nowPlaying.provider == "deezer" && deezerUser != null,
         onShowSleepTimer = onShowSleepTimer,
+        onOpenQueue = onOpenQueue,
         onArtistClick = onArtistClick,
         onAlbumClick = onAlbumClick,
         isJamActive = jamState.mode != JamMode.NONE,
@@ -863,6 +902,7 @@ private fun FullPlayerHost(
         JamSheet(
             jamState = jamState,
             localQueueTracks = state.queueSnapshot?.entries?.map { it.track }.orEmpty(),
+            accountName = deezerUser?.name,
             onDismiss = { showJamSheet = false },
             onStartHost = { viewModel.jamManager.startHostJam(it) },
             onJoinByCode = { code, name -> viewModel.jamManager.joinJamByCode(code, name) },

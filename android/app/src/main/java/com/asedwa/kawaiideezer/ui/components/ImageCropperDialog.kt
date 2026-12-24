@@ -168,7 +168,7 @@ fun ImageCropperDialog(
 
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Görseli sürükleyerek ortalayın, alttaki kontrollerle yakınlaştırıp çevirin.",
+                        "Görseli sürükleyerek ortala, alttaki kontrollerle yakınlaştırıp çevir.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.LightGray.copy(alpha = 0.8f)
                     )

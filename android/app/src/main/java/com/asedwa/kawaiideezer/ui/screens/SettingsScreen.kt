@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -41,16 +41,18 @@ import com.asedwa.kawaiideezer.download.DownloadQuality
 import com.asedwa.kawaiideezer.download.DownloadedPlaylistSummary
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
 import com.asedwa.kawaiideezer.ui.MainViewModel
+import com.asedwa.kawaiideezer.ui.components.AppSwitch
 import com.asedwa.kawaiideezer.ui.components.HomeWidgetType
 import com.asedwa.kawaiideezer.ui.components.NavBarStyle
+import com.asedwa.kawaiideezer.ui.components.PageHeader
 import com.asedwa.kawaiideezer.ui.components.ScreenTransition
+import com.asedwa.kawaiideezer.ui.components.topEdgeFade
 import com.asedwa.kawaiideezer.ui.components.formatStorageSizeTr
 import com.asedwa.kawaiideezer.ui.components.shortLabel
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.ViewDay
-import com.asedwa.kawaiideezer.ui.components.ListeningStatsDialog
 import com.asedwa.kawaiideezer.update.UpdateState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
@@ -71,17 +73,17 @@ private enum class DataDeleteAction(
 ) {
     LAST_24H(
         title = "Son 24 Saati Temizle",
-        step1Message = "Son 24 saatteki dinleme geçmişiniz ve bugüne ait günlük kayıtlar silinecek.",
+        step1Message = "Son 24 saatteki dinleme geçmişin ve bugüne ait günlük kayıtlar silinecek.",
         doneMessage = "Son 24 saatin verileri temizlendi."
     ),
     HISTORY_ONLY(
         title = "Son Çalınanlar Geçmişini Sil",
-        step1Message = "Yalnızca son çalınanlar geçmişiniz silinecek; şarkı sayaçları ve toplam süreniz korunacak.",
+        step1Message = "Yalnızca son çalınanlar geçmişin silinecek; şarkı sayaçları ve toplam süren korunacak.",
         doneMessage = "Son çalınanlar geçmişi silindi."
     ),
     STATS_ONLY(
         title = "Dinleme Sayaçlarını Sıfırla",
-        step1Message = "Tüm şarkı sayaçları, grafikler ve toplam dinleme süreniz sıfırlanacak.",
+        step1Message = "Tüm şarkı sayaçları, grafikler ve toplam dinleme süren sıfırlanacak.",
         doneMessage = "Dinleme sayaçları sıfırlandı."
     ),
     ALL_DATA(
@@ -93,43 +95,36 @@ private enum class DataDeleteAction(
 
 private enum class SettingsCategory(
     val title: String,
-    val subtitle: String,
     val icon: ImageVector,
     val badgeColor: Color
 ) {
     HOME_AND_WIDGETS(
-        title = "Ana Sayfa ve Widget'lar",
-        subtitle = "Widget ekle/düzenle, Kaldığın yerden devam et, hızlı erişim",
+        title = "Widget'lar",
         icon = Icons.Default.Widgets,
         badgeColor = Color(0xFF8B5CF6)
     ),
     DISPLAY_AND_NAVIGATION(
         title = "Ekran ve gezinme",
-        subtitle = "Eski Mod, alt gezinme stili, geçiş animasyonu ve ekran",
         icon = Icons.Default.ViewDay,
         badgeColor = Color(0xFF14B8A6)
     ),
     AUDIO_AND_PLAYBACK(
-        title = "Ses Kalitesi ve Oynatma",
-        subtitle = "Wi-Fi ve mobil yayın kalitesi, indirme kalitesi, oynatma",
+        title = "Ses kalitesi",
         icon = Icons.Default.GraphicEq,
         badgeColor = Color(0xFF10B981)
     ),
     DOWNLOADS_AND_STORAGE(
-        title = "İndirmeler ve Depolama",
-        subtitle = "İndirme sırası, çevrimdışı müzik sabitleme ve mobil veri",
+        title = "İndirmeler ve depolama",
         icon = Icons.Default.Download,
         badgeColor = Color(0xFF3B82F6)
     ),
     DATA_AND_PRIVACY(
-        title = "Veri, İstatistikler ve Gizlilik",
-        subtitle = "Dinleme süresi, şarkı sayaçları, veri indirme ve gizlilik izinleri",
+        title = "Gizlilik ve veriler",
         icon = Icons.Default.BarChart,
         badgeColor = Color(0xFFF59E0B)
     ),
     PLUGINS_AND_ABOUT(
-        title = "Eklentiler ve Hakkında",
-        subtitle = "Mod yöneticisi, geliştirici seçenekleri ve sürüm bilgisi",
+        title = "Eklentiler ve hakkında",
         icon = Icons.Default.Info,
         badgeColor = Color(0xFF06B6D4)
     )
@@ -170,7 +165,6 @@ fun SettingsScreen(
     val privateSession by viewModel.privateSessionStatus.collectAsState()
     val storageBreakdown by viewModel.storageBreakdown.collectAsState()
     val highRefresh by viewModel.highRefreshRate.collectAsState()
-    val dynamicColor by viewModel.dynamicColorEnabled.collectAsState()
     val legacyUiMode by viewModel.legacyUiMode.collectAsState()
     val seekbarStyle by viewModel.seekbarStyle.collectAsState()
     val navBarStyle by viewModel.navBarStyle.collectAsState()
@@ -191,7 +185,6 @@ fun SettingsScreen(
     }
     var showLogin by remember { mutableStateOf(false) }
     var showArl by remember { mutableStateOf(false) }
-    var showStatsDialog by remember { mutableStateOf(false) }
     var pendingDeleteAction by remember { mutableStateOf<DataDeleteAction?>(null) }
     var deleteConfirmStep by remember { mutableIntStateOf(1) }
     var pendingImportJson by remember { mutableStateOf<String?>(null) }
@@ -243,7 +236,7 @@ fun SettingsScreen(
             onDismissRequest = { pendingImportJson = null },
             title = { Text("Yedekten Geri Yükle") },
             text = {
-                Text("Seçtiğiniz JSON yedeği mevcut verilerle birleştirilsin mi yoksa mevcut verilerin üzerine mi yazılsın?")
+                Text("Seçtiğin yedek mevcut verilerle birleştirilsin mi, yoksa onların üzerine mi yazılsın?")
             },
             confirmButton = {
                 TextButton(
@@ -282,7 +275,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                    ) { Text("Üzerine Yaz", color = Color(0xFFEF4444)) }
+                    ) { Text("Üzerine Yaz", color = colors.negative) }
                     TextButton(onClick = { pendingImportJson = null }) { Text("İptal") }
                 }
             }
@@ -303,13 +296,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showStatsDialog) {
-        ListeningStatsDialog(
-            viewModel = viewModel,
-            onDismiss = { showStatsDialog = false }
-        )
-    }
-
     pendingDeleteAction?.let { action ->
         AlertDialog(
             onDismissRequest = {
@@ -318,7 +304,7 @@ fun SettingsScreen(
             },
             title = {
                 Text(
-                    if (deleteConfirmStep == 1) "${action.title}?" else "Emin misiniz? (Son Onay)",
+                    if (deleteConfirmStep == 1) "${action.title}?" else "Emin misin? (Son onay)",
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -327,7 +313,7 @@ fun SettingsScreen(
                     if (deleteConfirmStep == 1) {
                         action.step1Message
                     } else {
-                        "Bu işlem geri alınamaz. \"${action.title}\" işlemini kalıcı olarak uygulamak istediğinize emin misiniz?"
+                        "Bu işlem geri alınamaz. \"${action.title}\" işlemini kalıcı olarak uygulamak istediğine emin misin?"
                     }
                 )
             },
@@ -351,7 +337,7 @@ fun SettingsScreen(
                 ) {
                     Text(
                         if (deleteConfirmStep == 1) "Devam Et (1/2)" else "Kalıcı Olarak Sil (2/2)",
-                        color = Color(0xFFEF4444),
+                        color = colors.negative,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -374,6 +360,9 @@ fun SettingsScreen(
         downloads.count { it.state == "queued" || it.state == "running" }
     }
 
+    // Kept outside the category switch, so coming back from a page returns to the same row.
+    val menuScroll = rememberScrollState()
+
     AnimatedContent(
         targetState = activeCategory,
         label = "settings_category_transition"
@@ -383,18 +372,14 @@ fun SettingsScreen(
             Column(
                 modifier = modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .topEdgeFade { menuScroll.value > 0 }
+                    .verticalScroll(menuScroll)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = bottomBarClearance(24.dp))
             ) {
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    "Ayarlar",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                Spacer(Modifier.height(12.dp))
+                Text("Ayarlar", style = MaterialTheme.typography.headlineLarge)
+                Spacer(Modifier.height(16.dp))
 
                 // Telefon ayarlarındaki gibi her zaman görünen arama kutusu
                 OutlinedTextField(
@@ -462,7 +447,7 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    user?.statusLabel ?: "Kitaplığın ve tam şarkılar için giriş yapın",
+                                    user?.statusLabel ?: "Kitaplığın ve tam şarkılar için giriş yap",
                                     color = colors.textSecondary,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -546,7 +531,7 @@ fun SettingsScreen(
                         badgeColor = SettingsCategory.DISPLAY_AND_NAVIGATION.badgeColor,
                         title = SettingsCategory.DISPLAY_AND_NAVIGATION.title,
                         subtitle = "${navBarStyle.title} • ${screenTransition.title}" + if (legacyUiMode) " • Eski Mod" else "",
-                        keywords = "eski mod klasik alt gezinme dock hap çubuk menü sekme geçiş animasyon kayma büyüme uçuş dinamik renk 120 hz yenileme ekran",
+                        keywords = "eski mod klasik alt gezinme dock hap çubuk menü sekme geçiş animasyon kayma büyüme uçuş 120 hz yenileme ekran",
                         onClick = { activeCategoryName = SettingsCategory.DISPLAY_AND_NAVIGATION.name }
                     ),
                     SettingsEntry(
@@ -590,7 +575,7 @@ fun SettingsScreen(
                         icon = SettingsCategory.AUDIO_AND_PLAYBACK.icon,
                         badgeColor = SettingsCategory.AUDIO_AND_PLAYBACK.badgeColor,
                         title = "Ses kalitesi",
-                        subtitle = "Wi-Fi: ${wifiQuality.label} • Sound Boost: " + if (soundBoostEnabled) "Açık" else "Kapalı",
+                        subtitle = "Wi-Fi: ${wifiQuality.label} • Ses yükseltici: " + if (soundBoostEnabled) "Açık" else "Kapalı",
                         keywords = "ses kalite wifi mobil flac mp3 oynatma sound boost yükseltici",
                         onClick = { activeCategoryName = SettingsCategory.AUDIO_AND_PLAYBACK.name }
                     ),
@@ -621,7 +606,7 @@ fun SettingsScreen(
                         icon = SettingsCategory.PLUGINS_AND_ABOUT.icon,
                         badgeColor = SettingsCategory.PLUGINS_AND_ABOUT.badgeColor,
                         title = "Eklentiler ve hakkında",
-                        subtitle = "Mod yöneticisi, güncellemeler • v${BuildConfig.VERSION_NAME}",
+                        subtitle = "Güncellemeler • v${BuildConfig.VERSION_NAME}",
                         keywords = "eklenti mod hakkında sürüm kawaii deezer geliştirici güncelleme",
                         onClick = { activeCategoryName = SettingsCategory.PLUGINS_AND_ABOUT.name }
                     )
@@ -664,53 +649,16 @@ fun SettingsScreen(
             }
         } else {
             // ALT KATEGORİ SAYFASI
+            val pageScroll = rememberScrollState()
             Column(
                 modifier = modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .topEdgeFade { pageScroll.value > 0 }
+                    .verticalScroll(pageScroll)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = bottomBarClearance(24.dp))
             ) {
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    IconButton(onClick = { activeCategoryName = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(category.badgeColor.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            category.icon,
-                            contentDescription = null,
-                            tint = category.badgeColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            category.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            category.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
+                PageHeader(title = category.title, onBack = { activeCategoryName = null })
                 Spacer(Modifier.height(12.dp))
 
                 when (category) {
@@ -725,7 +673,7 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "Ana sayfada görmek istediğiniz widget'ları seçin:",
+                                    "Ana sayfada görmek istediklerini seç:",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                     modifier = Modifier.weight(1f)
@@ -771,7 +719,7 @@ fun SettingsScreen(
                             SettingsToggle(
                                 icon = Icons.Default.Restore,
                                 title = "Ana sayfada 'Kaldığın yerden devam et' kartını göster",
-                                subtitle = "Son dinlediğiniz şarkıya kaldığınız saniyeden tek dokunuşla devam edin",
+                                subtitle = "Son dinlediğin şarkıya kaldığın saniyeden devam et",
                                 checked = resumeCardEnabled,
                                 onChange = viewModel::setResumePlaybackEnabled
                             )
@@ -779,7 +727,7 @@ fun SettingsScreen(
                             SettingsToggle(
                                 icon = Icons.Default.PlayCircleOutline,
                                 title = "Son çalınan şarkı ve saniyesini otomatik kaydet",
-                                subtitle = "Uygulama kapansa bile kaldığınız saniye ve sıra hatırlanır",
+                                subtitle = "Uygulama kapansa bile kaldığın saniye ve sıra hatırlanır",
                                 checked = saveResumePos,
                                 onChange = viewModel::setSaveResumePositionEnabled
                             )
@@ -867,14 +815,6 @@ fun SettingsScreen(
                             )
                             PhoneSettingsDivider()
                             SettingsToggle(
-                                icon = Icons.Default.ColorLens,
-                                title = "Dinamik albüm renkleri",
-                                subtitle = "Mini oynatıcı ve oynatıcı ekranını çalan kapağa göre renklendir",
-                                checked = dynamicColor,
-                                onChange = viewModel::setDynamicColorEnabled
-                            )
-                            PhoneSettingsDivider()
-                            SettingsToggle(
                                 icon = Icons.Default.Speed,
                                 title = "Yüksek ekran yenileme hızı (120 Hz)",
                                 subtitle = "Desteklenen ekranlarda 120 Hz akıcı kaydırma",
@@ -884,7 +824,7 @@ fun SettingsScreen(
                         }
 
                         PhoneSettingsGroupLabel("ALT GEZİNME STİLİ")
-                        PickerHint("Alt çubuğun ve mini oynatıcının görünümünü seçin:")
+                        PickerHint("Alt çubuğun ve mini oynatıcının görünümünü seç:")
                         Column(Modifier.selectableGroup()) {
                             NavBarStyle.entries.forEach { style ->
                                 PreviewOptionCard(
@@ -897,7 +837,7 @@ fun SettingsScreen(
                         }
 
                         PhoneSettingsGroupLabel("GEÇİŞ ANİMASYONU")
-                        PickerHint("Ekranlar arasında geçerken kullanılan animasyonu seçin:")
+                        PickerHint("Ekranlar arasında geçerken kullanılan animasyonu seç:")
                         Column(Modifier.selectableGroup()) {
                             ScreenTransition.entries.forEach { transition ->
                                 val isSelected = transition == screenTransition
@@ -942,11 +882,11 @@ fun SettingsScreen(
                             )
                         }
 
-                        PhoneSettingsGroupLabel("SES GÜÇLENDİRİCİ (SOUND BOOST)")
+                        PhoneSettingsGroupLabel("SES GÜÇLENDİRİCİ ")
                         PhoneSettingsCard {
                             SettingsToggle(
                                 icon = Icons.Default.VolumeUp,
-                                title = "Ses Yükseltici (Sound Boost)",
+                                title = "Ses yükseltici",
                                 subtitle = if (soundBoostEnabled) {
                                     "Açık • Tam ekran oynatıcıda ses yükseltme butonu aktif (+%$soundBoostPercent)"
                                 } else {
@@ -962,7 +902,7 @@ fun SettingsScreen(
                             SettingsToggle(
                                 icon = Icons.Default.PlayCircleOutline,
                                 title = "Kaldığın yerden devam et konumunu kaydet",
-                                subtitle = "Son dinlediğiniz şarkının saniyesini ve sırasını otomatik hatırlar",
+                                subtitle = "Son dinlediğin şarkının saniyesini ve sırasını hatırlar",
                                 checked = saveResumePos,
                                 onChange = viewModel::setSaveResumePositionEnabled
                             )
@@ -1084,7 +1024,7 @@ fun SettingsScreen(
                             SettingsLink(
                                 icon = Icons.Default.CleaningServices,
                                 title = "Medya ve kapak önbelleğini temizle",
-                                subtitle = "İndirilen şarkılarınız ve listeleriniz etkilenmez",
+                                subtitle = "İndirdiğin şarkılar ve listeler etkilenmez",
                                 onClick = { viewModel.clearAppCaches() }
                             )
                         }
@@ -1277,7 +1217,7 @@ fun SettingsScreen(
                                                 if (path != null) {
                                                     Toast.makeText(
                                                         context,
-                                                        "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
+                                                        "Verilerin İndirilenler klasörüne kaydedildi:\n$path",
                                                         Toast.LENGTH_LONG
                                                     ).show()
                                                 } else {
@@ -1307,7 +1247,7 @@ fun SettingsScreen(
                                 subtitle = if (privateSession.active) {
                                     "Aktif — dinlenen şarkılar istatistiklere ve geçmişe kaydedilmez"
                                 } else {
-                                    "Açıkken dinlediğiniz şarkılar sayaçlara ve geçmişe işlenmez"
+                                    "Açıkken dinlediğin şarkılar sayaçlara ve geçmişe işlenmez"
                                 },
                                 checked = privateSession.active,
                                 onChange = { enabled -> viewModel.setPrivateSession(enabled, 0L) }
@@ -1345,7 +1285,7 @@ fun SettingsScreen(
                             SettingsToggle(
                                 icon = Icons.Default.Analytics,
                                 title = "Dinleme istatistiklerini ve şarkı sayaçlarını topla",
-                                subtitle = "Hangi şarkıyı kaç kere dinlediğinizi ve toplam dinleme sürenizi cihazda kaydeder",
+                                subtitle = "Hangi şarkıyı kaç kez dinlediğini ve toplam süreyi cihazda tutar",
                                 checked = collectStats,
                                 onChange = viewModel::setCollectListeningStatsEnabled
                             )
@@ -1353,7 +1293,7 @@ fun SettingsScreen(
                             SettingsToggle(
                                 icon = Icons.Default.History,
                                 title = "Son çalınanlar geçmişini kaydet",
-                                subtitle = "Dinlediğiniz son parçaları ve öneri geçmişini cihazda tutar",
+                                subtitle = "Son dinlediğin şarkıları ve öneri geçmişini cihazda tutar",
                                 checked = collectHistory,
                                 onChange = viewModel::setCollectListeningHistoryEnabled
                             )
@@ -1361,7 +1301,7 @@ fun SettingsScreen(
                             SettingsToggle(
                                 icon = Icons.Default.PlayCircleOutline,
                                 title = "Kaldığın yerden devam et konumunu kaydet",
-                                subtitle = "Son dinlediğiniz şarkının saniyesini ve sırasını otomatik hatırlar",
+                                subtitle = "Son dinlediğin şarkının saniyesini ve sırasını hatırlar",
                                 checked = saveResumePos,
                                 onChange = viewModel::setSaveResumePositionEnabled
                             )
@@ -1379,7 +1319,7 @@ fun SettingsScreen(
                                         if (path != null) {
                                             Toast.makeText(
                                                 context,
-                                                "Verileriniz İndirilenler klasörüne kaydedildi:\n$path",
+                                                "Verilerin İndirilenler klasörüne kaydedildi:\n$path",
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         } else {
@@ -1403,7 +1343,7 @@ fun SettingsScreen(
                             SettingsLink(
                                 icon = Icons.Default.UploadFile,
                                 title = "Yedekten geri yükle (JSON içe aktar)",
-                                subtitle = "Önceki JSON yedeğinizi mevcut verilerle birleştirin veya geri yükleyin",
+                                subtitle = "Önceki yedeğini mevcut verilerle birleştir veya geri yükle",
                                 onClick = { jsonImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
                             )
                         }
@@ -1432,7 +1372,7 @@ fun SettingsScreen(
                             SettingsLink(
                                 icon = Icons.Default.CleaningServices,
                                 title = "Medya ve kapak önbelleğini temizle",
-                                subtitle = "İndirilen şarkılarınız ve istatistikleriniz etkilenmez",
+                                subtitle = "İndirdiğin şarkılar ve istatistiklerin etkilenmez",
                                 onClick = { viewModel.clearAppCaches() }
                             )
                         }
@@ -1482,22 +1422,25 @@ fun SettingsScreen(
                     }
 
                     SettingsCategory.PLUGINS_AND_ABOUT -> {
-                        PhoneSettingsGroupLabel("EKLENTİLER VE GELİŞTİRİCİ")
+                        PhoneSettingsGroupLabel("EKLENTİLER")
                         PhoneSettingsCard {
                             SettingsLink(
                                 icon = Icons.Default.Extension,
-                                title = "Eklentiler (Mod Yöneticisi)",
-                                subtitle = "Yüklü modları ve özel aksiyonları yönetin",
+                                title = "Eklentileri yönet",
+                                subtitle = "Yüklü eklentileri aç, kapat",
                                 onClick = onNavigateMods
                             )
-                            PhoneSettingsDivider()
-                            SettingsToggle(
-                                icon = Icons.Default.Code,
-                                title = "Geliştirme örneklerini göster",
-                                subtitle = "Yalnızca test içerikleri ve örnek veriler",
-                                checked = settings.showDevFixtures,
-                                onChange = { viewModel.updateSettings(settings.copy(showDevFixtures = it)) }
-                            )
+                            // Sample data for development; a release only shows it to turn it off.
+                            if (BuildConfig.DEBUG || settings.showDevFixtures) {
+                                PhoneSettingsDivider()
+                                SettingsToggle(
+                                    icon = Icons.Default.Code,
+                                    title = "Geliştirme örneklerini göster",
+                                    subtitle = "Yalnızca test içerikleri ve örnek veriler",
+                                    checked = settings.showDevFixtures,
+                                    onChange = { viewModel.updateSettings(settings.copy(showDevFixtures = it)) }
+                                )
+                            }
                         }
 
                         PhoneSettingsGroupLabel("GÜNCELLEMELER")
@@ -1685,7 +1628,7 @@ private fun SettingsToggle(
         subtitle = subtitle,
         modifier = Modifier.clickable { onChange(!checked) }
     ) {
-        Switch(checked = checked, onCheckedChange = onChange)
+        AppSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -1858,22 +1801,6 @@ private fun PreviewOptionCard(
                         style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                     )
                 }
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Seçili",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1895,6 +1822,7 @@ private val previewTabIcons = listOf(
     Icons.Default.Home,
     Icons.Default.LibraryMusic,
     Icons.Default.Search,
+    Icons.AutoMirrored.Filled.QueueMusic,
     Icons.Default.Settings
 )
 
@@ -2021,7 +1949,8 @@ private fun NavBarStylePreview(style: NavBarStyle, accent: Color) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    previewTabIcons.forEachIndexed { index, icon ->
+                    // The playing cover replaces the queue tab in this style.
+                    (previewTabIcons - Icons.AutoMirrored.Filled.QueueMusic).forEachIndexed { index, icon ->
                         if (index == 2) Spacer(Modifier.width(30.dp))
                         Icon(
                             icon,

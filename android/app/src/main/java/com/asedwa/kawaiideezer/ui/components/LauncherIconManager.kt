@@ -34,7 +34,7 @@ enum class AppLauncherIcon(
     ),
     CUSTOM(
         title = "Özel PNG İkonu",
-        subtitle = "Kendi yükleyip kırptığınız özel telefon uygulama simgesi",
+        subtitle = "Kendi yüklediğin görsel",
         previewRes = R.drawable.ic_launcher_foreground,
         aliasClassName = "com.asedwa.kawaiideezer.MainActivityDefault"
     )

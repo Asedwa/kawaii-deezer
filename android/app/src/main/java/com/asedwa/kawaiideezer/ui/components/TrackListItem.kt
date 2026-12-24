@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.DownloadDone
@@ -29,9 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +64,9 @@ fun TrackListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMoreClick: () -> Unit = onLongClick,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Position on an album; replaces the cover, which every row of an album would repeat. */
+    trackNumber: Int? = null
 ) {
     val customColors = LocalPlasmaColors.current
     val deezerConnected = LocalDeezerConnected.current
@@ -87,22 +87,34 @@ fun TrackListItem(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (effectivelyUnavailable) 0.48f else 1f)
-            .clip(RoundedCornerShape(8.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(start = PageEdge, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ArtworkImage(
-            url = track.artworkUrl,
-            modifier = Modifier.size(48.dp),
-            tint = if (isPlaying && customColors.legacyUiMode) MaterialTheme.colorScheme.primary else customColors.textSecondary,
-            fallbackTitle = track.title,
-            fallbackArtist = track.artist,
-            sizeHint = 48.dp
-        )
+        if (trackNumber != null) {
+            Text(
+                text = trackNumber.toString(),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isPlaying) MaterialTheme.colorScheme.primary else customColors.textSecondary
+                ),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.width(28.dp)
+            )
+        } else {
+            ArtworkImage(
+                url = track.artworkUrl,
+                modifier = Modifier.size(48.dp),
+                tint = if (isPlaying) MaterialTheme.colorScheme.primary else customColors.textSecondary,
+                fallbackTitle = track.title,
+                fallbackArtist = track.artist,
+                sizeHint = 48.dp
+            )
+        }
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -114,7 +126,7 @@ fun TrackListItem(
                 text = track.title,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isPlaying && customColors.legacyUiMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                    color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -124,7 +136,7 @@ fun TrackListItem(
                     Icon(
                         imageVector = Icons.Default.DownloadDone,
                         contentDescription = "Cihaza indirildi",
-                        tint = Color(0xFF10B981),
+                        tint = customColors.positive,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -178,7 +190,7 @@ fun TrackListItem(
                     )
                 } else if (track.isPreview && !(track.provider == "deezer" && deezerConnected)) {
                     Text(
-                        text = if (customColors.legacyUiMode) "[PREVIEW] " else "Önizleme • ",
+                        text = "Önizleme • ",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = if (customColors.legacyUiMode) MaterialTheme.colorScheme.primary else customColors.textSecondary,
                             fontSize = if (customColors.legacyUiMode) 10.sp else 11.sp
@@ -186,7 +198,7 @@ fun TrackListItem(
                     )
                 }
                 Text(
-                    text = "${track.artist} • ${track.album}",
+                    text = if (trackNumber != null) track.artist else "${track.artist} • ${track.album}",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = customColors.textSecondary
                     ),
@@ -203,7 +215,7 @@ fun TrackListItem(
             text = formatDuration(track.durationMs),
             style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary)
         )
-        IconButton(onClick = onMoreClick, modifier = Modifier.size(44.dp)) {
+        IconButton(onClick = onMoreClick, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Default.MoreVert, contentDescription = "Şarkı seçenekleri", tint = customColors.textSecondary)
         }
     }

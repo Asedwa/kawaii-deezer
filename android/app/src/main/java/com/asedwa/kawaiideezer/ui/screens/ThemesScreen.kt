@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,12 +80,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.asedwa.kawaiideezer.ui.components.LocalAmbientBackdropEnabled
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.util.UUID
@@ -127,24 +131,27 @@ fun ThemesScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Themes & Colors") },
+                title = { Text("Temalar") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
                     }
                 },
                 actions = {
                     IconButton(onClick = { showImportDialog = true }) {
-                        Icon(imageVector = Icons.Default.FileDownload, contentDescription = "Import JSON")
+                        Icon(imageVector = Icons.Default.FileDownload, contentDescription = "Tema dosyası içe aktar")
                     }
                 },
+                windowInsets = WindowInsets(0),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = if (LocalAmbientBackdropEnabled.current) Color.Transparent else MaterialTheme.colorScheme.background,
+        // The main scaffold already keeps this page clear of the system bars.
+        contentWindowInsets = WindowInsets(0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -156,25 +163,7 @@ fun ThemesScreen(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = if (customColors.legacyUiMode) "VURGU RENGİ (ACCENT COLOR)" else "Vurgu rengi",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = customColors.textSecondary
-                    )
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                AccentColorSection(
-                    activeTheme = activeTheme,
-                    customAccentColor = settings.customAccentColor,
-                    onSetAccentColor = viewModel::setCustomAccentColor
-                )
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = if (customColors.legacyUiMode) "SELECT THEME" else "Tema seçimi",
+                    text = if (customColors.legacyUiMode) "TEMA SEÇ" else "Tema seçimi",
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = customColors.textSecondary
@@ -188,93 +177,22 @@ fun ThemesScreen(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (customColors.legacyUiMode) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFED438D).copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.Palette,
-                                        contentDescription = null,
-                                        tint = Color(0xFFED438D),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            } else {
-                                Icon(
-                                    Icons.Default.Palette,
-                                    contentDescription = null,
-                                    tint = customColors.textSecondary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Tema Seç",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                                )
-                                if (customColors.legacyUiMode) {
-                                    Text(
-                                        "Breeze, Nothing, Twilight, Pinkie ve kendi oluşturduğunuz özel temalar",
-                                        style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
                         val builtInMenuThemes = remember(availableThemes) {
                             availableThemes.filter { !it.id.startsWith("custom.") }
                         }
                         if (builtInMenuThemes.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                builtInMenuThemes.forEach { presetTheme ->
-                                    val isPresetSelected = activeTheme.id == presetTheme.id
-                                    val presetCard = if (customColors.legacyUiMode) parseHexColor(presetTheme.cardColor, Color(0xFF232629)) else customColors.cardPressed
-                                    val presetText = if (customColors.legacyUiMode) parseHexColor(presetTheme.textColor, Color.White) else MaterialTheme.colorScheme.onSurface
-                                    val rawPresetAccent = parseHexColor(presetTheme.accentColor, primary)
-                                    val presetAccent = if (customColors.legacyUiMode) rawPresetAccent else com.asedwa.kawaiideezer.theme.desaturateForCalmUi(rawPresetAccent)
-
-                                    Button(
-                                        onClick = { viewModel.setTheme(presetTheme.id) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = presetCard,
-                                            contentColor = presetText
-                                        ),
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = if (!customColors.legacyUiMode) {
-                                            if (isPresetSelected) BorderStroke(1.5.dp, presetAccent) else null
-                                        } else if (isPresetSelected) {
-                                            BorderStroke(2.dp, presetAccent)
-                                        } else {
-                                            BorderStroke(1.dp, presetAccent.copy(alpha = 0.35f))
-                                        }
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(
-                                                Modifier
-                                                    .size(10.dp)
-                                                    .clip(CircleShape)
-                                                    .background(presetAccent)
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                presetTheme.name,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                builtInMenuThemes.chunked(2).forEach { rowThemes ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        rowThemes.forEach { presetTheme ->
+                                            ThemePreviewTile(
+                                                theme = presetTheme,
+                                                selected = activeTheme.id == presetTheme.id,
+                                                onClick = { viewModel.setTheme(presetTheme.id) },
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
+                                        if (rowThemes.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -367,12 +285,12 @@ fun ThemesScreen(
                                             modifier = Modifier
                                                 .size(40.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(Color(0xFFEF4444).copy(alpha = 0.15f))
+                                                .background(customColors.negative.copy(alpha = 0.15f))
                                         ) {
                                             Icon(
                                                 Icons.Default.DeleteOutline,
                                                 contentDescription = "Temayı Sil",
-                                                tint = Color(0xFFEF4444),
+                                                tint = customColors.negative,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -398,7 +316,7 @@ fun ThemesScreen(
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "Custom Tema Yap",
+                                "Kendi temanı yap",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                             )
                         }
@@ -406,19 +324,37 @@ fun ThemesScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(100.dp)) }
+            item {
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = if (customColors.legacyUiMode) "VURGU RENGİ" else "Vurgu rengi",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = customColors.textSecondary
+                    )
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                AccentColorSection(
+                    activeTheme = activeTheme,
+                    customAccentColor = settings.customAccentColor,
+                    onSetAccentColor = viewModel::setCustomAccentColor
+                )
+            }
+
+            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
-            title = { Text("Import Theme JSON") },
+            title = { Text("Tema içe aktar") },
             text = {
                 OutlinedTextField(
                     value = importJsonText,
                     onValueChange = { importJsonText = it },
-                    label = { Text("Paste theme manifest JSON") },
+                    label = { Text("Tema JSON metnini yapıştır") },
                     maxLines = 10,
                     modifier = Modifier.fillMaxWidth().height(180.dp)
                 )
@@ -433,12 +369,12 @@ fun ThemesScreen(
                         }
                     }
                 ) {
-                    Text("Import")
+                    Text("İçe aktar")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) {
-                    Text("Cancel")
+                    Text("Vazgeç")
                 }
             }
         )
@@ -468,6 +404,86 @@ fun ThemesScreen(
             }
         )
     }
+}
+
+/** A theme drawn in its own colours: background, one card with text lines, accent button. */
+@Composable
+private fun ThemePreviewTile(
+    theme: FfiTheme,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val border = LocalPlasmaColors.current.border
+    val primary = MaterialTheme.colorScheme.primary
+    val background = parseHexColor(theme.backgroundColor, Color.Black)
+    val card = parseHexColor(theme.cardColor, Color.DarkGray)
+    val accent = parseHexColor(theme.accentColor, primary)
+    val text = parseHexColor(theme.textColor, Color.White)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) primary else border, RoundedCornerShape(12.dp))
+            .background(background)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(card, RoundedCornerShape(8.dp))
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.fillMaxWidth(0.75f).height(5.dp).background(text.copy(alpha = 0.85f), CircleShape))
+                Box(Modifier.fillMaxWidth(0.5f).height(5.dp).background(text.copy(alpha = 0.40f), CircleShape))
+            }
+            Box(Modifier.size(22.dp).background(accent, CircleShape))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                theme.name,
+                style = MaterialTheme.typography.labelLarge,
+                color = text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (selected) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = text, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+private val hueStops = listOf(0f, 60f, 120f, 180f, 240f, 300f, 360f).map { Color.hsv(it, 1f, 1f) }
+
+/** Slider whose track shows the colours it chooses from. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ColorSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    trackColors: List<Color>,
+    thumbColor: Color,
+    label: String
+) {
+    val ring = MaterialTheme.colorScheme.onSurface
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        modifier = Modifier.semantics { contentDescription = label },
+        thumb = {
+            Box(Modifier.size(26.dp).background(ring, CircleShape).padding(3.dp).background(thumbColor, CircleShape))
+        },
+        track = {
+            Box(Modifier.fillMaxWidth().height(14.dp).background(Brush.horizontalGradient(trackColors), CircleShape))
+        }
+    )
 }
 
 private val presetSwatches = listOf(
@@ -528,11 +544,11 @@ private fun AccentColorSection(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Özel Vurgu Rengi",
+                        text = "Özel vurgu rengi",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        text = if (customAccentColor != null) "Aktif özel renk: $customAccentColor" else "Tema varsayılanı (${activeTheme.accentColor})",
+                        text = if (customAccentColor != null) "Etkin renk: $customAccentColor" else "Tema varsayılanı (${activeTheme.accentColor})",
                         style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary)
                     )
                 }
@@ -541,7 +557,7 @@ private fun AccentColorSection(
                         onClick = { onSetAccentColor(null) },
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Icon(imageVector = Icons.Default.Refresh, contentDescription = "Reset", modifier = Modifier.size(16.dp))
+                        Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Sıfırla")
                     }
@@ -594,10 +610,10 @@ private fun AccentColorSection(
 
             // Custom HSV Sliders
             Text(
-                text = "Renk Tonu (Hue) • $previewHex",
+                text = "Renk tonu • $previewHex",
                 style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary)
             )
-            Slider(
+            ColorSlider(
                 value = hue,
                 onValueChange = {
                     hue = it
@@ -605,17 +621,16 @@ private fun AccentColorSection(
                     hexInput = String.format("#%06X", 0xFFFFFF and cInt)
                 },
                 valueRange = 0f..360f,
-                colors = SliderDefaults.colors(
-                    thumbColor = previewColor,
-                    activeTrackColor = previewColor
-                )
+                trackColors = hueStops,
+                thumbColor = previewColor,
+                label = "Renk tonu"
             )
 
             Text(
-                text = "Doygunluk (Saturation): ${(sat * 100).toInt()}%",
+                text = "Doygunluk • %${(sat * 100).toInt()}",
                 style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary)
             )
-            Slider(
+            ColorSlider(
                 value = sat,
                 onValueChange = {
                     sat = it
@@ -623,17 +638,16 @@ private fun AccentColorSection(
                     hexInput = String.format("#%06X", 0xFFFFFF and cInt)
                 },
                 valueRange = 0f..1f,
-                colors = SliderDefaults.colors(
-                    thumbColor = previewColor,
-                    activeTrackColor = previewColor
-                )
+                trackColors = listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)),
+                thumbColor = previewColor,
+                label = "Doygunluk"
             )
 
             Text(
-                text = "Parlaklık (Brightness): ${(value * 100).toInt()}%",
+                text = "Parlaklık • %${(value * 100).toInt()}",
                 style = MaterialTheme.typography.bodySmall.copy(color = customColors.textSecondary)
             )
-            Slider(
+            ColorSlider(
                 value = value,
                 onValueChange = {
                     value = it
@@ -641,10 +655,9 @@ private fun AccentColorSection(
                     hexInput = String.format("#%06X", 0xFFFFFF and cInt)
                 },
                 valueRange = 0.15f..1f,
-                colors = SliderDefaults.colors(
-                    thumbColor = previewColor,
-                    activeTrackColor = previewColor
-                )
+                trackColors = listOf(Color.hsv(hue, sat, 0.15f), Color.hsv(hue, sat, 1f)),
+                thumbColor = previewColor,
+                label = "Parlaklık"
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -653,7 +666,7 @@ private fun AccentColorSection(
                 OutlinedTextField(
                     value = hexInput,
                     onValueChange = { hexInput = it },
-                    label = { Text("Hex Kodu (#RRGGBB)") },
+                    label = { Text("Renk kodu (#RRGGBB)") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -1061,7 +1074,7 @@ private fun CustomThemeEditorDialog(
                                     }
                                 },
                                 shape = RoundedCornerShape(6.dp),
-                                color = if (contrastGood) previewCard else Color(0xFFEF4444).copy(alpha = 0.22f)
+                                color = if (contrastGood) previewCard else LocalPlasmaColors.current.negative.copy(alpha = 0.22f)
                             ) {
                                 Text(
                                     text = if (contrastGood) {
@@ -1567,7 +1580,7 @@ private fun CustomThemeEditorDialog(
                     if (onDelete != null) {
                         OutlinedButton(
                             onClick = onDelete,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFEF4444)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalPlasmaColors.current.negative),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))

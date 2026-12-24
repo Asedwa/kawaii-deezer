@@ -126,7 +126,7 @@ fun defaultTitleForHomeKind(kind: String): String = when (kind) {
     "widget_quick_artist" -> "Hızlı Sanatçı"
     "widget_quick_theme" -> "Hızlı Tema"
     "widget_lucky_pick" -> "Şanslı Şarkı"
-    "widget_sleep_timer" -> "Uyku Zamanlayıcı"
+    "widget_sleep_timer" -> "Uyku zamanlayıcı"
     "widget_mood_mix" -> "Ruh Hali Miksi"
     "widget_recent_tracks" -> "Son Dinlenenler"
     "widget_listening_summary" -> "Dinleme Özeti"
@@ -447,7 +447,7 @@ fun HomeEditableItemShell(
                     Icon(
                         Icons.Default.Close,
                         contentDescription = "Kaldır",
-                        tint = Color(0xFFEF4444),
+                        tint = LocalPlasmaColors.current.negative,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -540,7 +540,7 @@ fun AddHomeWidgetBottomSheet(
     onAddKind: (String) -> Unit,
     onDismiss: () -> Unit,
     sheetTitle: String = "Ana Sayfaya Öğe Ekle",
-    sheetSubtitle: String = "Rust widget kataloğundan yeni kartlar veya ana bölümler ekleyin."
+    sheetSubtitle: String = "Yeni kartlar veya bölümler ekle."
 ) {
     val colors = LocalPlasmaColors.current
     val primary = MaterialTheme.colorScheme.primary
@@ -773,7 +773,7 @@ fun CustomizeHomeWidgetBottomSheet(
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        "Kartı kişisel zevkinize göre özelleştirin",
+                        "Kartı zevkine göre düzenle",
                         style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                     )
                 }
@@ -915,7 +915,7 @@ fun CustomizeHomeWidgetBottomSheet(
                         style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary)
                     )
                 }
-                Switch(
+                AppSwitch(
                     checked = showSubtitle,
                     onCheckedChange = {
                         showSubtitle = it

@@ -40,13 +40,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.flow.StateFlow
 import com.asedwa.kawaiideezer.player.PlaybackProgress
 import com.asedwa.kawaiideezer.player.PlayerUiState
 import com.asedwa.kawaiideezer.theme.DynamicThemeHelper
 import com.asedwa.kawaiideezer.theme.ExtractedArtworkColors
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
+import uniffi.plasmawave_core.miniPlayerColors
 
 @Composable
 fun MiniPlayer(
@@ -79,20 +79,24 @@ fun MiniPlayer(
         }
     }
 
-    val targetContainer = if (usePalette && extractedColors != null) {
-        Color(ColorUtils.blendARGB(customColors.card.toArgb(), extractedColors!!.backgroundTop.toArgb(), 0.42f))
-    } else {
-        customColors.card
+    val card = customColors.card
+    val artworkColors = extractedColors.takeIf { usePalette }
+    // Rust keeps the bar close to the theme and the accent visible on it.
+    val palette = remember(card, artworkColors) {
+        artworkColors?.let {
+            miniPlayerColors(
+                cardArgb = card.toArgb().toUInt(),
+                artworkTopArgb = it.backgroundTop.toArgb().toUInt(),
+                artworkAccentArgb = it.accent.toArgb().toUInt()
+            )
+        }
     }
-    val targetAccent = if (usePalette && extractedColors != null) {
-        extractedColors!!.accent
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
+    val targetContainer = palette?.let { Color(it.containerArgb.toInt()) } ?: card
+    val targetAccent = palette?.let { Color(it.accentArgb.toInt()) } ?: MaterialTheme.colorScheme.primary
 
     val containerColor by animateColorAsState(targetValue = targetContainer, animationSpec = tween(420), label = "miniBg")
     val accentColor by animateColorAsState(targetValue = targetAccent, animationSpec = tween(420), label = "miniAccent")
-    val trackColor = if (customColors.legacyUiMode) customColors.border else Color.White.copy(alpha = 0.14f)
+    val trackColor = if (customColors.legacyUiMode) customColors.border else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
 
     Column(
         modifier = modifier
@@ -145,7 +149,7 @@ fun MiniPlayer(
             IconButton(onClick = onTogglePlayPause) {
                 Icon(
                     imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (playerState.isPlaying) "Pause" else "Play",
+                    contentDescription = if (playerState.isPlaying) "Duraklat" else "Çal",
                     tint = accentColor,
                     modifier = Modifier.size(30.dp)
                 )
@@ -154,7 +158,7 @@ fun MiniPlayer(
             IconButton(onClick = onSkipNext) {
                 Icon(
                     imageVector = Icons.Default.SkipNext,
-                    contentDescription = "Next",
+                    contentDescription = "Sonraki şarkı",
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(26.dp)
                 )
@@ -175,6 +179,8 @@ private fun MiniProgressBar(progressFlow: StateFlow<PlaybackProgress>, accentCol
             .fillMaxWidth()
             .height(3.dp),
         color = accentColor,
-        trackColor = trackColor
+        trackColor = trackColor,
+        gapSize = 0.dp,
+        drawStopIndicator = {}
     )
 }

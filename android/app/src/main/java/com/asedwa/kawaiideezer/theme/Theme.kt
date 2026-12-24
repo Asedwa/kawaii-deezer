@@ -1,5 +1,6 @@
 package com.asedwa.kawaiideezer.theme
 
+import android.content.res.Configuration
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -11,9 +12,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.graphics.ColorUtils
 import uniffi.plasmawave_core.FfiTheme
 import uniffi.plasmawave_core.computeAdaptiveTextPalette
+import uniffi.plasmawave_core.computeComponentColors
 
 data class PlasmaCustomColors(
     val card: Color = BreezeCard,
@@ -25,6 +28,8 @@ data class PlasmaCustomColors(
     val negative: Color = BreezeNegative,
     val textSecondary: Color = BreezeTextSecondary,
     val textDisabled: Color = BreezeTextDisabled,
+    /** Outline and thumb of controls that are switched off; visible on cards. */
+    val controlOutline: Color = BreezeTextSecondary,
     val legacyUiMode: Boolean = false
 )
 
@@ -106,8 +111,8 @@ fun PlasmaTheme(
 
     // Album themes keep their stored colors; calm normalization would wash them out.
     val calmColors = !legacyUiMode && activeTheme?.exactColors != true
-    val accent = if (calmColors) desaturateForCalmUi(rawAccent) else rawAccent
-    val (calmSurfaceHue, hasSurfaceChroma) = pickSurfaceHueAndChroma(rawCard, rawSurface, rawBg, accent)
+    val baseAccent = if (calmColors) desaturateForCalmUi(rawAccent) else rawAccent
+    val (calmSurfaceHue, hasSurfaceChroma) = pickSurfaceHueAndChroma(rawCard, rawSurface, rawBg, baseAccent)
 
     // In calm (new default) dark mode: preserve legacy theme's surface hue (e.g. Twilight indigo/purple)
     val bg = if (calmColors && isDark) {
@@ -129,9 +134,20 @@ fun PlasmaTheme(
     val border = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_BORDER_SAT, CALM_BORDER_LIGHTNESS, isAmoledNothing)
     } else rawBorder
+    // Roles a theme file does not name (selected chips, errors, off switches) come from Rust,
+    // otherwise Material falls back to its own purple.
+    val roles = remember(bg, card, baseAccent) {
+        computeComponentColors(
+            backgroundArgb = bg.toArgb().toUInt(),
+            cardArgb = card.toArgb().toUInt(),
+            accentArgb = baseAccent.toArgb().toUInt()
+        )
+    }
+    // Light accents vanish as text on white; album themes keep the exact colors they were saved with.
+    val accent = if (!isDark && activeTheme?.exactColors != true) Color(roles.readableAccentArgb.toInt()) else baseAccent
     val divider = if (calmColors && isDark) {
         tintedCalmDarkSurface(calmSurfaceHue, hasSurfaceChroma, CALM_BORDER_SAT, CALM_DIVIDER_LIGHTNESS, isAmoledNothing)
-    } else BreezeDivider
+    } else Color(roles.dividerArgb.toInt())
 
     val adaptivePalette = remember(bg, card, accent, ambientBackgroundEnabled) {
         computeAdaptiveTextPalette(
@@ -146,6 +162,10 @@ fun PlasmaTheme(
     val textSecondary = Color(adaptivePalette.onBackgroundSecondaryArgb.toInt())
     val onCard = Color(adaptivePalette.onCardArgb.toInt())
     val onAccent = Color(adaptivePalette.onAccentArgb.toInt())
+
+    val negative = Color(roles.negativeArgb.toInt())
+    val selectedContainer = Color(roles.selectedContainerArgb.toInt())
+    val onSelectedContainer = Color(roles.onSelectedContainerArgb.toInt())
 
     val colorScheme: ColorScheme = if (adaptivePalette.isDarkBackground) {
         darkColorScheme(
@@ -162,6 +182,13 @@ fun PlasmaTheme(
             surfaceContainer = card,
             surfaceContainerHigh = cardPressed,
             surfaceContainerHighest = cardPressed,
+            secondaryContainer = selectedContainer,
+            onSecondaryContainer = onSelectedContainer,
+            error = negative,
+            onError = Color(roles.onNegativeArgb.toInt()),
+            errorContainer = Color(roles.negativeContainerArgb.toInt()),
+            onErrorContainer = Color(roles.onNegativeContainerArgb.toInt()),
+            outlineVariant = divider,
             outline = border
         )
     } else {
@@ -174,6 +201,18 @@ fun PlasmaTheme(
             onSurface = onCard,
             surfaceVariant = card,
             onSurfaceVariant = textSecondary,
+            surfaceContainerLowest = bg,
+            surfaceContainerLow = surface,
+            surfaceContainer = card,
+            surfaceContainerHigh = card,
+            surfaceContainerHighest = cardPressed,
+            secondaryContainer = selectedContainer,
+            onSecondaryContainer = onSelectedContainer,
+            error = negative,
+            onError = Color(roles.onNegativeArgb.toInt()),
+            errorContainer = Color(roles.negativeContainerArgb.toInt()),
+            onErrorContainer = Color(roles.onNegativeContainerArgb.toInt()),
+            outlineVariant = divider,
             outline = border
         )
     }
@@ -183,7 +222,11 @@ fun PlasmaTheme(
         cardPressed = cardPressed,
         border = border,
         divider = divider,
+        positive = Color(roles.positiveArgb.toInt()),
+        warning = Color(roles.warningArgb.toInt()),
+        negative = negative,
         textSecondary = textSecondary,
+        controlOutline = Color(roles.controlOutlineArgb.toInt()),
         legacyUiMode = legacyUiMode
     )
 
@@ -197,7 +240,17 @@ fun PlasmaTheme(
         BreezeDefaultShapes
     }
 
+    // Bottom sheets pick their system bar icons from the night flag; follow the theme, not the phone.
+    val configuration = LocalConfiguration.current
+    val themedConfiguration = remember(configuration, adaptivePalette.isDarkBackground) {
+        Configuration(configuration).apply {
+            val night = if (adaptivePalette.isDarkBackground) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        }
+    }
+
     CompositionLocalProvider(
+        LocalConfiguration provides themedConfiguration,
         LocalPlasmaColors provides customColors,
         LocalContentColor provides text
     ) {

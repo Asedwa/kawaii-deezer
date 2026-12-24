@@ -81,8 +81,7 @@ fun SavedAlbumsScreen(
             }
             Text(
                 "Albümler",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLarge
             )
             if (savedAlbums.isNotEmpty()) {
                 Spacer(Modifier.width(8.dp))

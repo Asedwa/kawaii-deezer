@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asedwa.kawaiideezer.theme.LocalPlasmaColors
 import com.asedwa.kawaiideezer.ui.MainViewModel
+import com.asedwa.kawaiideezer.ui.components.PageEdge
 import com.asedwa.kawaiideezer.ui.components.ArtworkImage
 import com.asedwa.kawaiideezer.ui.components.TrackListItem
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
@@ -108,7 +109,7 @@ fun AlbumScreen(
     val metaLine = listOfNotNull(
         year,
         trackCount.takeIf { it > 0 }?.let { "$it şarkı" },
-        totalMinutes.takeIf { it > 0 }?.let { "$it dk" }
+        totalMinutes.takeIf { it > 0 }?.let { if (it >= 60) "${it / 60} sa ${it % 60} dk" else "$it dk" }
     ).joinToString(" · ")
 
     val listState = rememberLazyListState()
@@ -129,16 +130,17 @@ fun AlbumScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         },
-        containerColor = Color.Transparent
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0)
     ) { padding ->
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = bottomBarClearance(16.dp))
         ) {
             item(key = "header") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = PageEdge),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val coverSize = if (isLandscape) 160.dp else 232.dp
@@ -153,7 +155,7 @@ fun AlbumScreen(
                     Spacer(Modifier.height(16.dp))
                     Text(
                         album.title,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.headlineLarge,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -241,7 +243,8 @@ fun AlbumScreen(
                         track = track,
                         isPlaying = currentTrackId == track.id,
                         onClick = { viewModel.playbackManager.playTrackList(tracks, index) },
-                        onLongClick = { viewModel.openTrackMenu(track) }
+                        onLongClick = { viewModel.openTrackMenu(track) },
+                        trackNumber = index + 1
                     )
                 }
             }

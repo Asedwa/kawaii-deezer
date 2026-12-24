@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -18,6 +17,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asedwa.kawaiideezer.ui.components.DownloadQualityPickerSheet
+import com.asedwa.kawaiideezer.ui.components.AppSwitch
+import com.asedwa.kawaiideezer.ui.components.EmptyState
+import com.asedwa.kawaiideezer.ui.components.PageHeader
 import com.asedwa.kawaiideezer.ui.components.bottomBarClearance
 import com.asedwa.kawaiideezer.ui.components.formatStorageSizeTr
 import com.asedwa.kawaiideezer.ui.components.shortLabel
@@ -246,22 +248,19 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
         contentPadding = PaddingValues(bottom = bottomBarClearance())
     ) {
         item {
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }
-                Text("İndirmeler", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            PageHeader(title = "İndirmeler", onBack = onBack) {
                 FilledTonalButton(
                     onClick = { showBulkPlaylistPicker = true },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Default.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Liste İndir", style = MaterialTheme.typography.labelLarge)
+                    Text("Liste indir", style = MaterialTheme.typography.labelLarge)
                 }
             }
             Text(
                 "${storageBreakdown.downloadedTrackCount} şarkı • ${formatStorageSizeTr(storageBreakdown.downloadsBytes)} • Müzik / KawaiiDeezer",
                 color = colors.textSecondary,
-                modifier = Modifier.padding(start = 12.dp),
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(Modifier.height(14.dp))
@@ -291,7 +290,7 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
                             Text("Mobil veriyle indir", fontWeight = FontWeight.SemiBold)
                             Text("Kapalıyken Wi-Fi beklenir", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                         }
-                        Switch(checked = mobileAllowed, onCheckedChange = viewModel::setMobileDownloadsAllowed)
+                        AppSwitch(checked = mobileAllowed, onCheckedChange = viewModel::setMobileDownloadsAllowed)
                     }
                 }
             }
@@ -372,10 +371,9 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
         }
 
         if (downloads.isEmpty() && oldDownloads.isEmpty()) item {
-            Text(
-                "Henüz indirilmiş şarkı yok. Bir şarkının menüsünden veya bir listeden indirme başlatabilirsin.",
-                color = colors.textSecondary,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
+            EmptyState(
+                title = "Henüz indirilmiş şarkı yok",
+                message = "Bir şarkının menüsünden veya yukarıdaki düğmeyle bir listeyi indirebilirsin."
             )
         }
 
@@ -399,7 +397,7 @@ fun DownloadsScreen(viewModel: MainViewModel, onBack: () -> Unit, modifier: Modi
                 }
             }
         }
-        item { Spacer(Modifier.height(80.dp)) }
+        item { Spacer(Modifier.height(24.dp)) }
     }
 }
 

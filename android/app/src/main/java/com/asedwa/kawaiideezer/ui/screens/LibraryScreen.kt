@@ -1,5 +1,7 @@
 package com.asedwa.kawaiideezer.ui.screens
 
+import com.asedwa.kawaiideezer.ui.components.PageEdge
+import com.asedwa.kawaiideezer.ui.components.fullBleed
 import com.asedwa.kawaiideezer.ui.components.playlistCoverSharedElement
 import android.Manifest
 import android.content.Context
@@ -467,7 +469,7 @@ fun LibraryScreen(
         (filter != PlaylistFilter.LOCAL || filteredDownloadedTracks.isEmpty())
 
     Box(modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = PageEdge)) {
         Spacer(Modifier.height(16.dp))
         if (isEditMode) {
             HomeEditToolbar(
@@ -497,7 +499,7 @@ fun LibraryScreen(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Text("Kitaplığın", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Kitaplığın", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
             IconButton(onClick = { showSearch = !showSearch; if (!showSearch) query = "" }) { Icon(Icons.Default.Search, contentDescription = "Kitaplıkta ara") }
             IconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, contentDescription = "Yeni çalma listesi") }
         }
@@ -510,7 +512,8 @@ fun LibraryScreen(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                TextButton(onClick = { showViewSheet = true }) {
+                // The button's own padding would push its icon off the page edge.
+                TextButton(onClick = { showViewSheet = true }, modifier = Modifier.offset(x = (-12).dp)) {
                     Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("  ${if (viewPrefs.sort == FfiLibrarySortOrder.DEFAULT) "Sıralama: Varsayılan" else viewPrefs.sort.label()}", maxLines = 1)
                 }
@@ -589,7 +592,7 @@ fun LibraryScreen(
                 ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(if (!grid) 0.dp else if (isCompactHorizontal) 8.dp else 14.dp),
-            contentPadding = PaddingValues(bottom = bottomBarClearance(80.dp))
+            contentPadding = PaddingValues(bottom = bottomBarClearance(24.dp))
         ) {
             val fullSpan: (LazyGridItemSpanScope) -> GridItemSpan = { GridItemSpan(it.maxLineSpan) }
 
@@ -952,7 +955,8 @@ fun LibraryScreen(
                                         track = track,
                                         isPlaying = currentTrackId == track.id,
                                         onClick = { viewModel.playbackManager.playTrackList(filteredDownloadedTracks, index) },
-                                        onLongClick = { viewModel.openTrackMenu(track, downloadedPlaylist, index) }
+                                        onLongClick = { viewModel.openTrackMenu(track, downloadedPlaylist, index) },
+                                        modifier = Modifier.fullBleed()
                                     )
                                 }
                             }
@@ -1252,8 +1256,8 @@ private fun PlaylistCell(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(shape)
-                    .then(if (styleBackground != null) styleBackground.padding(6.dp) else Modifier)
+                    // Without a card behind it, the rounded corner would only cut into the label.
+                    .then(if (styleBackground != null) Modifier.clip(shape).then(styleBackground).padding(6.dp) else Modifier)
                     .combinedClickable(onClick = { handleClick(playlist) }, onLongClick = handleLongClick)
             ) {
                 if (contentMode == QuickCardContentMode.TITLE_ONLY) {
@@ -1293,7 +1297,7 @@ private fun PlaylistCell(
                             Icon(
                                 Icons.Default.DownloadDone,
                                 contentDescription = "İndirildi",
-                                tint = Color(0xFF10B981),
+                                tint = colors.positive,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(4.dp))
@@ -1349,7 +1353,7 @@ private fun PlaylistCell(
                             Icon(
                                 Icons.Default.DownloadDone,
                                 contentDescription = "İndirildi",
-                                tint = Color(0xFF10B981),
+                                tint = colors.positive,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(4.dp))
@@ -1754,7 +1758,7 @@ private fun DownloadsGridCell(
     var showMenu by remember { mutableStateOf(false) }
     val shape = cardShape.toComposeShape()
     val downloadsGradient = remember(primary) {
-        Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF10B981), primary))
+        Brush.linearGradient(listOf(Color(0xFF0EA5E9), colors.positive, primary))
     }
     // Per-playlist form/style/cover, same rules as regular playlist cards.
     val form = appearance?.form ?: FfiPlaylistCardForm.DEFAULT
@@ -1958,7 +1962,7 @@ private fun DownloadsListCell(
     val shape = cardShape.toComposeShape()
     val thumbSize = (60.dp * cardScale).coerceIn(42.dp, 78.dp)
     val downloadsGradient = remember(primary) {
-        Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF10B981), primary))
+        Brush.linearGradient(listOf(Color(0xFF0EA5E9), colors.positive, primary))
     }
 
     Row(

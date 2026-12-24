@@ -528,6 +528,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val ambientSpeed = _ambientSpeed.asStateFlow()
     fun setAmbientSpeed(speed: Float) {
         val snapped = (speed.coerceIn(0.5f, 2.0f) * 20f).let { kotlin.math.round(it) / 20f }
+        // A drag reports many values that round to the same step; only a new step is saved.
+        if (snapped == _ambientSpeed.value) return
         _ambientSpeed.value = snapped
         updateCoreSettings { it.copy(ambientSpeed = snapped) }
     }
@@ -537,6 +539,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val ambientIntensity = _ambientIntensity.asStateFlow()
     fun setAmbientIntensity(intensity: Float) {
         val snapped = (intensity.coerceIn(0.5f, 1.5f) * 20f).let { kotlin.math.round(it) / 20f }
+        if (snapped == _ambientIntensity.value) return
         _ambientIntensity.value = snapped
         updateCoreSettings { it.copy(ambientIntensity = snapped) }
     }
@@ -1955,7 +1958,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             val file = File(targetDir, fileName)
             file.writeText(json)
-            _statusMessage.value = "Verileriniz indirildi: ${file.name}"
+            _statusMessage.value = "Verilerin indirildi: ${file.name}"
             file.absolutePath
         } catch (e: Exception) {
             Log.e("MainViewModel", "Failed to export user data", e)

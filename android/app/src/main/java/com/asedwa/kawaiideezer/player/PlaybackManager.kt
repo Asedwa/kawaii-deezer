@@ -796,6 +796,24 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
+    /** Moves an entry to [toIndex] of the visible order; the current song keeps playing. */
+    fun moveQueueEntry(entryId: ULong, toIndex: Int) {
+        launchQueueOperation {
+            try {
+                val snapshot = withContext(queueDispatcher) {
+                    // The queue may have advanced since the drag began, so look the entry up again.
+                    val from = readSnapshot().entries.indexOfFirst { it.entryId == entryId }
+                    if (from < 0 || !PlasmaWaveApp.core.queueMove(from.toUInt(), toIndex.toUInt())) null else readSnapshot()
+                } ?: return@launchQueueOperation
+                applySnapshot(snapshot)
+                syncNextExoPlayerItem(snapshot, playbackGeneration)
+                scheduleLookaheadPrefetch(snapshot, intentGeneration)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error moving queue entry", e)
+            }
+        }
+    }
+
     fun clearQueue() {
         queueReplacements++
         intentGeneration++
@@ -994,7 +1012,7 @@ class PlaybackManager private constructor(private val context: Context) {
         val durationMs = minutes * 60_000L
         val endElapsedMs = SystemClock.elapsedRealtime() + durationMs
         _sleepTimerState.value = SleepTimerState.Countdown(endElapsedMs, durationMs)
-        Toast.makeText(context, "Uyku zamanı modu: $minutes dakika", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Uyku zamanlayıcı: $minutes dakika", Toast.LENGTH_SHORT).show()
         sleepTimerJob = scope.launch {
             while (isActive) {
                 val remaining = endElapsedMs - SystemClock.elapsedRealtime()
@@ -1013,7 +1031,7 @@ class PlaybackManager private constructor(private val context: Context) {
         sleepTimerJob = null
         _sleepTimerState.value = SleepTimerState.EndOfTrack
         syncNextExoPlayerItem(_uiState.value.queueSnapshot, playbackGeneration)
-        Toast.makeText(context, "Uyku zamanı modu: Bu şarkı bitince duracak", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Uyku zamanlayıcı: Bu şarkı bitince duracak", Toast.LENGTH_SHORT).show()
     }
 
     fun cancelSleepTimer(showToast: Boolean = true) {
@@ -1022,7 +1040,7 @@ class PlaybackManager private constructor(private val context: Context) {
         _sleepTimerState.value = SleepTimerState.Off
         syncNextExoPlayerItem(_uiState.value.queueSnapshot, playbackGeneration)
         if (showToast) {
-            Toast.makeText(context, "Uyku zamanı modu kapatıldı", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Uyku zamanlayıcı kapatıldı", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1030,7 +1048,7 @@ class PlaybackManager private constructor(private val context: Context) {
         sleepTimerJob = null
         _sleepTimerState.value = SleepTimerState.Off
         playbackPlayer?.pause()
-        Toast.makeText(context, "Uyku zamanı modu süresi doldu, oynatma duraklatıldı", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Uyku zamanlayıcı süresi doldu, oynatma duraklatıldı", Toast.LENGTH_SHORT).show()
     }
 
     private fun onTrackEnded() {
