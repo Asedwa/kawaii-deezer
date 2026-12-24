@@ -12,8 +12,8 @@ android {
         applicationId = "com.asedwa.kawaiideezer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 43
-        versionName = "1.3.1"
+        versionCode = 44
+        versionName = "1.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
